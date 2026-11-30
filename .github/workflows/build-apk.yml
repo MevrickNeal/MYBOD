@@ -1,0 +1,37 @@
+name: Build MYBOD Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+      - name: Initialize Android Runner if needed
+        working-directory: flutter_app
+        run: |
+          if [ ! -f android/build.gradle ]; then
+            flutter create --platforms=android --org com.mybod.athlete .
+          fi
+      - name: Install dependencies
+        working-directory: flutter_app
+        run: flutter pub get
+      - name: Build Release APK
+        working-directory: flutter_app
+        run: flutter build apk --release
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYBOD-release-apk
+          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk

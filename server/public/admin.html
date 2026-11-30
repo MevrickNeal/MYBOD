@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MYBOD • Dynamic Admin Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F7F5;
+      --card: #FFFFFF;
+      --ink: #171717;
+      --muted: #6E6E6A;
+      --line: #E6E7E2;
+      --lime: #DFF553;
+      --danger: #EF4444;
+      --ok: #16A34A;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+    body { background: var(--bg); color: var(--ink); padding: 20px; max-width: 1240px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--lime); display: grid; place-items: center; font-weight: 700; }
+    h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.4px; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn.primary { background: var(--ink); color: var(--lime); border-color: var(--ink); }
+    .btn.lime { background: var(--lime); color: var(--ink); border-color: var(--lime); }
+    .btn.danger { background: #FEE2E2; color: #991B1B; border-color: #FECACA; }
+    .grid-users { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+    .user-card { cursor: pointer; transition: border-color .15s, transform .15s; }
+    .user-card:hover { transform: translateY(-2px); }
+    .user-card.active { border: 2px solid var(--ink); box-shadow: 0 8px 24px rgba(0,0,0,0.05); }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pill { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--bg); font-weight: 600; }
+    .pill.lime { background: var(--lime); }
+    .stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .stat-mini { background: var(--bg); border-radius: 10px; padding: 8px; }
+    .stat-mini label { display: block; font-size: 10px; color: var(--muted); }
+    .stat-mini strong { font-size: 13px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab-btn { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .tab-btn.active { background: var(--ink); color: var(--lime); border-color: var(--ink); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+    .field input, .field select { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; background: #FFF; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { font-size: 11px; color: var(--muted); font-weight: 600; }
+    td input, td select { padding: 5px 7px; border-radius: 8px; border: 1px solid var(--line); font-size: 12px; width: 100%; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; place-items: center; padding: 16px; z-index: 50; }
+    .modal-bg.open { display: grid; }
+    .modal { background: #FFF; border-radius: 20px; padding: 20px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--ink); color: var(--lime); padding: 10px 16px; border-radius: 999px; font-size: 12px; font-weight: 600; display: none; z-index: 100; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot">M</div>
+      <div>
+        <h1>MYBOD Dynamic Admin</h1>
+        <div class="sub">Manage Users (Lian, Momo, New), Exercises, Progressive Plans & Live App Updates</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn" onclick="loadAll()">↻ Refresh</button>
+      <button class="btn" onclick="openInboxModal()">💬 Inbox</button>
+      <button class="btn" onclick="openAppConfigModal()">⚙ App Options</button>
+      <button class="btn primary" onclick="openCreateUserModal()">+ Create New User</button>
+    </div>
+  </header>
+
+  <div id="users-grid" class="grid-users"></div>
+
+  <div id="editor-panel" class="card" style="display:none;">
+    <div class="row-between" style="margin-bottom:14px;flex-wrap:wrap;">
+      <div>
+        <h2 id="ed-user-title" style="font-size:18px;">User</h2>
+        <div id="ed-user-sub" class="sub"></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn danger" onclick="deleteSelectedUser()">Delete User</button>
+        <button class="btn lime" onclick="saveSelectedUser()">Save All Changes</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="setEditorTab('profile', this)">Profile & Stats</button>
+      <button class="tab-btn" onclick="setEditorTab('modules', this)">Exercise Modules</button>
+      <button class="tab-btn" onclick="setEditorTab('schedule', this)">Progressive Schedule</button>
+      <button class="tab-btn" onclick="setEditorTab('logs', this)">Live Updates & Logs</button>
+    </div>
+
+    <div id="editor-body"></div>
+  </div>
+
+  <!-- Create User Modal -->
+  <div id="create-modal" class="modal-bg">
+    <div class="modal">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h3>Create New User</h3>
+        <button class="btn" onclick="closeModal('create-modal')">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Name</label><input id="nu-name" placeholder="e.g. Momo" /></div>
+        <div class="field"><label>Gender</label><select id="nu-gender"><option value="female">Female</option><option value="male">Male</option></select></div>
+        <div class="field"><label>Login PIN (4 digits)</label><input id="nu-pin" value="1234" /></div>
+        <div class="field"><label>Age</label><input id="nu-age" type="number" value="24" /></div>
+        <div class="field"><label>Weight (kg)</label><input id="nu-weight" type="number" step="0.1" value="58" /></div>
+        <div class="field"><label>Goal Weight (kg)</label><input id="nu-goal" type="number" step="0.1" value="56" /></div>
+        <div class="field"><label>Height (cm)</label><input id="nu-height" type="number" value="162" /></div>
+        <div class="field"><label>Phase</label><input id="nu-phase" value="Body Recomp" /></div>
+        <div class="field"><label>Daily Calories</label><input id="nu-cal" type="number" value="1950" /></div>
+        <div class="field"><label>Daily Water (ml)</label><input id="nu-water" type="number" value="2500" /></div>
+        <div class="field"><label>Sleep Target (hrs)</label><input id="nu-sleep" type="number" step="0.5" value="8" /></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button class="btn" onclick="closeModal('create-modal')">Cancel</button>
+        <button class="btn primary" onclick="createUser()">Create User</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inbox Modal -->
+  <div id="inbox-modal" class="modal-bg">
+    <div class="modal" style="max-width:680px;">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h3>Athlete Inbox (Database Stored)</h3>
+        <button class="btn" onclick="closeModal('inbox-modal')">✕</button>
+      </div>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">
+        <div class="field"><label>From</label><select id="inb-from" onchange="loadInboxMessages()"></select></div>
+        <div class="field"><label>To</label><select id="inb-to" onchange="loadInboxMessages()"></select></div>
+      </div>
+      <div id="inb-thread" style="max-height:300px;overflow-y:auto;background:var(--bg);border-radius:14px;padding:12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input id="inb-text" placeholder="Type message..." style="flex:1;min-width:160px;padding:9px 12px;border-radius:999px;border:1px solid var(--line);font-size:13px;" />
+        <input id="inb-file" type="file" accept="image/*,video/*" style="font-size:11px;max-width:180px;" />
+        <button class="btn primary" onclick="sendInboxMessage()">Send →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global App Config Modal -->
+  <div id="config-modal" class="modal-bg">
+    <div class="modal">
+      <div class="row-between" style="margin-bottom:12px;">
+        <h3>Global App Options</h3>
+        <button class="btn" onclick="closeModal('config-modal')">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>App Name</label><input id="cfg-name" /></div>
+        <div class="field"><label>Tagline</label><input id="cfg-tag" /></div>
+        <div class="field"><label>Default Sleep Target (h)</label><input id="cfg-sleep" type="number" step="0.5" /></div>
+        <div class="field"><label>CV Rep Lock</label><select id="cfg-cv"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button class="btn" onclick="closeModal('config-modal')">Cancel</button>
+        <button class="btn primary" onclick="saveAppConfig()">Save Options</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let usersList = [];
+    let appConfig = {};
+    let selectedUser = null;
+    let editorTab = 'profile';
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => { t.style.display = 'none'; }, 2400);
+    }
+
+    async function loadAll() {
+      const res = await fetch('/api/users');
+      const data = await res.json();
+      usersList = data.users || [];
+      appConfig = data.appConfig || {};
+      renderUsersGrid();
+      if (!selectedUser && usersList.length) selectUser(usersList[0].id);
+      else if (selectedUser) selectUser(selectedUser.id);
+    }
+
+    function renderUsersGrid() {
+      const el = document.getElementById('users-grid');
+      el.innerHTML = usersList.map(u => `
+        <div class="card user-card ${selectedUser && selectedUser.id === u.id ? 'active' : ''}" onclick="selectUser('${u.id}')">
+          <div class="row-between">
+            <div>
+              <strong style="font-size:16px;">${u.name}</strong>
+              <div class="sub">ID: <code>${u.id}</code> • ${u.gender} • Age ${u.age}</div>
+            </div>
+            <span class="pill lime">${u.phase}</span>
+          </div>
+          <div class="stat-strip">
+            <div class="stat-mini"><label>Weight</label><strong>${u.weight} kg</strong></div>
+            <div class="stat-mini"><label>Goal</label><strong>${u.goalWeightKg} kg</strong></div>
+            <div class="stat-mini"><label>Sleep</label><strong>${u.todaySleepHrs}h</strong></div>
+            <div class="stat-mini"><label>Sets</label><strong>${u.totalSets}</strong></div>
+          </div>
+          <div class="sub" style="margin-top:8px;">Modules: ${u.routinesCount} • W${u.planWeek} • Synced: ${(u.updatedAt || '').slice(0, 16).replace('T', ' ')}</div>
+        </div>
+      `).join('');
+    }
+
+    async function selectUser(id) {
+      const res = await fetch('/api/users/' + id);
+      const data = await res.json();
+      selectedUser = data.user;
+      renderUsersGrid();
+      document.getElementById('editor-panel').style.display = 'block';
+      document.getElementById('ed-user-title').textContent = `${selectedUser.profile.name} (${selectedUser.id})`;
+      document.getElementById('ed-user-sub').textContent = `Gender: ${selectedUser.gender} • Login ID: ${selectedUser.id} • PIN: ${selectedUser.pin}`;
+      renderEditorBody();
+    }
+
+    function setEditorTab(tab, btn) {
+      editorTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderEditorBody();
+    }
+
+    function renderEditorBody() {
+      const body = document.getElementById('editor-body');
+      const u = selectedUser;
+      if (!u) return;
+
+      if (editorTab === 'profile') {
+        body.innerHTML = `
+          <div class="form-grid">
+            <div class="field"><label>Name</label><input value="${u.profile.name}" onchange="selectedUser.profile.name=this.value" /></div>
+            <div class="field"><label>Login PIN</label><input value="${u.pin || ''}" onchange="selectedUser.pin=this.value" /></div>
+            <div class="field"><label>Gender</label><select onchange="selectedUser.gender=this.value"><option value="male" ${u.gender==='male'?'selected':''}>Male</option><option value="female" ${u.gender==='female'?'selected':''}>Female</option></select></div>
+            <div class="field"><label>Age</label><input type="number" value="${u.profile.age}" onchange="selectedUser.profile.age=+this.value" /></div>
+            <div class="field"><label>Phase</label><input value="${u.profile.phase}" onchange="selectedUser.profile.phase=this.value" /></div>
+            <div class="field"><label>Plan Week (1-4)</label><input type="number" min="1" max="4" value="${u.profile.planWeek||1}" onchange="selectedUser.profile.planWeek=+this.value" /></div>
+            <div class="field"><label>Current Weight (kg)</label><input type="number" step="0.1" value="${u.measurements.weight}" onchange="selectedUser.measurements.weight=+this.value" /></div>
+            <div class="field"><label>Goal Weight (kg)</label><input type="number" step="0.1" value="${u.profile.goalWeightKg}" onchange="selectedUser.profile.goalWeightKg=+this.value" /></div>
+            <div class="field"><label>Height (cm)</label><input type="number" value="${u.measurements.height}" onchange="selectedUser.measurements.height=+this.value" /></div>
+            <div class="field"><label>Calorie Target</label><input type="number" value="${u.profile.dailyCalorieTarget}" onchange="selectedUser.profile.dailyCalorieTarget=+this.value" /></div>
+            <div class="field"><label>Water Target (ml)</label><input type="number" value="${u.profile.dailyWaterTargetMl}" onchange="selectedUser.profile.dailyWaterTargetMl=+this.value" /></div>
+            <div class="field"><label>Sleep Target (hrs)</label><input type="number" step="0.5" value="${u.profile.sleepTargetHrs||8}" onchange="selectedUser.profile.sleepTargetHrs=+this.value" /></div>
+          </div>
+        `;
+      } else if (editorTab === 'modules') {
+        body.innerHTML = `
+          <div class="row-between" style="margin-bottom:10px;">
+            <span class="sub">Modify weights, sets, reps, photos, direct video URLs, or add/remove modules.</span>
+            <button class="btn primary" onclick="addExerciseModule()">+ Add Module</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Title</th><th>Split</th><th>Mode</th><th>Weight (kg)</th><th>Sets×Reps</th><th>Direct Video URL</th><th></th></tr>
+              </thead>
+              <tbody>
+                ${u.routines.map((r, i) => `
+                  <tr>
+                    <td><input value="${r.title}" onchange="selectedUser.routines[${i}].title=this.value" /></td>
+                    <td>
+                      <select onchange="selectedUser.routines[${i}].split=this.value">
+                        ${['push','pull','legs','warmup','cardio'].map(s => `<option value="${s}" ${r.split===s?'selected':''}>${s}</option>`).join('')}
+                      </select>
+                    </td>
+                    <td><input value="${r.mode}" onchange="selectedUser.routines[${i}].mode=this.value" style="width:90px;" /></td>
+                    <td><input type="number" step="0.5" value="${r.weight}" onchange="selectedUser.routines[${i}].weight=+this.value" style="width:70px;" /></td>
+                    <td style="white-space:nowrap;">
+                      <input type="number" value="${r.targetSets}" onchange="selectedUser.routines[${i}].targetSets=+this.value" style="width:45px;" /> ×
+                      <input type="number" value="${r.targetReps}" onchange="selectedUser.routines[${i}].targetReps=+this.value" style="width:45px;" />
+                    </td>
+                    <td><input value="${r.videoUrl || ''}" placeholder="https://...mp4" onchange="selectedUser.routines[${i}].videoUrl=this.value" /></td>
+                    <td><button class="btn danger" style="padding:4px 9px;" onclick="removeExerciseModule(${i})">✕</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (editorTab === 'schedule') {
+        body.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${u.schedule.map((d, i) => `
+              <div class="card" style="padding:12px;">
+                <div class="form-grid">
+                  <div class="field"><label>Day</label><input value="${d.day}" readonly /></div>
+                  <div class="field"><label>Split Tag</label>
+                    <select onchange="selectedUser.schedule[${i}].tag=this.value">
+                      ${['Push','Pull','Legs','Cardio','Rest'].map(t => `<option value="${t}" ${d.tag===t?'selected':''}>${t}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="field" style="grid-column:span 2;"><label>Day Label</label><input value="${d.label}" onchange="selectedUser.schedule[${i}].label=this.value" /></div>
+                </div>
+                <div class="field" style="margin-top:8px;">
+                  <label>Exercise IDs (comma-separated)</label>
+                  <input value="${(d.exerciseIds || []).join(', ')}" onchange="selectedUser.schedule[${i}].exerciseIds=this.value.split(',').map(x=>x.trim()).filter(Boolean)" />
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (editorTab === 'logs') {
+        const recentSets = (u.workoutLogs || []).slice(-15).reverse();
+        const sleepEntries = Object.entries(u.dailyLogs || {}).slice(-7).reverse();
+        body.innerHTML = `
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:14px;">
+            <div>
+              <h4 style="margin-bottom:8px;">Recent Workout Sets (${(u.workoutLogs||[]).length})</h4>
+              ${recentSets.length ? recentSets.map(l => `
+                <div class="sub" style="padding:6px 0;border-bottom:1px solid var(--line);">
+                  <strong>${l.title}</strong> • ${l.reps} reps @ ${l.weight}kg • ${l.date}
+                </div>
+              `).join('') : '<div class="sub">No workout sets synced yet.</div>'}
+            </div>
+            <div>
+              <h4 style="margin-bottom:8px;">Daily Sleep & Habit Logs</h4>
+              ${sleepEntries.length ? sleepEntries.map(([date, d]) => `
+                <div class="sub" style="padding:6px 0;border-bottom:1px solid var(--line);">
+                  <strong>${date}</strong> • Sleep: ${d.sleepHrs||0}h • Water: ${d.waterMl||0}ml • Cal: ${d.calories||0}
+                </div>
+              `).join('') : '<div class="sub">No daily logs synced yet.</div>'}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function addExerciseModule() {
+      const title = prompt('New Exercise / Module Title:');
+      if (!title) return;
+      const id = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      selectedUser.routines.push({
+        id, split: 'push', badge: 'Custom • Module', duration: '20:00 min',
+        title, defaultPhoto: 'assets/model-smith-press.png', mode: 'Machine',
+        modes: ['Machine', 'Dumbbell', 'Barbell', 'Bodyweight'],
+        weight: 10, workingMax: 10, targetSets: 3, targetReps: 12,
+        tillFailure: false, bwEquivalent: 'Bodyweight Alt', videoUrl: ''
+      });
+      renderEditorBody();
+      showToast('Module added — click Save All Changes');
+    }
+
+    function removeExerciseModule(i) {
+      selectedUser.routines.splice(i, 1);
+      renderEditorBody();
+    }
+
+    async function saveSelectedUser() {
+      if (!selectedUser) return;
+      const res = await fetch('/api/users/' + selectedUser.id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(selectedUser)
+      });
+      if (res.ok) {
+        showToast('Saved changes for ' + selectedUser.profile.name);
+        async function openInboxModal() {
+      const fromEl = document.getElementById('inb-from');
+      const toEl = document.getElementById('inb-to');
+      fromEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      toEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      if (usersList.length > 1) toEl.selectedIndex = 1;
+      document.getElementById('inbox-modal').classList.add('open');
+      await loadInboxMessages();
+    }
+
+    async function loadInboxMessages() {
+      const fromId = document.getElementById('inb-from').value;
+      const toId = document.getElementById('inb-to').value;
+      const res = await fetch(`/api/messages?userId=${encodeURIComponent(fromId)}&peerId=${encodeURIComponent(toId)}`);
+      const data = await res.json();
+      const msgs = data.messages || [];
+      const thread = document.getElementById('inb-thread');
+      thread.innerHTML = msgs.length ? msgs.map(m => {
+        const isMe = m.senderId === fromId;
+        const mediaHtml = m.mediaUrl
+          ? (m.mediaType === 'video'
+              ? `<video src="${m.mediaUrl}" controls style="max-width:220px;border-radius:10px;margin-top:6px;display:block;"></video>`
+              : `<img src="${m.mediaUrl}" style="max-width:220px;border-radius:10px;margin-top:6px;display:block;" />`)
+          : '';
+        return `
+          <div style="align-self:${isMe?'flex-end':'flex-start'};max-width:80%;background:${isMe?'#171717':'#FFF'};color:${isMe?'#FFF':'#171717'};padding:9px 12px;border-radius:14px;border:1px solid var(--line);">
+            <div style="font-size:10px;opacity:0.65;margin-bottom:2px;">${m.senderId} → ${m.receiverId} • ${(m.createdAt||'').slice(11,16)}</div>
+            ${m.text ? `<div style="font-size:13px;">${m.text}</div>` : ''}
+            ${mediaHtml}
+          </div>
+        `;
+      }).join('') : '<div class="sub">No messages yet. Say hi!</div>';
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    async function sendInboxMessage() {
+      const senderId = document.getElementById('inb-from').value;
+      const receiverId = document.getElementById('inb-to').value;
+      const text = document.getElementById('inb-text').value.trim();
+      const fileInput = document.getElementById('inb-file');
+      const file = fileInput.files && fileInput.files[0];
+      if (!text && !file) return;
+
+      let mediaBase64 = '', mediaName = '', mediaType = '';
+      if (file) {
+        mediaName = file.name;
+        mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        mediaBase64 = await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.readAsDataURL(file);
+        });
+      }
+
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senderId, receiverId, text, mediaBase64, mediaName, mediaType })
+      });
+      if (res.ok) {
+        document.getElementById('inb-text').value = '';
+        fileInput.value = '';
+        await loadInboxMessages();
+      }
+    }
+
+    loadAll();
+      }
+    }
+
+    async function deleteSelectedUser() {
+      if (!selectedUser) return;
+      if (!confirm('Delete user ' + selectedUser.profile.name + '?')) return;
+      await fetch('/api/users/' + selectedUser.id, { method: 'DELETE' });
+      selectedUser = null;
+      document.getElementById('editor-panel').style.display = 'none';
+      showToast('User deleted');
+      async function openInboxModal() {
+      const fromEl = document.getElementById('inb-from');
+      const toEl = document.getElementById('inb-to');
+      fromEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      toEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      if (usersList.length > 1) toEl.selectedIndex = 1;
+      document.getElementById('inbox-modal').classList.add('open');
+      await loadInboxMessages();
+    }
+
+    async function loadInboxMessages() {
+      const fromId = document.getElementById('inb-from').value;
+      const toId = document.getElementById('inb-to').value;
+      const res = await fetch(`/api/messages?userId=${encodeURIComponent(fromId)}&peerId=${encodeURIComponent(toId)}`);
+      const data = await res.json();
+      const msgs = data.messages || [];
+      const thread = document.getElementById('inb-thread');
+      thread.innerHTML = msgs.length ? msgs.map(m => {
+        const isMe = m.senderId === fromId;
+        const mediaHtml = m.mediaUrl
+          ? (m.mediaType === 'video'
+              ? `<video src="${m.mediaUrl}" controls style="max-width:220px;border-radius:10px;margin-top:6px;display:block;"></video>`
+              : `<img src="${m.mediaUrl}" style="max-width:220px;border-radius:10px;margin-top:6px;display:block;" />`)
+          : '';
+        return `
+          <div style="align-self:${isMe?'flex-end':'flex-start'};max-width:80%;background:${isMe?'#171717':'#FFF'};color:${isMe?'#FFF':'#171717'};padding:9px 12px;border-radius:14px;border:1px solid var(--line);">
+            <div style="font-size:10px;opacity:0.65;margin-bottom:2px;">${m.senderId} → ${m.receiverId} • ${(m.createdAt||'').slice(11,16)}</div>
+            ${m.text ? `<div style="font-size:13px;">${m.text}</div>` : ''}
+            ${mediaHtml}
+          </div>
+        `;
+      }).join('') : '<div class="sub">No messages yet. Say hi!</div>';
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    async function sendInboxMessage() {
+      const senderId = document.getElementById('inb-from').value;
+      const receiverId = document.getElementById('inb-to').value;
+      const text = document.getElementById('inb-text').value.trim();
+      const fileInput = document.getElementById('inb-file');
+      const file = fileInput.files && fileInput.files[0];
+      if (!text && !file) return;
+
+      let mediaBase64 = '', mediaName = '', mediaType = '';
+      if (file) {
+        mediaName = file.name;
+        mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        mediaBase64 = await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.readAsDataURL(file);
+        });
+      }
+
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senderId, receiverId, text, mediaBase64, mediaName, mediaType })
+      });
+      if (res.ok) {
+        document.getElementById('inb-text').value = '';
+        fileInput.value = '';
+        await loadInboxMessages();
+      }
+    }
+
+    loadAll();
+    }
+
+    function openCreateUserModal() { document.getElementById('create-modal').classList.add('open'); }
+    function openAppConfigModal() {
+      document.getElementById('cfg-name').value = appConfig.appName || 'MYBOD';
+      document.getElementById('cfg-tag').value = appConfig.tagline || '';
+      document.getElementById('cfg-sleep').value = appConfig.defaultSleepTargetHrs || 8;
+      document.getElementById('cfg-cv').value = String(appConfig.enableCvRepLock !== false);
+      document.getElementById('config-modal').classList.add('open');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    async function createUser() {
+      const payload = {
+        name: document.getElementById('nu-name').value.trim(),
+        gender: document.getElementById('nu-gender').value,
+        pin: document.getElementById('nu-pin').value.trim() || '1234',
+        age: +document.getElementById('nu-age').value,
+        weight: +document.getElementById('nu-weight').value,
+        goalWeightKg: +document.getElementById('nu-goal').value,
+        height: +document.getElementById('nu-height').value,
+        phase: document.getElementById('nu-phase').value.trim(),
+        dailyCalorieTarget: +document.getElementById('nu-cal').value,
+        dailyWaterTargetMl: +document.getElementById('nu-water').value,
+        sleepTargetHrs: +document.getElementById('nu-sleep').value
+      };
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        closeModal('create-modal');
+        showToast('Created user: ' + data.user.profile.name);
+        selectedUser = data.user;
+        async function openInboxModal() {
+      const fromEl = document.getElementById('inb-from');
+      const toEl = document.getElementById('inb-to');
+      fromEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      toEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      if (usersList.length > 1) toEl.selectedIndex = 1;
+      document.getElementById('inbox-modal').classList.add('open');
+      await loadInboxMessages();
+    }
+
+    async function loadInboxMessages() {
+      const fromId = document.getElementById('inb-from').value;
+      const toId = document.getElementById('inb-to').value;
+      const res = await fetch(`/api/messages?userId=${encodeURIComponent(fromId)}&peerId=${encodeURIComponent(toId)}`);
+      const data = await res.json();
+      const msgs = data.messages || [];
+      const thread = document.getElementById('inb-thread');
+      thread.innerHTML = msgs.length ? msgs.map(m => {
+        const isMe = m.senderId === fromId;
+        const mediaHtml = m.mediaUrl
+          ? (m.mediaType === 'video'
+              ? `<video src="${m.mediaUrl}" controls style="max-width:220px;border-radius:10px;margin-top:6px;display:block;"></video>`
+              : `<img src="${m.mediaUrl}" style="max-width:220px;border-radius:10px;margin-top:6px;display:block;" />`)
+          : '';
+        return `
+          <div style="align-self:${isMe?'flex-end':'flex-start'};max-width:80%;background:${isMe?'#171717':'#FFF'};color:${isMe?'#FFF':'#171717'};padding:9px 12px;border-radius:14px;border:1px solid var(--line);">
+            <div style="font-size:10px;opacity:0.65;margin-bottom:2px;">${m.senderId} → ${m.receiverId} • ${(m.createdAt||'').slice(11,16)}</div>
+            ${m.text ? `<div style="font-size:13px;">${m.text}</div>` : ''}
+            ${mediaHtml}
+          </div>
+        `;
+      }).join('') : '<div class="sub">No messages yet. Say hi!</div>';
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    async function sendInboxMessage() {
+      const senderId = document.getElementById('inb-from').value;
+      const receiverId = document.getElementById('inb-to').value;
+      const text = document.getElementById('inb-text').value.trim();
+      const fileInput = document.getElementById('inb-file');
+      const file = fileInput.files && fileInput.files[0];
+      if (!text && !file) return;
+
+      let mediaBase64 = '', mediaName = '', mediaType = '';
+      if (file) {
+        mediaName = file.name;
+        mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        mediaBase64 = await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.readAsDataURL(file);
+        });
+      }
+
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senderId, receiverId, text, mediaBase64, mediaName, mediaType })
+      });
+      if (res.ok) {
+        document.getElementById('inb-text').value = '';
+        fileInput.value = '';
+        await loadInboxMessages();
+      }
+    }
+
+    loadAll();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Error creating user');
+      }
+    }
+
+    async function saveAppConfig() {
+      const payload = {
+        appName: document.getElementById('cfg-name').value.trim(),
+        tagline: document.getElementById('cfg-tag').value.trim(),
+        defaultSleepTargetHrs: +document.getElementById('cfg-sleep').value,
+        enableCvRepLock: document.getElementById('cfg-cv').value === 'true'
+      };
+      await fetch('/api/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      closeModal('config-modal');
+      showToast('Global App Options saved');
+      async function openInboxModal() {
+      const fromEl = document.getElementById('inb-from');
+      const toEl = document.getElementById('inb-to');
+      fromEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      toEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      if (usersList.length > 1) toEl.selectedIndex = 1;
+      document.getElementById('inbox-modal').classList.add('open');
+      await loadInboxMessages();
+    }
+
+    async function loadInboxMessages() {
+      const fromId = document.getElementById('inb-from').value;
+      const toId = document.getElementById('inb-to').value;
+      const res = await fetch(`/api/messages?userId=${encodeURIComponent(fromId)}&peerId=${encodeURIComponent(toId)}`);
+      const data = await res.json();
+      const msgs = data.messages || [];
+      const thread = document.getElementById('inb-thread');
+      thread.innerHTML = msgs.length ? msgs.map(m => {
+        const isMe = m.senderId === fromId;
+        const mediaHtml = m.mediaUrl
+          ? (m.mediaType === 'video'
+              ? `<video src="${m.mediaUrl}" controls style="max-width:220px;border-radius:10px;margin-top:6px;display:block;"></video>`
+              : `<img src="${m.mediaUrl}" style="max-width:220px;border-radius:10px;margin-top:6px;display:block;" />`)
+          : '';
+        return `
+          <div style="align-self:${isMe?'flex-end':'flex-start'};max-width:80%;background:${isMe?'#171717':'#FFF'};color:${isMe?'#FFF':'#171717'};padding:9px 12px;border-radius:14px;border:1px solid var(--line);">
+            <div style="font-size:10px;opacity:0.65;margin-bottom:2px;">${m.senderId} → ${m.receiverId} • ${(m.createdAt||'').slice(11,16)}</div>
+            ${m.text ? `<div style="font-size:13px;">${m.text}</div>` : ''}
+            ${mediaHtml}
+          </div>
+        `;
+      }).join('') : '<div class="sub">No messages yet. Say hi!</div>';
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    async function sendInboxMessage() {
+      const senderId = document.getElementById('inb-from').value;
+      const receiverId = document.getElementById('inb-to').value;
+      const text = document.getElementById('inb-text').value.trim();
+      const fileInput = document.getElementById('inb-file');
+      const file = fileInput.files && fileInput.files[0];
+      if (!text && !file) return;
+
+      let mediaBase64 = '', mediaName = '', mediaType = '';
+      if (file) {
+        mediaName = file.name;
+        mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        mediaBase64 = await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.readAsDataURL(file);
+        });
+      }
+
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senderId, receiverId, text, mediaBase64, mediaName, mediaType })
+      });
+      if (res.ok) {
+        document.getElementById('inb-text').value = '';
+        fileInput.value = '';
+        await loadInboxMessages();
+      }
+    }
+
+    loadAll();
+    }
+
+    async function openInboxModal() {
+      const fromEl = document.getElementById('inb-from');
+      const toEl = document.getElementById('inb-to');
+      fromEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      toEl.innerHTML = usersList.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+      if (usersList.length > 1) toEl.selectedIndex = 1;
+      document.getElementById('inbox-modal').classList.add('open');
+      await loadInboxMessages();
+    }
+
+    async function loadInboxMessages() {
+      const fromId = document.getElementById('inb-from').value;
+      const toId = document.getElementById('inb-to').value;
+      const res = await fetch(`/api/messages?userId=${encodeURIComponent(fromId)}&peerId=${encodeURIComponent(toId)}`);
+      const data = await res.json();
+      const msgs = data.messages || [];
+      const thread = document.getElementById('inb-thread');
+      thread.innerHTML = msgs.length ? msgs.map(m => {
+        const isMe = m.senderId === fromId;
+        const mediaHtml = m.mediaUrl
+          ? (m.mediaType === 'video'
+              ? `<video src="${m.mediaUrl}" controls style="max-width:220px;border-radius:10px;margin-top:6px;display:block;"></video>`
+              : `<img src="${m.mediaUrl}" style="max-width:220px;border-radius:10px;margin-top:6px;display:block;" />`)
+          : '';
+        return `
+          <div style="align-self:${isMe?'flex-end':'flex-start'};max-width:80%;background:${isMe?'#171717':'#FFF'};color:${isMe?'#FFF':'#171717'};padding:9px 12px;border-radius:14px;border:1px solid var(--line);">
+            <div style="font-size:10px;opacity:0.65;margin-bottom:2px;">${m.senderId} → ${m.receiverId} • ${(m.createdAt||'').slice(11,16)}</div>
+            ${m.text ? `<div style="font-size:13px;">${m.text}</div>` : ''}
+            ${mediaHtml}
+          </div>
+        `;
+      }).join('') : '<div class="sub">No messages yet. Say hi!</div>';
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    async function sendInboxMessage() {
+      const senderId = document.getElementById('inb-from').value;
+      const receiverId = document.getElementById('inb-to').value;
+      const text = document.getElementById('inb-text').value.trim();
+      const fileInput = document.getElementById('inb-file');
+      const file = fileInput.files && fileInput.files[0];
+      if (!text && !file) return;
+
+      let mediaBase64 = '', mediaName = '', mediaType = '';
+      if (file) {
+        mediaName = file.name;
+        mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        mediaBase64 = await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.readAsDataURL(file);
+        });
+      }
+
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senderId, receiverId, text, mediaBase64, mediaName, mediaType })
+      });
+      if (res.ok) {
+        document.getElementById('inb-text').value = '';
+        fileInput.value = '';
+        await loadInboxMessages();
+      }
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,541 @@
+// ============================================================================
+// MYBOD Vercel Serverless Entrypoint (/api/*, /admin, /uploads/*)
+// Supports Upstash/Vercel KV REST persistence + /tmp fallback
+// ============================================================================
+
+const fs = require('fs');
+const path = require('path');
+const url = require('url');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+const ADMIN_HTML_PATH = path.join(ROOT_DIR, 'server', 'public', 'admin.html');
+const TMP_DB_PATH = '/tmp/mybod_db.json';
+const TMP_UPLOADS_DIR = '/tmp/mybod_uploads';
+
+const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm'
+};
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function createDefaultRoutines(gender = 'male') {
+  const isFemale = gender === 'female';
+  return [
+    {
+      id: 'chest-press', split: 'push', badge: 'Push • Compound', duration: '35:00 min',
+      title: 'Smith Machine Bench Press', defaultPhoto: 'assets/model-smith-press.png',
+      mode: 'Smith', modes: ['Smith', 'Dumbbell', 'Machine', 'Bodyweight'],
+      modeWeights: isFemale ? { Smith: 10, Dumbbell: 5, Machine: 10 } : { Smith: 20, Dumbbell: 10, Machine: 20 },
+      weight: isFemale ? 10 : 20, workingMax: isFemale ? 10 : 20,
+      targetSets: 4, targetReps: 10, tillFailure: false,
+      bwEquivalent: 'Decline / Weighted Push-ups',
+      videoUrl: 'https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4'
+    },
+    {
+      id: 'shoulder-press', split: 'push', badge: 'Push • Delts', duration: '25:00 min',
+      title: 'Shoulder Press', defaultPhoto: 'assets/model-shoulder-press.jpg',
+      mode: 'Dumbbell', modes: ['Machine', 'Dumbbell', 'Barbell', 'Bodyweight'],
+      modeWeights: isFemale ? { Dumbbell: 5, Machine: 5, Barbell: 10 } : { Dumbbell: 10, Machine: 7.5, Barbell: 15 },
+      weight: isFemale ? 5 : 10, workingMax: isFemale ? 5 : 10,
+      targetSets: 4, targetReps: 10, tillFailure: false,
+      bwEquivalent: 'Pike / Handstand Push-ups', videoUrl: ''
+    },
+    {
+      id: 'lateral-raise', split: 'push', badge: 'Push • Side Delts', duration: '18:00 min',
+      title: 'Lateral Side Raises', defaultPhoto: 'assets/model-lateral-raise.jpg',
+      mode: 'Dumbbell', modes: ['Dumbbell', 'Cable', 'Machine', 'Bodyweight'],
+      weight: isFemale ? 3 : 5, workingMax: isFemale ? 3 : 5,
+      targetSets: 4, targetReps: 12, tillFailure: true,
+      bwEquivalent: 'Side Plank Raises / Wall Push-Outs', videoUrl: ''
+    },
+    {
+      id: 'front-raise', split: 'push', badge: 'Push • Front Delts', duration: '18:00 min',
+      title: 'Front Raises', defaultPhoto: 'assets/model-front-raise.jpg',
+      mode: 'Dumbbell', modes: ['Dumbbell', 'Cable', 'Barbell', 'Bodyweight'],
+      weight: isFemale ? 3 : 5, workingMax: isFemale ? 3 : 5,
+      targetSets: 3, targetReps: 12, tillFailure: false,
+      bwEquivalent: 'Pseudo-Planche Lean / Pike Hold', videoUrl: ''
+    },
+    {
+      id: 'pec-deck', split: 'push', badge: 'Push • Isolation', duration: '20:00 min',
+      title: 'Pec Deck Fly Machine', defaultPhoto: 'assets/model-pec-deck.jpg',
+      mode: 'Pec Deck Machine', modes: ['Pec Deck Machine', 'Cable', 'Dumbbell', 'Bodyweight'],
+      weight: isFemale ? 18 : 36, workingMax: isFemale ? 18 : 36,
+      targetSets: 3, targetReps: 12, tillFailure: true,
+      bwEquivalent: 'Wide Push-Ups / Chest Squeeze', videoUrl: ''
+    },
+    {
+      id: 'triceps-pulldown', split: 'push', badge: 'Push • Triceps', duration: '18:00 min',
+      title: 'Triceps Pulldown', defaultPhoto: 'assets/model-triceps-pulldown.jpg',
+      mode: 'Cable', modes: ['Cable', 'Dumbbell', 'Bodyweight'],
+      weight: isFemale ? 12.5 : 25, workingMax: isFemale ? 12.5 : 25,
+      targetSets: 4, targetReps: 12, tillFailure: true,
+      bwEquivalent: 'Diamond Push-Ups / Bench Dips', videoUrl: ''
+    },
+    {
+      id: 'lat-pulldown', split: 'pull', badge: 'Pull • Width', duration: '25:00 min',
+      title: 'Lat Pulldown', defaultPhoto: 'assets/model-lat-pulldown.jpg',
+      mode: 'Cable Machine', modes: ['Cable Machine', 'Machine', 'Dumbbell', 'Bodyweight'],
+      weight: isFemale ? 20 : 36, workingMax: isFemale ? 20 : 36,
+      targetSets: 4, targetReps: 12, tillFailure: false,
+      bwEquivalent: 'Wide-Grip Pull-ups', videoUrl: ''
+    },
+    {
+      id: 'assisted-pullup', split: 'pull', badge: 'Pull • Back', duration: '20:00 min',
+      title: 'Assisted Pull-Up', defaultPhoto: 'assets/model-assisted-pullup.jpg',
+      mode: 'Assisted', modes: ['Assisted', 'Machine', 'Bodyweight'],
+      weight: isFemale ? 45 : 35, workingMax: isFemale ? 45 : 35,
+      targetSets: 4, targetReps: 12, tillFailure: false,
+      bwEquivalent: 'Unassisted Pull-ups / Negatives', videoUrl: ''
+    },
+    {
+      id: 'cable-row', split: 'pull', badge: 'Pull • Thickness', duration: '25:00 min',
+      title: 'Cable Row', defaultPhoto: 'assets/model-cable-row.jpg',
+      mode: 'Cable', modes: ['Cable', 'Machine', 'Dumbbell', 'Barbell', 'Bodyweight'],
+      weight: isFemale ? 15 : 25, workingMax: isFemale ? 15 : 25,
+      targetSets: 4, targetReps: 12, tillFailure: false,
+      bwEquivalent: 'Inverted Australian Rows', videoUrl: ''
+    },
+    {
+      id: 'preacher-curl', split: 'pull', badge: 'Pull • Biceps', duration: '20:00 min',
+      title: 'Preacher Curl', defaultPhoto: 'assets/model-preacher-curl.jpg',
+      mode: 'Machine', modes: ['Machine', 'Barbell', 'Dumbbell', 'Bodyweight'],
+      weight: isFemale ? 7.5 : 15, workingMax: isFemale ? 7.5 : 15,
+      targetSets: 3, targetReps: 12, tillFailure: true,
+      bwEquivalent: 'Underhand Chin-ups', videoUrl: ''
+    },
+    {
+      id: 'bicep-curls', split: 'pull', badge: 'Pull • Biceps', duration: '20:00 min',
+      title: 'Bicep Curls', defaultPhoto: 'assets/model-bicep-curls.jpg',
+      modePhotos: { Dumbbell: 'assets/model-bicep-curls.jpg', Barbell: 'assets/model-barbell-bicep-curls.jpg' },
+      mode: 'Dumbbell', modes: ['Dumbbell', 'Barbell', 'Cable', 'Bodyweight'],
+      weight: isFemale ? 4 : 7.5, workingMax: isFemale ? 4 : 7.5,
+      targetSets: 4, targetReps: 12, tillFailure: true,
+      bwEquivalent: 'Underhand Chin-ups', videoUrl: ''
+    },
+    {
+      id: 'hammer-curls', split: 'pull', badge: 'Pull • Brachialis', duration: '20:00 min',
+      title: 'Hammer Curls', defaultPhoto: 'assets/model-hammer-curls.jpg',
+      mode: 'Dumbbell', modes: ['Dumbbell', 'Cable', 'Bodyweight'],
+      weight: isFemale ? 4 : 7.5, workingMax: isFemale ? 4 : 7.5,
+      targetSets: 4, targetReps: 12, tillFailure: true,
+      bwEquivalent: 'Neutral-Grip Pull-Ups', videoUrl: ''
+    },
+    {
+      id: 'deadlift', split: 'pull', badge: 'Pull • Posterior', duration: '30:00 min',
+      title: 'Deadlift', defaultPhoto: 'assets/model-deadlift.png',
+      mode: 'Barbell', modes: ['Barbell', 'Smith', 'Dumbbell', 'Bodyweight'],
+      weight: isFemale ? 20 : 40, workingMax: isFemale ? 20 : 40,
+      targetSets: 4, targetReps: 8, tillFailure: false,
+      bwEquivalent: 'Single-Leg RDL / Hip Hinge', videoUrl: ''
+    },
+    {
+      id: 'smith-squat', split: 'legs', badge: 'Legs • Compound', duration: '35:00 min',
+      title: 'Smith Squat', defaultPhoto: 'assets/model-smith-squat.jpg',
+      mode: 'Smith', modes: ['Smith', 'Barbell', 'Dumbbell', 'Bodyweight'],
+      weight: isFemale ? 5 : 10, workingMax: isFemale ? 5 : 10,
+      targetSets: 4, targetReps: 10, tillFailure: false,
+      bwEquivalent: 'Bulgarian Split / Pistol Squats', videoUrl: ''
+    },
+    {
+      id: 'leg-press', split: 'legs', badge: 'Legs • Mass', duration: '30:00 min',
+      title: 'Leg Press', defaultPhoto: 'assets/model-leg-press.jpg',
+      mode: 'Machine', modes: ['Machine', 'Smith', 'Bodyweight'],
+      weight: isFemale ? 20 : 30, workingMax: isFemale ? 20 : 30,
+      targetSets: 4, targetReps: 12, tillFailure: false,
+      bwEquivalent: 'Jump Squats / Single-Leg Squat', videoUrl: ''
+    },
+    {
+      id: 'leg-extension', split: 'legs', badge: 'Legs • Quads', duration: '18:00 min',
+      title: 'Leg Extension', defaultPhoto: 'assets/model-leg-extension.jpg',
+      mode: 'Machine', modes: ['Machine', 'Bodyweight'],
+      weight: isFemale ? 18 : 31, workingMax: isFemale ? 18 : 31,
+      targetSets: 3, targetReps: 12, tillFailure: true,
+      bwEquivalent: 'Sissy Squats / Reverse Nordic', videoUrl: ''
+    },
+    {
+      id: 'hamstring-curl', split: 'legs', badge: 'Legs • Hamstrings', duration: '18:00 min',
+      title: 'Hamstring Curl', defaultPhoto: 'assets/model-hamstring-curl.jpg',
+      mode: 'Machine', modes: ['Machine', 'Dumbbell', 'Bodyweight'],
+      weight: isFemale ? 18 : 31, workingMax: isFemale ? 18 : 31,
+      targetSets: 3, targetReps: 12, tillFailure: true,
+      bwEquivalent: 'Nordic Hamstring Curls / Glute Bridge', videoUrl: ''
+    },
+    {
+      id: 'jumping-jacks', split: 'warmup', isTimed: true, defaultSeconds: 90,
+      badge: 'Warm-Up • Timed', duration: '01:30 min', title: 'Jumping Jacks',
+      defaultPhoto: 'assets/model-jumping-jacks.jpg', mode: 'Bodyweight', modes: ['Bodyweight'],
+      weight: 0, targetSets: 1, targetReps: 90, tillFailure: false,
+      bwEquivalent: 'High Knees / Shadow Boxing', videoUrl: ''
+    },
+    {
+      id: 'dynamic-warmup', split: 'warmup', isTimed: true, defaultSeconds: 300,
+      badge: 'Warm-Up • Timed', duration: '05:00 min', title: 'Dynamic Warm-Up',
+      defaultPhoto: 'assets/dynamic-warmup.jpg', mode: 'Bodyweight', modes: ['Bodyweight'],
+      weight: 0, targetSets: 1, targetReps: 300, tillFailure: false,
+      bwEquivalent: 'Arm Circles, Leg Swings & Hip Openers', videoUrl: ''
+    },
+    {
+      id: 'full-stretch', split: 'warmup', isTimed: true, defaultSeconds: 240,
+      badge: 'Stretch • Recovery', duration: '04:00 min', title: 'Full Body Stretch',
+      defaultPhoto: 'assets/model-full-stretch.jpg', mode: 'Bodyweight', modes: ['Bodyweight'],
+      weight: 0, targetSets: 1, targetReps: 240, tillFailure: false,
+      bwEquivalent: 'Hamstring, Chest & Lat Static Stretch', videoUrl: ''
+    },
+    {
+      id: 'treadmill', split: 'cardio', isTimed: true, defaultSeconds: 600,
+      badge: 'Cardio • Incline 6 • Spd 6', duration: '10:00 min', title: 'Treadmill',
+      defaultPhoto: 'assets/model-treadmill.png', mode: 'Machine', modes: ['Machine', 'Bodyweight'],
+      weight: 6, targetSets: 1, targetReps: 10, tillFailure: false,
+      bwEquivalent: 'Outdoor Brisk Walk / Jog', videoUrl: ''
+    },
+    {
+      id: 'spin-bike', split: 'cardio', isTimed: true, defaultSeconds: 1500,
+      badge: 'Cardio • Endurance', duration: '25:00 min', title: 'Spin Bike',
+      defaultPhoto: 'assets/model-treadmill.png', mode: 'Machine', modes: ['Machine', 'Bodyweight'],
+      weight: 10, targetSets: 1, targetReps: 25, tillFailure: false,
+      bwEquivalent: 'High-Knees / Mountain Climbers', videoUrl: ''
+    }
+  ];
+}
+
+function createDefaultSchedule() {
+  return [
+    { day: 'MON', tag: 'Push', label: 'Push A • Chest, Shoulders & Triceps', exerciseIds: ['jumping-jacks', 'chest-press', 'pec-deck', 'shoulder-press', 'lateral-raise', 'triceps-pulldown'] },
+    { day: 'TUE', tag: 'Pull', label: 'Pull A • Back & Biceps', exerciseIds: ['dynamic-warmup', 'lat-pulldown', 'assisted-pullup', 'cable-row', 'preacher-curl', 'bicep-curls'] },
+    { day: 'WED', tag: 'Legs', label: 'Legs • Quads & Hamstrings', exerciseIds: ['jumping-jacks', 'smith-squat', 'leg-press', 'leg-extension', 'hamstring-curl', 'full-stretch'] },
+    { day: 'THU', tag: 'Cardio', label: 'Cardio & Conditioning', exerciseIds: ['dynamic-warmup', 'treadmill', 'spin-bike', 'full-stretch'] },
+    { day: 'FRI', tag: 'Push', label: 'Push B • Press, Front/Side Delts & Triceps', exerciseIds: ['jumping-jacks', 'chest-press', 'shoulder-press', 'lateral-raise', 'front-raise', 'triceps-pulldown'] },
+    { day: 'SAT', tag: 'Pull', label: 'Pull B • Deadlift, Back & Arms', exerciseIds: ['dynamic-warmup', 'deadlift', 'lat-pulldown', 'cable-row', 'hammer-curls', 'bicep-curls'] },
+    { day: 'SUN', tag: 'Rest', label: 'Rest & Recovery Day', exerciseIds: ['full-stretch'] }
+  ];
+}
+
+function createSeedDB() {
+  return {
+    appConfig: { appName: 'MYBOD', tagline: 'Personal Athlete Management System', defaultSleepTargetHrs: 8, enableCvRepLock: true },
+    messages: [],
+    users: {
+      lian: {
+        id: 'lian', pin: '1234', gender: 'male', role: 'athlete', updatedAt: new Date().toISOString(),
+        profile: { name: 'Lian', age: 26, phase: 'Bulking', experience: 'Intermediate', goalWeightKg: 78, dailyCalorieTarget: 2900, dailyWaterTargetMl: 3200, sleepTargetHrs: 8, planWeek: 1, measureUnit: 'cm' },
+        measurements: { weight: 72.0, height: 175, chest: 100, shoulders: 118, arms: 36.5, forearms: 29, waist: 78, thighs: 56, calves: 37 },
+        measurementHistory: [{ date: todayISO(), weight: 72.0 }],
+        routines: createDefaultRoutines('male'),
+        schedule: createDefaultSchedule(),
+        dailyLogs: {},
+        workoutLogs: []
+      },
+      momo: {
+        id: 'momo', pin: '1234', gender: 'female', role: 'athlete', updatedAt: new Date().toISOString(),
+        profile: { name: 'Momo', age: 24, phase: 'Body Recomp', experience: 'Beginner', goalWeightKg: 56, dailyCalorieTarget: 1950, dailyWaterTargetMl: 2500, sleepTargetHrs: 8, planWeek: 1, measureUnit: 'cm' },
+        measurements: { weight: 58.0, height: 162, chest: 86, shoulders: 96, arms: 27.5, forearms: 22, waist: 68, thighs: 52, calves: 33 },
+        measurementHistory: [{ date: todayISO(), weight: 58.0 }],
+        routines: createDefaultRoutines('female'),
+        schedule: createDefaultSchedule(),
+        dailyLogs: {},
+        workoutLogs: []
+      }
+    }
+  };
+}
+
+async function kvGet(key) {
+  if (!KV_URL || !KV_TOKEN) return null;
+  const res = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, {
+    headers: { Authorization: `Bearer ${KV_TOKEN}` }
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.result ?? null;
+}
+
+async function kvSet(key, val) {
+  if (!KV_URL || !KV_TOKEN) return false;
+  await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(typeof val === 'string' ? val : JSON.stringify(val))
+  });
+  return true;
+}
+
+async function readDB() {
+  if (KV_URL && KV_TOKEN) {
+    const raw = await kvGet('mybod_db_v1');
+    if (raw) {
+      const db = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!Array.isArray(db.messages)) db.messages = [];
+      return db;
+    }
+    const seed = createSeedDB();
+    await kvSet('mybod_db_v1', JSON.stringify(seed));
+    return seed;
+  }
+  if (!fs.existsSync(TMP_DB_PATH)) {
+    const seed = createSeedDB();
+    fs.writeFileSync(TMP_DB_PATH, JSON.stringify(seed));
+    return seed;
+  }
+  const db = JSON.parse(fs.readFileSync(TMP_DB_PATH, 'utf8'));
+  if (!Array.isArray(db.messages)) db.messages = [];
+  return db;
+}
+
+async function writeDB(db) {
+  if (KV_URL && KV_TOKEN) {
+    await kvSet('mybod_db_v1', JSON.stringify(db));
+    return;
+  }
+  fs.writeFileSync(TMP_DB_PATH, JSON.stringify(db));
+}
+
+function sendJSON(res, code, data) {
+  res.writeHead(code, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type'
+  });
+  res.end(JSON.stringify(data));
+}
+
+function parseBody(req) {
+  if (req.body && typeof req.body === 'object') return Promise.resolve(req.body);
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 50e6) reject(new Error('Too large')); });
+    req.on('end', () => {
+      try { resolve(body ? JSON.parse(body) : {}); } catch (e) { reject(e); }
+    });
+  });
+}
+
+module.exports = async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    });
+    return res.end();
+  }
+
+  const parsedUrl = url.parse(req.url, true);
+  const pathname = parsedUrl.pathname;
+
+  try {
+    if (pathname === '/admin' || pathname === '/admin/') {
+      res.writeHead(200, { 'Content-Type': MIME['.html'] });
+      return res.end(fs.readFileSync(ADMIN_HTML_PATH, 'utf8'));
+    }
+
+    if (pathname === '/api/health') {
+      return sendJSON(res, 200, { ok: true, kvConfigured: Boolean(KV_URL && KV_TOKEN), time: new Date().toISOString() });
+    }
+
+    if (pathname === '/api/config' && req.method === 'GET') {
+      const db = await readDB();
+      return sendJSON(res, 200, db.appConfig);
+    }
+
+    if (pathname === '/api/config' && req.method === 'PUT') {
+      const db = await readDB();
+      const body = await parseBody(req);
+      db.appConfig = { ...db.appConfig, ...body };
+      await writeDB(db);
+      return sendJSON(res, 200, db.appConfig);
+    }
+
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      const db = await readDB();
+      const body = await parseBody(req);
+      const idOrName = String(body.identity || '').trim().toLowerCase();
+      const pin = String(body.pin || '').trim();
+      const user = Object.values(db.users).find(
+        u => u.id.toLowerCase() === idOrName || u.profile.name.toLowerCase() === idOrName
+      );
+      if (!user) return sendJSON(res, 404, { error: 'User identity not found' });
+      if (user.pin && pin !== user.pin) return sendJSON(res, 401, { error: 'Invalid PIN' });
+      return sendJSON(res, 200, { user, appConfig: db.appConfig });
+    }
+
+    if (pathname === '/api/users' && req.method === 'GET') {
+      const db = await readDB();
+      const today = todayISO();
+      const list = Object.values(db.users).map(u => {
+        const dlog = (u.dailyLogs && u.dailyLogs[today]) || {};
+        return {
+          id: u.id, name: u.profile.name, gender: u.gender, phase: u.profile.phase,
+          age: u.profile.age, weight: u.measurements.weight, goalWeightKg: u.profile.goalWeightKg,
+          planWeek: u.profile.planWeek || 1, routinesCount: (u.routines || []).length,
+          totalSets: (u.workoutLogs || []).length, todaySleepHrs: dlog.sleepHrs || 0,
+          todayCalories: dlog.calories || 0, updatedAt: u.updatedAt
+        };
+      });
+      return sendJSON(res, 200, { users: list, appConfig: db.appConfig });
+    }
+
+    if (pathname === '/api/users' && req.method === 'POST') {
+      const db = await readDB();
+      const body = await parseBody(req);
+      const name = String(body.name || '').trim();
+      if (!name) return sendJSON(res, 400, { error: 'User name is required' });
+      const id = (body.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')).replace(/^-|-$/g, '');
+      if (db.users[id]) return sendJSON(res, 409, { error: 'User already exists' });
+      const gender = body.gender === 'female' ? 'female' : 'male';
+      const weight = Number(body.weight) || (gender === 'female' ? 58 : 72);
+      const height = Number(body.height) || (gender === 'female' ? 162 : 175);
+      db.users[id] = {
+        id, pin: String(body.pin || '1234'), gender, role: 'athlete', updatedAt: new Date().toISOString(),
+        profile: {
+          name, age: Number(body.age) || 25, phase: body.phase || 'Body Recomp', experience: body.experience || 'Beginner',
+          goalWeightKg: Number(body.goalWeightKg) || weight,
+          dailyCalorieTarget: Number(body.dailyCalorieTarget) || (gender === 'female' ? 1950 : 2800),
+          dailyWaterTargetMl: Number(body.dailyWaterTargetMl) || (gender === 'female' ? 2500 : 3200),
+          sleepTargetHrs: Number(body.sleepTargetHrs) || 8, planWeek: 1, measureUnit: 'cm'
+        },
+        measurements: {
+          weight, height,
+          chest: Number(body.chest) || (gender === 'female' ? 86 : 100),
+          shoulders: Number(body.shoulders) || (gender === 'female' ? 96 : 118),
+          arms: Number(body.arms) || (gender === 'female' ? 27.5 : 36.5),
+          forearms: Number(body.forearms) || (gender === 'female' ? 22 : 29),
+          waist: Number(body.waist) || (gender === 'female' ? 68 : 78),
+          thighs: Number(body.thighs) || (gender === 'female' ? 52 : 56),
+          calves: Number(body.calves) || (gender === 'female' ? 33 : 37)
+        },
+        measurementHistory: [{ date: todayISO(), weight }],
+        routines: Array.isArray(body.routines) ? body.routines : createDefaultRoutines(gender),
+        schedule: Array.isArray(body.schedule) ? body.schedule : createDefaultSchedule(),
+        dailyLogs: {}, workoutLogs: []
+      };
+      await writeDB(db);
+      return sendJSON(res, 201, { user: db.users[id] });
+    }
+
+    if (pathname === '/api/messages' && req.method === 'GET') {
+      const db = await readDB();
+      const userId = (parsedUrl.query.userId || '').toLowerCase();
+      const peerId = (parsedUrl.query.peerId || '').toLowerCase();
+      let list = db.messages || [];
+      if (userId && peerId) {
+        list = list.filter(m =>
+          (m.senderId === userId && m.receiverId === peerId) ||
+          (m.senderId === peerId && m.receiverId === userId)
+        );
+      } else if (userId) {
+        list = list.filter(m => m.senderId === userId || m.receiverId === userId);
+      }
+      return sendJSON(res, 200, { messages: list });
+    }
+
+    if (pathname === '/api/messages' && req.method === 'POST') {
+      const db = await readDB();
+      const body = await parseBody(req);
+      const senderId = String(body.senderId || '').trim().toLowerCase();
+      const receiverId = String(body.receiverId || '').trim().toLowerCase();
+      const text = String(body.text || '').trim();
+      if (!senderId || !receiverId) return sendJSON(res, 400, { error: 'senderId and receiverId are required' });
+
+      let mediaUrl = '';
+      const mediaType = body.mediaType || '';
+      if (body.mediaBase64) {
+        const cleanB64 = String(body.mediaBase64).replace(/^data:[^;]+;base64,/, '');
+        const safeName = String(body.mediaName || (mediaType === 'video' ? 'clip.mp4' : 'photo.jpg')).replace(/[^a-zA-Z0-9._-]/g, '_');
+        const fileName = `${Date.now()}_${safeName}`;
+        if (KV_URL && KV_TOKEN) {
+          await kvSet(`mybod_media:${fileName}`, cleanB64);
+        } else {
+          if (!fs.existsSync(TMP_UPLOADS_DIR)) fs.mkdirSync(TMP_UPLOADS_DIR, { recursive: true });
+          fs.writeFileSync(path.join(TMP_UPLOADS_DIR, fileName), Buffer.from(cleanB64, 'base64'));
+        }
+        mediaUrl = `/uploads/${fileName}`;
+      }
+      const msg = {
+        id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        senderId, receiverId, text, mediaType, mediaUrl, createdAt: new Date().toISOString()
+      };
+      db.messages.push(msg);
+      await writeDB(db);
+      return sendJSON(res, 201, { message: msg });
+    }
+
+    if (pathname.startsWith('/uploads/')) {
+      const fname = path.basename(pathname);
+      const ext = path.extname(fname).toLowerCase();
+      if (KV_URL && KV_TOKEN) {
+        const b64 = await kvGet(`mybod_media:${fname}`);
+        if (b64) {
+          res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
+          return res.end(Buffer.from(b64, 'base64'));
+        }
+      }
+      const fpath = path.join(TMP_UPLOADS_DIR, fname);
+      if (fs.existsSync(fpath)) {
+        res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
+        return res.end(fs.readFileSync(fpath));
+      }
+    }
+
+    const userMatch = pathname.match(/^\/api\/users\/([a-z0-9-]+)(\/sync)?$/i);
+    if (userMatch) {
+      const userId = userMatch[1].toLowerCase();
+      const isSync = Boolean(userMatch[2]);
+      const db = await readDB();
+      const user = db.users[userId];
+      if (!user) return sendJSON(res, 404, { error: 'User not found' });
+
+      if (req.method === 'GET' && !isSync) return sendJSON(res, 200, { user, appConfig: db.appConfig });
+      if (req.method === 'PUT' && !isSync) {
+        const body = await parseBody(req);
+        if (body.pin !== undefined) user.pin = String(body.pin);
+        if (body.gender !== undefined) user.gender = body.gender;
+        if (body.profile) user.profile = { ...user.profile, ...body.profile };
+        if (body.measurements) user.measurements = { ...user.measurements, ...body.measurements };
+        if (Array.isArray(body.routines)) user.routines = body.routines;
+        if (Array.isArray(body.schedule)) user.schedule = body.schedule;
+        user.updatedAt = new Date().toISOString();
+        await writeDB(db);
+        return sendJSON(res, 200, { user });
+      }
+      if (req.method === 'DELETE' && !isSync) {
+        delete db.users[userId];
+        await writeDB(db);
+        return sendJSON(res, 200, { ok: true });
+      }
+      if (req.method === 'POST' && isSync) {
+        const body = await parseBody(req);
+        if (body.profile) user.profile = { ...user.profile, ...body.profile };
+        if (body.measurements) user.measurements = { ...user.measurements, ...body.measurements };
+        if (body.dailyLogs) user.dailyLogs = { ...user.dailyLogs, ...body.dailyLogs };
+        if (Array.isArray(body.workoutLogs)) user.workoutLogs = body.workoutLogs;
+        if (Array.isArray(body.measurementHistory)) user.measurementHistory = body.measurementHistory;
+        if (Array.isArray(body.routines)) user.routines = body.routines;
+        user.updatedAt = new Date().toISOString();
+        await writeDB(db);
+        return sendJSON(res, 200, { ok: true, user });
+      }
+    }
+
+    return sendJSON(res, 404, { error: 'Not Found' });
+  } catch (err) {
+    return sendJSON(res, 500, { error: err.message });
+  }
+};

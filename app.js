@@ -1,0 +1,3550 @@
+// ============================================================================
+// PERSONAL ATHLETE (MYBOD) — Unified Kettler Studio + CV Rep Lock (Beta)
+// ============================================================================
+
+const STORAGE_KEY = 'mybod_athlete_v3';
+
+const DEFAULT_IMGS = [
+  'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=900&q=80'
+];
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function createInitialState() {
+  return {
+    onboarding: { completed: false, step: 0 },
+    profile: {
+      name: 'Athlete',
+      age: 26,
+      phase: 'Bulking',
+      experience: 'Intermediate',
+      goalWeightKg: 78,
+      calibrationVersion: 2,
+      lowProteinMode: true,
+      dailyCalorieTarget: 2900,
+      dailyWaterTargetMl: 3200,
+      weeklyCheatLimit: 2,
+      badHabitName: 'Late Night Sugar',
+      injuries: 'None',
+      measureUnit: 'cm',
+      planWeek: 1,
+      sleepTargetHrs: 8,
+      equipment: ['Dumbbell', 'Barbell', 'Smith', 'Machine', 'Bodyweight']
+    },
+    videoUrls: {},
+    measurements: {
+      weight: 72.0, height: 175, chest: 100, shoulders: 118,
+      arms: 36.5, forearms: 29, waist: 78, thighs: 56, calves: 37
+    },
+    measurementHistory: [],
+    photos: [],
+    cardImages: {}, // Map: exerciseId -> dataUrl (configured in Settings)
+    routines: [
+      {
+        id: 'chest-press',
+        split: 'push',
+        badge: 'Push • Compound',
+        duration: '35:00 min',
+        title: 'Smith Machine Bench Press',
+        defaultPhoto: 'assets/model-smith-press.png',
+        mode: 'Smith',
+        modes: ['Smith', 'Dumbbell', 'Machine', 'Bodyweight'],
+        modeWeights: { Smith: 20, Dumbbell: 10, Machine: 20 },
+        weight: 20,
+        workingMax: 20,
+        targetSets: 4,
+        targetReps: 10,
+        tillFailure: false,
+        bwEquivalent: 'Decline / Weighted Push-ups'
+      },
+      {
+        id: 'shoulder-press',
+        split: 'push',
+        badge: 'Push • Delts',
+        duration: '25:00 min',
+        title: 'Shoulder Press',
+        defaultPhoto: 'assets/model-shoulder-press.jpg',
+        mode: 'Dumbbell',
+        modes: ['Machine', 'Dumbbell', 'Barbell', 'Bodyweight'],
+        modeWeights: { Dumbbell: 10, Machine: 7.5, Barbell: 15 },
+        weight: 10,
+        workingMax: 10,
+        targetSets: 4,
+        targetReps: 10,
+        tillFailure: false,
+        bwEquivalent: 'Pike / Handstand Push-ups'
+      },
+      {
+        id: 'lateral-raise',
+        split: 'push',
+        badge: 'Push • Side Delts',
+        duration: '18:00 min',
+        title: 'Lateral Side Raises',
+        defaultPhoto: 'assets/model-lateral-raise.jpg',
+        mode: 'Dumbbell',
+        modes: ['Dumbbell', 'Cable', 'Machine', 'Bodyweight'],
+        weight: 5,
+        workingMax: 5,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: true,
+        bwEquivalent: 'Side Plank Raises / Wall Push-Outs'
+      },
+      {
+        id: 'front-raise',
+        split: 'push',
+        badge: 'Push • Front Delts',
+        duration: '18:00 min',
+        title: 'Front Raises',
+        defaultPhoto: 'assets/model-front-raise.jpg',
+        mode: 'Dumbbell',
+        modes: ['Dumbbell', 'Cable', 'Barbell', 'Bodyweight'],
+        weight: 5,
+        workingMax: 5,
+        targetSets: 3,
+        targetReps: 12,
+        tillFailure: false,
+        bwEquivalent: 'Pseudo-Planche Lean / Pike Hold'
+      },
+      {
+        id: 'pec-deck',
+        split: 'push',
+        badge: 'Push • Chest Fly',
+        duration: '20:00 min',
+        title: 'Pec Deck Fly Machine',
+        defaultPhoto: 'assets/model-pec-deck.jpg',
+        mode: 'Pec Deck Machine',
+        modes: ['Pec Deck Machine', 'Cable', 'Dumbbell', 'Bodyweight'],
+        weight: 36,
+        workingMax: 36,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: true,
+        bwEquivalent: 'Wide-Grip / Floor Chest Fly Push-Ups'
+      },
+      {
+        id: 'triceps-pulldown',
+        split: 'push',
+        badge: 'Push • Triceps',
+        duration: '20:00 min',
+        title: 'Triceps Pulldown',
+        defaultPhoto: 'assets/model-triceps-pulldown.jpg',
+        mode: 'Cable',
+        modes: ['Cable', 'Dumbbell', 'Bodyweight'],
+        weight: 25,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: true,
+        bwEquivalent: 'Diamond Push-Ups / Bench Dips'
+      },
+      {
+        id: 'lat-pulldown',
+        split: 'pull',
+        badge: 'Pull • Width',
+        duration: '25:00 min',
+        title: 'Lat Pulldown',
+        defaultPhoto: 'assets/model-lat-pulldown.jpg',
+        mode: 'Cable Machine',
+        modes: ['Cable Machine', 'Machine', 'Dumbbell', 'Bodyweight'],
+        weight: 36,
+        workingMax: 36,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: false,
+        bwEquivalent: 'Wide-Grip Pull-ups'
+      },
+      {
+        id: 'assisted-pullup',
+        split: 'pull',
+        badge: 'Pull • Back',
+        duration: '20:00 min',
+        title: 'Assisted Pull-Up',
+        defaultPhoto: 'assets/model-assisted-pullup.jpg',
+        mode: 'Assisted',
+        modes: ['Assisted', 'Machine', 'Bodyweight'],
+        weight: 35,
+        workingMax: 35,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: false,
+        bwEquivalent: 'Unassisted Pull-ups / Negatives'
+      },
+      {
+        id: 'cable-row',
+        split: 'pull',
+        badge: 'Pull • Thickness',
+        duration: '25:00 min',
+        title: 'Cable Row',
+        defaultPhoto: 'assets/model-cable-row.jpg',
+        mode: 'Cable',
+        modes: ['Cable', 'Machine', 'Dumbbell', 'Barbell', 'Bodyweight'],
+        weight: 25,
+        workingMax: 25,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: false,
+        bwEquivalent: 'Inverted Australian Rows'
+      },
+      {
+        id: 'preacher-curl',
+        split: 'pull',
+        badge: 'Pull • Biceps',
+        duration: '20:00 min',
+        title: 'Preacher Curl',
+        defaultPhoto: 'assets/model-preacher-curl.jpg',
+        mode: 'Machine',
+        modes: ['Machine', 'Barbell', 'Dumbbell', 'Bodyweight'],
+        weight: 15,
+        workingMax: 15,
+        targetSets: 3,
+        targetReps: 12,
+        tillFailure: true,
+        bwEquivalent: 'Underhand Chin-ups'
+      },
+      {
+        id: 'bicep-curls',
+        split: 'pull',
+        badge: 'Pull • Biceps',
+        duration: '20:00 min',
+        title: 'Bicep Curls',
+        defaultPhoto: 'assets/model-bicep-curls.jpg',
+        modePhotos: {
+          Dumbbell: 'assets/model-bicep-curls.jpg',
+          Barbell: 'assets/model-barbell-bicep-curls.jpg'
+        },
+        mode: 'Dumbbell',
+        modes: ['Dumbbell', 'Barbell', 'Cable', 'Bodyweight'],
+        weight: 7.5,
+        workingMax: 7.5,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: true,
+        bwEquivalent: 'Underhand Chin-ups'
+      },
+      {
+        id: 'hammer-curls',
+        split: 'pull',
+        badge: 'Pull • Brachialis',
+        duration: '20:00 min',
+        title: 'Hammer Curls',
+        defaultPhoto: 'assets/model-hammer-curls.jpg',
+        mode: 'Dumbbell',
+        modes: ['Dumbbell', 'Cable', 'Bodyweight'],
+        weight: 7.5,
+        workingMax: 7.5,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: true,
+        bwEquivalent: 'Neutral-Grip Pull-Ups'
+      },
+      {
+        id: 'deadlift',
+        split: 'pull',
+        badge: 'Pull • Posterior',
+        duration: '30:00 min',
+        title: 'Deadlift',
+        defaultPhoto: 'assets/model-deadlift.png',
+        mode: 'Barbell',
+        modes: ['Barbell', 'Smith', 'Dumbbell', 'Bodyweight'],
+        weight: 60,
+        targetSets: 4,
+        targetReps: 8,
+        tillFailure: true,
+        bwEquivalent: 'Single-Leg RDL / Hip Hinge'
+      },
+      {
+        id: 'smith-squat',
+        split: 'legs',
+        badge: 'Legs • Compound',
+        duration: '35:00 min',
+        title: 'Smith Squat',
+        defaultPhoto: 'assets/model-smith-squat.jpg',
+        mode: 'Smith',
+        modes: ['Smith', 'Barbell', 'Dumbbell', 'Bodyweight'],
+        weight: 10,
+        workingMax: 10,
+        targetSets: 4,
+        targetReps: 10,
+        tillFailure: false,
+        bwEquivalent: 'Bulgarian Split / Pistol Squats'
+      },
+      {
+        id: 'leg-press',
+        split: 'legs',
+        badge: 'Legs • Mass',
+        duration: '30:00 min',
+        title: 'Leg Press',
+        defaultPhoto: 'assets/model-leg-press.jpg',
+        mode: 'Machine',
+        modes: ['Machine', 'Smith', 'Bodyweight'],
+        weight: 30,
+        workingMax: 30,
+        targetSets: 4,
+        targetReps: 12,
+        tillFailure: false,
+        bwEquivalent: 'Jump Squats / Single-Leg Squat'
+      },
+      {
+        id: 'leg-extension',
+        split: 'legs',
+        badge: 'Legs • Quads',
+        duration: '18:00 min',
+        title: 'Leg Extension',
+        defaultPhoto: 'assets/model-leg-extension.jpg',
+        mode: 'Machine',
+        modes: ['Machine', 'Bodyweight'],
+        weight: 31,
+        workingMax: 31,
+        targetSets: 3,
+        targetReps: 12,
+        tillFailure: true,
+        bwEquivalent: 'Sissy Squats / Reverse Nordic'
+      },
+      {
+        id: 'hamstring-curl',
+        split: 'legs',
+        badge: 'Legs • Hamstrings',
+        duration: '18:00 min',
+        title: 'Hamstring Curl',
+        defaultPhoto: 'assets/model-hamstring-curl.jpg',
+        mode: 'Machine',
+        modes: ['Machine', 'Dumbbell', 'Bodyweight'],
+        weight: 31,
+        workingMax: 31,
+        targetSets: 3,
+        targetReps: 12,
+        tillFailure: true,
+        bwEquivalent: 'Nordic Hamstring Curls / Glute Bridge'
+      },
+      {
+        id: 'jumping-jacks',
+        split: 'warmup',
+        isTimed: true,
+        defaultSeconds: 90,
+        badge: 'Warm-Up • Timed',
+        duration: '01:30 min',
+        title: 'Jumping Jacks',
+        defaultPhoto: 'assets/model-jumping-jacks.jpg',
+        mode: 'Bodyweight',
+        modes: ['Bodyweight'],
+        weight: 0,
+        targetSets: 1,
+        targetReps: 90,
+        tillFailure: false,
+        bwEquivalent: '90s Continuous Jumping Jacks'
+      },
+      {
+        id: 'dynamic-warmup',
+        split: 'warmup',
+        isTimed: true,
+        defaultSeconds: 300,
+        badge: 'Warm-Up • Mobility',
+        duration: '05:00 min',
+        title: 'Dynamic Warm-Up',
+        defaultPhoto: 'assets/dynamic-warmup.jpg',
+        mode: 'Bodyweight',
+        modes: ['Bodyweight'],
+        weight: 0,
+        targetSets: 1,
+        targetReps: 300,
+        tillFailure: false,
+        bwEquivalent: 'Arm Circles, Band Pulls & Hip Openers'
+      },
+      {
+        id: 'full-stretch',
+        split: 'warmup',
+        isTimed: true,
+        defaultSeconds: 240,
+        badge: 'Stretch • Recovery',
+        duration: '04:00 min',
+        title: 'Full Body Stretch',
+        defaultPhoto: 'assets/model-full-stretch.jpg',
+        mode: 'Bodyweight',
+        modes: ['Bodyweight'],
+        weight: 0,
+        targetSets: 1,
+        targetReps: 240,
+        tillFailure: false,
+        bwEquivalent: 'Hamstring, Chest & Lat Static Stretch'
+      },
+      {
+        id: 'treadmill',
+        split: 'cardio',
+        isTimed: true,
+        defaultSeconds: 600,
+        badge: 'Cardio • Incline 6 • Spd 6',
+        duration: '10:00 min',
+        title: 'Treadmill',
+        defaultPhoto: 'assets/model-treadmill.png',
+        mode: 'Machine',
+        modes: ['Machine', 'Bodyweight'],
+        weight: 6,
+        targetSets: 1,
+        targetReps: 10,
+        tillFailure: false,
+        bwEquivalent: 'Outdoor Brisk Walk / Jog'
+      },
+      {
+        id: 'spin-bike',
+        split: 'cardio',
+        isTimed: true,
+        defaultSeconds: 1500,
+        badge: 'Cardio • Endurance',
+        duration: '25:00 min',
+        title: 'Spin Bike',
+        defaultPhoto: 'https://images.pexels.com/photos/35567443/pexels-photo-35567443/free-photo-of-close-up-of-indoor-exercise-bikes-in-gym.jpeg?auto=compress&cs=tinysrgb&w=900',
+        mode: 'Machine',
+        modes: ['Machine', 'Bodyweight'],
+        weight: 12,
+        targetSets: 1,
+        targetReps: 25,
+        tillFailure: false,
+        bwEquivalent: 'High-Knees / Mountain Climbers'
+      }
+    ],
+    schedule: [
+      {
+        day: 'MON', tag: 'Push', label: 'Push A • Chest, Shoulders & Triceps',
+        detail: 'Smith Bench Press, Pec Deck, Shoulder Press, Lateral Raise, Triceps Pulldown',
+        exerciseIds: ['jumping-jacks', 'chest-press', 'pec-deck', 'shoulder-press', 'lateral-raise', 'triceps-pulldown']
+      },
+      {
+        day: 'TUE', tag: 'Pull', label: 'Pull A • Back & Biceps',
+        detail: 'Lat Pulldown, Assisted Pull-Up, Cable Row, Preacher Curl, Bicep Curls',
+        exerciseIds: ['dynamic-warmup', 'lat-pulldown', 'assisted-pullup', 'cable-row', 'preacher-curl', 'bicep-curls']
+      },
+      {
+        day: 'WED', tag: 'Legs', label: 'Legs • Quads & Hamstrings',
+        detail: 'Smith Squat, Leg Press, Leg Extension, Hamstring Curl + Stretch',
+        exerciseIds: ['jumping-jacks', 'smith-squat', 'leg-press', 'leg-extension', 'hamstring-curl', 'full-stretch']
+      },
+      {
+        day: 'THU', tag: 'Cardio', label: 'Cardio & Conditioning',
+        detail: 'Dynamic Warm-Up, Treadmill / Spin Bike + Full Body Stretch',
+        exerciseIds: ['dynamic-warmup', 'treadmill', 'spin-bike', 'full-stretch']
+      },
+      {
+        day: 'FRI', tag: 'Push', label: 'Push B • Press, Front/Side Delts & Triceps',
+        detail: 'Chest Press (Smith/DB), Shoulder Press, Lateral Raise, Front Raise, Triceps Pulldown',
+        exerciseIds: ['jumping-jacks', 'chest-press', 'shoulder-press', 'lateral-raise', 'front-raise', 'triceps-pulldown']
+      },
+      {
+        day: 'SAT', tag: 'Pull', label: 'Pull B • Deadlift, Back & Arms',
+        detail: 'Deadlift, Lat Pulldown, Cable Row, Hammer Curls, Bicep Curls (Barbell/DB)',
+        exerciseIds: ['dynamic-warmup', 'deadlift', 'lat-pulldown', 'cable-row', 'hammer-curls', 'bicep-curls']
+      },
+      {
+        day: 'SUN', tag: 'Rest', label: 'Rest & Recovery Day',
+        detail: 'Full Body Stretch, Sleep 8h+ & Weekly Review',
+        exerciseIds: ['full-stretch']
+      }
+    ],
+    dailyOverrides: {},
+    workoutLogs: [],
+    dailyLogs: {}
+  };
+}
+
+let state = loadState();
+
+const ui = {
+  activeTab: 'home',
+  filter: 'all',
+  compactCards: false,
+  splashSlide: 1,
+  selectedDayIdx: new Date().getDay() === 0 ? 6 : new Date().getDay() - 1,
+  uploadTargetCardId: 'all',
+  player: { activeIdx: 0, seconds: 90, totalSeconds: 90, running: false, timerId: null },
+  routinesView: 'date', // 'date' | 'all'
+  treadmill: { speed: 6, incline: 6, distanceKm: 0, kcal: 0, elapsedSec: 0 },
+  cv: { active: false, stream: null, rafId: null, pose: null, reps: 0, phase: 'READY', locked: false, lastY: null, minY: null, maxY: null }
+};
+
+function loadState() {
+  const base = createInitialState();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    const merged = { ...base, ...parsed };
+    // Sync current routine catalog: drop removed legacy IDs, deduplicate, and refresh photos
+    const baseById = Object.fromEntries(base.routines.map(r => [r.id, r]));
+    const seenIds = new Set();
+    merged.routines = (merged.routines || [])
+      .filter(r => {
+        if (!baseById[r.id] || seenIds.has(r.id)) return false;
+        seenIds.add(r.id);
+        return true;
+      })
+      .map(r => ({
+        ...r,
+        defaultPhoto: baseById[r.id].defaultPhoto,
+        modePhotos: baseById[r.id].modePhotos,
+        modeWeights: baseById[r.id].modeWeights,
+        workingMax: baseById[r.id].workingMax
+      }));
+    const existingIds = new Set(merged.routines.map(r => r.id));
+    base.routines.forEach(r => {
+      if (!existingIds.has(r.id)) merged.routines.push(r);
+    });
+    // One-time calibration sync to user's real stats & max weights
+    if ((merged.profile.calibrationVersion || 0) < 2) {
+      merged.profile.age = 26;
+      merged.profile.calibrationVersion = 2;
+      merged.measurements.weight = 72.0;
+      merged.measurements.height = 175;
+      merged.routines = merged.routines.map(r => {
+        const b = baseById[r.id];
+        if (!b) return r;
+        return {
+          ...r,
+          weight: b.weight,
+          targetSets: b.targetSets,
+          targetReps: b.targetReps,
+          duration: b.duration,
+          defaultSeconds: b.defaultSeconds,
+          badge: b.badge,
+          setsPlan: undefined
+        };
+      });
+    }
+    // Sync progressive schedule exerciseIds into existing localStorage
+    if (!Array.isArray(merged.schedule) || merged.schedule.length !== 7 || !merged.schedule[0].exerciseIds) {
+      merged.schedule = base.schedule;
+    }
+    if (!merged.profile.planWeek) merged.profile.planWeek = 1;
+    if (!merged.profile.sleepTargetHrs) merged.profile.sleepTargetHrs = 8;
+    return merged;
+  } catch {
+    return base;
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    showToast('Storage full — clear unused photos in Settings');
+  }
+}
+
+function getTodayLog() {
+  const key = todayISO();
+  if (!state.dailyLogs[key]) {
+    state.dailyLogs[key] = { waterMl: 0, calories: 0, proteinG: 0, cheatMeals: 0, badHabits: 0, sleepHrs: 0, steps: 0 };
+  }
+  return state.dailyLogs[key];
+}
+
+function showToast(msg) {
+  const t = document.getElementById('app-toast');
+  t.innerText = msg;
+  t.classList.add('show');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function goScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function getCardImage(routine) {
+  return state.cardImages[routine.id]
+    || state.cardImages.all
+    || (routine.modePhotos && routine.modePhotos[routine.mode])
+    || routine.defaultPhoto;
+}
+
+function formatTargetLabel(r) {
+  if (r.isTimed || r.split === 'cardio' || r.split === 'warmup') return `Timed • ${r.duration}`;
+  return r.tillFailure ? `${r.targetSets} sets × Failure` : `${r.targetSets} sets × ${r.targetReps} reps`;
+}
+
+// ============================================================================
+// 1. SPLASH & CONSISTENT 9-STEP ONBOARDING
+// ============================================================================
+function cycleSplashSlide(dir) {
+  ui.splashSlide = (ui.splashSlide + dir + 3) % 3;
+  document.querySelectorAll('.s-dot').forEach((d, i) => d.classList.toggle('active', i === ui.splashSlide));
+  const texts = ['Push • Pull<br>Legs Schedule<br>& BW Alts', 'Customize<br>Weights &<br>Physique', 'Low-Protein<br>Bulk & Habit<br>Tracker'];
+  document.getElementById('splash-callout-text').innerHTML = texts[ui.splashSlide];
+}
+
+function enterWorkspace() {
+  if (!state.onboarding.completed) startOnboardingOrSetup();
+  else {
+    goScreen('main-shell');
+    updateHeaderLabel();
+    renderActiveTab();
+  }
+}
+
+function skipToApp() {
+  state.onboarding.completed = true;
+  saveState();
+  goScreen('main-shell');
+  updateHeaderLabel();
+  renderActiveTab();
+}
+
+function startOnboardingOrSetup() {
+  goScreen('onboarding-screen');
+  renderOnboardingStep();
+}
+
+const OB_STEPS = [
+  { title: 'Tell Us About', lime: 'Yourself', sub: "Let's set up your personal fitness profile to create the perfect plan for you.", icon: 'fa-regular fa-user' },
+  { title: 'Body', lime: 'Measurements', sub: 'Baseline physique credentials saved directly to your measurement history.', icon: 'fa-solid fa-ruler-vertical' },
+  { title: 'Personal', lime: 'Gym Photo', sub: 'Upload your own gym photo for your private athlete cards.', icon: 'fa-solid fa-camera' },
+  { title: 'Training', lime: 'Goals', sub: 'Define your experience level, target weight, and focus.', icon: 'fa-solid fa-bullseye' },
+  { title: 'Habits &', lime: 'Hydration', sub: 'Track daily water intake and monitor bad habit slips.', icon: 'fa-solid fa-droplet' },
+  { title: 'Equipment &', lime: 'PPL Split', sub: 'Select your available gym gear and bodyweight options.', icon: 'fa-solid fa-dumbbell' },
+  { title: 'Nutrition &', lime: 'Blueprint', sub: 'Configure bulking calories, cheat limit, and review your plan.', icon: 'fa-solid fa-bolt' }
+];
+
+function obPillText(icon, label, id, value, placeholder = '') {
+  return `
+    <div class="ob-pill-field">
+      <div class="ob-pf-icon"><i class="${icon}"></i></div>
+      <div class="ob-pf-content">
+        <span class="ob-pf-label">${label}</span>
+        <input class="ob-pf-input" type="text" id="${id}" value="${value}" placeholder="${placeholder}" />
+      </div>
+      <div class="ob-pf-status-check"><i class="fa-solid fa-check"></i></div>
+    </div>
+  `;
+}
+
+function obPillDate(icon, label, id, value) {
+  return `
+    <div class="ob-pill-field">
+      <div class="ob-pf-icon"><i class="${icon}"></i></div>
+      <div class="ob-pf-content">
+        <span class="ob-pf-label">${label}</span>
+        <input class="ob-pf-input" type="date" id="${id}" value="${value}" />
+      </div>
+      <i class="fa-solid fa-chevron-down ob-pf-chevron"></i>
+    </div>
+  `;
+}
+
+function obPillSelect(icon, label, id, options, selectedVal) {
+  return `
+    <div class="ob-pill-field">
+      <div class="ob-pf-icon"><i class="${icon}"></i></div>
+      <div class="ob-pf-content">
+        <span class="ob-pf-label">${label}</span>
+        <select class="ob-pf-select" id="${id}">
+          ${options.map(([val, txt]) => `<option value="${val}" ${String(val) === String(selectedVal) ? 'selected' : ''}>${txt}</option>`).join('')}
+        </select>
+      </div>
+      <i class="fa-solid fa-chevron-down ob-pf-chevron"></i>
+    </div>
+  `;
+}
+
+function renderOnboardingStep() {
+  const step = Math.min(state.onboarding.step, OB_STEPS.length - 1);
+  state.onboarding.step = step;
+  const meta = OB_STEPS[step];
+
+  document.getElementById('ob-step-label').innerText = `STEP ${step + 1} OF ${OB_STEPS.length}`;
+  document.getElementById('ob-progress-fill').style.width = `${Math.round(((step + 1) / OB_STEPS.length) * 100)}%`;
+  document.getElementById('ob-title').innerText = meta.title;
+  document.getElementById('ob-title-lime').innerText = meta.lime;
+  document.getElementById('ob-sub').innerText = meta.sub;
+  document.getElementById('ob-icon-badge').innerHTML = `<i class="${meta.icon}"></i><span class="ob-tile-dot"></span>`;
+  document.getElementById('ob-back-btn').style.display = step === 0 ? 'none' : 'flex';
+  document.getElementById('ob-next-btn').innerHTML = step === OB_STEPS.length - 1
+    ? '<span>Confirm & Launch</span> <i class="fa-solid fa-check"></i>'
+    : '<span>Continue</span> <i class="fa-solid fa-arrow-right"></i>';
+
+  document.getElementById('ob-dots-row').innerHTML = OB_STEPS.map((_, i) =>
+    `<span class="ob-dot ${i === step ? 'active' : ''}"></span>`
+  ).join('');
+
+  const body = document.getElementById('ob-body');
+  const p = state.profile;
+  const m = state.measurements;
+
+  if (step === 0) {
+    const heights = Array.from({ length: 51 }, (_, i) => [150 + i, `${150 + i} cm`]);
+    const weights = Array.from({ length: 91 }, (_, i) => [45 + i, `${45 + i} kg`]);
+    body.innerHTML = [
+      obPillText('fa-regular fa-user', 'Full Name', 'ob-name', p.name, 'Athlete'),
+      obPillDate('fa-regular fa-calendar', 'Date of Birth', 'ob-dob', p.dob || '2001-06-15'),
+      obPillSelect('fa-solid fa-person', 'Height', 'ob-h', heights, Math.round(m.height)),
+      obPillSelect('fa-solid fa-bag-shopping', 'Current Weight', 'ob-w', weights, Math.round(m.weight))
+    ].join('');
+  } else if (step === 1) {
+    const cmRange = (start, end) => Array.from({ length: end - start + 1 }, (_, i) => [start + i, `${start + i} cm`]);
+    body.innerHTML = [
+      obPillSelect('fa-solid fa-shirt', 'Chest', 'ob-c', cmRange(80, 140), Math.round(m.chest)),
+      obPillSelect('fa-solid fa-arrows-left-right', 'Shoulders', 'ob-sh', cmRange(95, 150), Math.round(m.shoulders)),
+      obPillSelect('fa-solid fa-hand-fist', 'Arms (Biceps)', 'ob-a', cmRange(25, 55), Math.round(m.arms)),
+      obPillSelect('fa-solid fa-ruler-horizontal', 'Waist', 'ob-wa', cmRange(60, 120), Math.round(m.waist)),
+      obPillSelect('fa-solid fa-person-walking', 'Thighs', 'ob-th', cmRange(40, 80), Math.round(m.thighs))
+    ].join('');
+  } else if (step === 2) {
+    const preview = state.cardImages.all || DEFAULT_IMGS[0];
+    body.innerHTML = `
+      <div class="workout-photo-card compact" onclick="triggerCardPhotoUpload('all')">
+        <img class="wpc-img" src="${preview}" alt="Preview" />
+        <div class="wpc-gradient"></div>
+        <div class="wpc-top"><span class="wpc-badge-glass">Private Storage</span><span class="wpc-badge-white"><i class="fa-solid fa-camera"></i> Upload</span></div>
+        <div class="wpc-bottom"><div><div class="wpc-sub">Tap to pick your gym photo</div><div class="wpc-title">Default Card Cover</div></div><button class="lime-arrow-btn"><i class="fa-solid fa-plus"></i></button></div>
+      </div>
+      <div class="ob-card">
+        <p style="font-size:13px;color:var(--text-secondary);">Individual workout card images can also be configured anytime in <strong>Settings → Card Images</strong>.</p>
+      </div>
+    `;
+  } else if (step === 3) {
+    const goalWeights = Array.from({ length: 91 }, (_, i) => [45 + i, `${45 + i} kg`]);
+    body.innerHTML = [
+      obPillSelect('fa-solid fa-fire', 'Physique Phase', 'ob-phase', [['Bulking', 'Bulking (Mass)'], ['Recomp', 'Body Recomp'], ['Cutting', 'Cutting']], p.phase),
+      obPillSelect('fa-solid fa-medal', 'Experience Level', 'ob-exp', [['Beginner', 'Beginner'], ['Intermediate', 'Intermediate'], ['Advanced', 'Advanced']], p.experience),
+      obPillSelect('fa-solid fa-bullseye', 'Target Weight', 'ob-gw', goalWeights, Math.round(p.goalWeightKg))
+    ].join('');
+  } else if (step === 4) {
+    const waterOpts = [2000, 2500, 3000, 3200, 3500, 4000, 4500].map(v => [v, `${(v / 1000).toFixed(1)} L / day`]);
+    body.innerHTML = [
+      obPillText('fa-solid fa-ban', 'Bad Habit to Monitor', 'ob-habit', p.badHabitName, 'e.g., Late Night Sugar'),
+      obPillSelect('fa-solid fa-droplet', 'Daily Hydration Target', 'ob-water', waterOpts, p.dailyWaterTargetMl)
+    ].join('');
+  } else if (step === 5) {
+    const allEq = ['Dumbbell', 'Barbell', 'Smith', 'Machine', 'Bodyweight'];
+    body.innerHTML = `
+      <div class="ob-card">
+        <span class="ob-pf-label">Available Equipment (Tap to Toggle)</span>
+        <div class="chip-select-grid">
+          ${allEq.map(eq => `<div class="sel-chip ${p.equipment.includes(eq) ? 'active' : ''}" onclick="toggleObEquipment('${eq}')">${eq}</div>`).join('')}
+        </div>
+      </div>
+      <div class="ob-card lime">
+        <strong>Push • Pull • Legs + Till Failure</strong>
+        <p style="font-size:13px;">Every exercise supports configurable sets, reps or Till Failure, full set records, and Bodyweight equivalents.</p>
+      </div>
+    `;
+  } else if (step === 6) {
+    const calOpts = [2000, 2200, 2400, 2600, 2800, 2900, 3000, 3200, 3500].map(c => [c, `${c} kcal / day`]);
+    const cheatOpts = [0, 1, 2, 3, 4].map(n => [n, `${n} meal${n === 1 ? '' : 's'} / week`]);
+    body.innerHTML = [
+      obPillSelect('fa-solid fa-utensils', 'Protein Strategy', 'ob-lowpro', [['true', 'Low-Protein Bulking (Surplus Focus)'], ['false', 'Standard High-Protein']], String(p.lowProteinMode)),
+      obPillSelect('fa-solid fa-bolt', 'Daily Calorie Target', 'ob-cal', calOpts, p.dailyCalorieTarget),
+      obPillSelect('fa-solid fa-pizza-slice', 'Weekly Cheat Meal Limit', 'ob-cheat', cheatOpts, p.weeklyCheatLimit),
+      obPillText('fa-solid fa-shield-heart', 'Injuries / Limitations (Optional)', 'ob-inj', p.injuries, 'None')
+    ].join('');
+  }
+}
+
+function toggleObEquipment(eq) {
+  const idx = state.profile.equipment.indexOf(eq);
+  if (idx >= 0 && state.profile.equipment.length > 1) state.profile.equipment.splice(idx, 1);
+  else if (idx < 0) state.profile.equipment.push(eq);
+  renderOnboardingStep();
+}
+
+function captureOnboardingInputs() {
+  const step = state.onboarding.step;
+  if (step === 0) {
+    state.profile.name = document.getElementById('ob-name').value.trim() || 'Athlete';
+    state.profile.dob = document.getElementById('ob-dob').value || '2001-06-15';
+    state.measurements.height = parseFloat(document.getElementById('ob-h').value) || 175;
+    state.measurements.weight = parseFloat(document.getElementById('ob-w').value) || 72;
+  } else if (step === 1) {
+    state.measurements.chest = parseFloat(document.getElementById('ob-c').value) || 100;
+    state.measurements.shoulders = parseFloat(document.getElementById('ob-sh').value) || 118;
+    state.measurements.arms = parseFloat(document.getElementById('ob-a').value) || 36.5;
+    state.measurements.waist = parseFloat(document.getElementById('ob-wa').value) || 78;
+    state.measurements.thighs = parseFloat(document.getElementById('ob-th').value) || 56;
+  } else if (step === 3) {
+    state.profile.phase = document.getElementById('ob-phase').value || 'Bulking';
+    state.profile.experience = document.getElementById('ob-exp').value || 'Intermediate';
+    state.profile.goalWeightKg = parseFloat(document.getElementById('ob-gw').value) || 78;
+  } else if (step === 4) {
+    state.profile.badHabitName = document.getElementById('ob-habit').value.trim() || 'Bad Habit';
+    state.profile.dailyWaterTargetMl = parseInt(document.getElementById('ob-water').value, 10) || 3200;
+  } else if (step === 6) {
+    state.profile.lowProteinMode = document.getElementById('ob-lowpro').value === 'true';
+    state.profile.dailyCalorieTarget = parseInt(document.getElementById('ob-cal').value, 10) || 2900;
+    state.profile.weeklyCheatLimit = parseInt(document.getElementById('ob-cheat').value, 10) || 2;
+    state.profile.injuries = document.getElementById('ob-inj').value.trim() || 'None';
+  }
+}
+
+function obStep(delta) {
+  captureOnboardingInputs();
+  const next = state.onboarding.step + delta;
+  if (next < 0) return;
+  if (next >= OB_STEPS.length) {
+    state.onboarding.completed = true;
+    if (state.measurementHistory.length === 0) {
+      state.measurementHistory.push({ date: todayISO(), ...state.measurements });
+    }
+    saveState();
+    goScreen('main-shell');
+    updateHeaderLabel();
+    renderActiveTab();
+    showToast('Athlete Profile Saved');
+    return;
+  }
+  state.onboarding.step = next;
+  saveState();
+  renderOnboardingStep();
+}
+
+function updateHeaderLabel() {
+  const el = document.getElementById('header-athlete-label');
+  if (el) el.innerText = `${state.profile.name.toUpperCase()} • ${state.profile.phase.toUpperCase()}`;
+}
+
+// ============================================================================
+// 2. MAIN SHELL & 5-TAB NAVIGATION (PIN-POINT REFERENCE MATCH)
+// ============================================================================
+function setCardDensity(compact) {
+  ui.compactCards = compact;
+  if (ui.activeTab === 'workout') renderActiveTab();
+}
+
+function filterRoutines(key, el) {
+  ui.filter = key;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  if (el) el.classList.add('active');
+  renderActiveTab();
+}
+
+function switchTab(tab, btnEl) {
+  ui.activeTab = tab;
+  document.querySelectorAll('.btab-item').forEach(b => b.classList.remove('active'));
+  const targetBtn = btnEl || document.querySelector(`.btab-item[data-tab="${tab}"]`);
+  if (targetBtn) targetBtn.classList.add('active');
+  renderActiveTab();
+  const area = document.getElementById('tab-content-area');
+  if (area) area.scrollTop = 0;
+}
+
+function renderActiveTab() {
+  const area = document.getElementById('tab-content-area');
+  if (!area) return;
+  if (ui.activeTab === 'home') renderHomeTab(area);
+  else if (ui.activeTab === 'progress') renderAnalyticsTab(area);
+  else if (ui.activeTab === 'workout') renderRoutinesTab(area);
+  else if (ui.activeTab === 'recovery') renderLifestyleTab(area);
+  else renderSettingsTab(area);
+}
+
+function getGreetingTime() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function renderHomeTab(area) {
+  const info = getTodayPlanInfo();
+  const log = getTodayLog();
+  const m = state.measurements;
+  const p = state.profile;
+  const avatarImg = state.cardImages.all || (state.photos[0] && state.photos[0].dataUrl) || 'Your%20Body%2C%20Your%20Standard_SPLASHSCREEN.png';
+  const waterL = (log.waterMl / 1000).toFixed(1);
+  const waterTargetL = (p.dailyWaterTargetMl / 1000).toFixed(1);
+  const waterPct = Math.min(100, Math.round((log.waterMl / Math.max(1, p.dailyWaterTargetMl)) * 100));
+  const recLabel = log.sleepHrs >= 7 ? 'Good' : (log.sleepHrs > 0 ? 'Fair' : 'Log');
+  const recColor = log.sleepHrs >= 7 ? '#16A34A' : '#171717';
+
+  // Unique training days logged in last 7 days
+  const uniqueDays = new Set(state.workoutLogs.map(l => l.date));
+  const weeklyTarget = 4;
+  const sessionsDone = Math.min(weeklyTarget, uniqueDays.size);
+
+  // Goal progress % computed from real weight delta
+  const startW = state.measurementHistory.length ? state.measurementHistory[0].weight : m.weight;
+  const totalNeeded = Math.abs(p.goalWeightKg - startW);
+  const achieved = Math.abs(m.weight - startW);
+  const goalPct = totalNeeded > 0 ? Math.min(100, Math.max(0, Math.round((achieved / totalNeeded) * 100))) : 0;
+  const ringCirc = 213.6;
+  const ringOffset = ringCirc * (1 - Math.max(0.04, goalPct / 100));
+
+  const todayIdx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+  const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const splitRoutines = state.routines.filter(r => r.split === info.activeTag.toLowerCase());
+  const todayImg = splitRoutines[0] ? getCardImage(splitRoutines[0]) : DEFAULT_IMGS[0];
+  const weightDelta = (m.weight - startW).toFixed(1);
+
+  // Real Weight Sparkline SVG
+  const hist = state.measurementHistory.length >= 2
+    ? state.measurementHistory.slice(-4)
+    : [{ weight: m.weight }, { weight: m.weight }];
+  const wVals = hist.map(h => h.weight);
+  const wMin = Math.min(...wVals) - 1, wMax = Math.max(...wVals) + 1;
+  const sparkPts = wVals.map((v, i) => {
+    const x = 10 + (i / Math.max(1, wVals.length - 1)) * 120;
+    const y = 34 - ((v - wMin) / (wMax - wMin || 1)) * 24;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+
+  area.innerHTML = `
+    <!-- Top Header -->
+    <div class="home-header">
+      <div class="home-brand-lockup" onclick="goScreen('splash-screen')">
+        <span class="home-brand-italic">MYBOD</span>
+        <span class="home-brand-sub">PERSONAL ATHLETE</span>
+      </div>
+      <div class="home-header-right">
+        <button class="home-bell-btn" onclick="openSheet('coach')" title="AI Coach & Alerts">
+          <i class="fa-regular fa-bell"></i>
+          <span class="home-bell-dot"></span>
+        </button>
+        <img class="home-avatar-img" src="${avatarImg}" alt="Athlete" onclick="switchTab('settings')" />
+      </div>
+    </div>
+
+    <!-- Hero Greeting + Portrait -->
+    <div class="home-hero-block">
+      <div class="home-hero-copy">
+        <h1 class="home-greeting">${getGreetingTime()},<br>${p.name}.</h1>
+        <p class="home-greeting-sub">Your week is taking shape. Keep pushing!</p>
+        <button class="home-start-btn" onclick="stickOrContinueToday()">
+          <i class="fa-solid fa-play home-start-play"></i>
+          <span>Start workout</span>
+          <i class="fa-solid fa-arrow-right" style="font-size:11px;"></i>
+        </button>
+      </div>
+      <div class="home-hero-portrait-wrap">
+        <img class="home-hero-portrait" src="${avatarImg}" alt="${p.name}" />
+      </div>
+    </div>
+
+    <!-- 4-Column Quick Stats -->
+    <div class="stat-4-grid">
+      <div class="stat-mini-card" onclick="switchTab('workout')">
+        <i class="fa-solid fa-dumbbell stat-mini-icon"></i>
+        <span class="stat-mini-val">${sessionsDone}/${weeklyTarget}</span>
+        <span class="stat-mini-lbl">Workouts</span>
+      </div>
+      <div class="stat-mini-card" onclick="openSheet('meal')">
+        <i class="fa-solid fa-fire stat-mini-icon"></i>
+        <span class="stat-mini-val">${log.calories}</span>
+        <span class="stat-mini-lbl">/ ${p.dailyCalorieTarget} kcal</span>
+      </div>
+      <div class="stat-mini-card" onclick="addWater(250)">
+        <i class="fa-solid fa-droplet stat-mini-icon"></i>
+        <span class="stat-mini-val">${waterL} / ${waterTargetL}L</span>
+        <div class="stat-mini-bar"><div style="width:${waterPct}%"></div></div>
+      </div>
+      <div class="stat-mini-card" onclick="switchTab('recovery')">
+        <i class="fa-solid fa-moon stat-mini-icon"></i>
+        <span class="stat-mini-val" style="color:${recColor};">${recLabel}</span>
+        <span class="stat-mini-lbl">Recovery</span>
+      </div>
+    </div>
+
+    <!-- 2-Column Bento: Your Goal + This Week -->
+    <div class="bento-2-grid">
+      <div class="bento-card" onclick="switchTab('progress')" style="cursor:pointer;">
+        <div class="bento-top">
+          <div>
+            <div>Your Goal</div>
+            <div class="bento-title-lg">${p.phase === 'Bulking' ? 'Build Mass' : p.phase}</div>
+          </div>
+          <i class="fa-solid fa-chevron-right" style="font-size:11px;"></i>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
+          <div style="position:relative;width:76px;height:76px;display:flex;align-items:center;justify-content:center;">
+            <svg width="76" height="76" viewBox="0 0 76 76" style="transform:rotate(-90deg);">
+              <circle cx="38" cy="38" r="34" fill="none" stroke="#ECECE8" stroke-width="7" />
+              <circle cx="38" cy="38" r="34" fill="none" stroke="#C7EE30" stroke-width="7" stroke-linecap="round"
+                      stroke-dasharray="${ringCirc}" stroke-dashoffset="${ringOffset}" />
+            </svg>
+            <strong style="position:absolute;font-size:16px;">${goalPct}%</strong>
+          </div>
+          <div style="font-size:11px;color:#6E6E6A;line-height:1.4;">
+            <strong style="color:#171717;display:block;">${m.weight} → ${p.goalWeightKg}kg</strong>
+            <span>${p.lowProteinMode ? 'Low-Pro Bulk' : 'Standard'}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bento-card" onclick="switchTab('recovery')" style="cursor:pointer;">
+        <div class="bento-top">
+          <div>
+            <div>This Week</div>
+            <div class="bento-title-lg" style="font-size:13px;">Training Consistency</div>
+          </div>
+          <i class="fa-solid fa-chevron-right" style="font-size:11px;"></i>
+        </div>
+        <div style="font-size:11px;color:#6E6E6A;text-align:right;margin-top:2px;">${sessionsDone} / ${weeklyTarget} sessions</div>
+        <div class="week-bars-grid">
+          ${dayLetters.map((d, i) => {
+            const isToday = i === todayIdx;
+            const schedTag = state.schedule[i]?.tag || 'Rest';
+            const active = schedTag !== 'Rest';
+            const h = active ? (isToday ? 46 : 38 + (i % 3) * 8) : 20;
+            return `
+              <div class="wb-col">
+                <div class="wb-bar ${active ? 'done' : ''} ${isToday ? 'today' : ''}" style="height:${h}px;"></div>
+                <span class="wb-lbl" style="${isToday ? 'color:#171717;font-weight:800;' : ''}">${d}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+
+    <!-- Today's Focus Banner -->
+    <div class="focus-banner" onclick="openSheet('overwrite_today')">
+      <div class="focus-icon-circle"><i class="fa-regular fa-lightbulb"></i></div>
+      <div style="flex:1;">
+        <div class="focus-kicker">TODAY'S FOCUS • ${info.dateLabel.toUpperCase()}</div>
+        <div class="focus-text">Today is ${info.label}. Tap to stick or overwrite.</div>
+      </div>
+      <i class="fa-solid fa-chevron-right" style="font-size:12px;color:#6E6E6A;"></i>
+    </div>
+
+    <!-- Today's Workout Feature Card -->
+    <div class="today-workout-card">
+      <div>
+        <div style="font-size:12px;font-weight:600;color:#6E6E6A;display:flex;align-items:center;gap:6px;">
+          <i class="fa-solid fa-dumbbell"></i> Today's Workout
+        </div>
+        <div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;margin-top:4px;line-height:1.15;">
+          ${info.label}
+        </div>
+        <div style="font-size:12px;color:#6E6E6A;margin:4px 0 12px 0;">
+          ${splitRoutines.length || state.routines.length} exercises • ${info.todaySets} sets today
+        </div>
+        <button class="home-start-btn" style="padding:10px 16px;" onclick="switchTab('workout')">
+          <span>View Workout</span>
+          <i class="fa-solid fa-arrow-right" style="font-size:11px;"></i>
+        </button>
+      </div>
+      <img class="tw-img" src="${todayImg}" alt="Today's Workout" />
+    </div>
+
+    <!-- Recent Progress + AI Coach Insight -->
+    <div class="bento-2-grid">
+      <div class="bento-card" onclick="switchTab('progress')" style="cursor:pointer;">
+        <div style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;">
+          <i class="fa-solid fa-arrow-trend-up"></i> Recent Progress
+        </div>
+        <div style="font-size:11px;color:#6E6E6A;margin-top:6px;">Weight</div>
+        <div style="display:flex;align-items:baseline;gap:6px;">
+          <strong style="font-size:20px;">${m.weight} kg</strong>
+          <span style="font-size:11px;font-weight:600;color:#16A34A;">${weightDelta >= 0 ? '↑' : '↓'} ${Math.abs(weightDelta)} kg</span>
+        </div>
+        <svg viewBox="0 0 140 42" style="width:100%;height:42px;margin-top:4px;">
+          <polyline fill="none" stroke="#C7EE30" stroke-width="2.5" stroke-linecap="round" points="${sparkPts}" />
+          ${wVals.map((v, i) => {
+            const x = 10 + (i / Math.max(1, wVals.length - 1)) * 120;
+            const y = 34 - ((v - wMin) / (wMax - wMin || 1)) * 24;
+            return `<circle cx="${x}" cy="${y}" r="3.5" fill="#FFFFFF" stroke="#9EC818" stroke-width="2" />`;
+          }).join('')}
+        </svg>
+      </div>
+
+      <div class="bento-card" onclick="openSheet('coach')" style="cursor:pointer;">
+        <div style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;">
+          <i class="fa-solid fa-sparkles"></i> AI Coach Insight
+        </div>
+        <p style="font-size:12px;color:#4B4D49;line-height:1.4;margin:8px 0;">
+          ${state.workoutLogs.length > 0
+            ? `You've logged ${state.workoutLogs.length} sets total. Keep pushing ${p.phase.toLowerCase()} surplus!`
+            : `Start your ${info.label} to unlock real coaching insights.`}
+        </p>
+        <div style="font-size:11px;font-weight:700;color:#171717;text-align:right;">
+          View insight →
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:14px;">Quick Actions</strong>
+        <span style="font-size:12px;color:#6E6E6A;cursor:pointer;" onclick="switchTab('recovery')">See all →</span>
+      </div>
+      <div class="quick-actions-grid">
+        <button class="qa-tile" onclick="editMeasurement('weight','Weight','kg')">
+          <i class="fa-solid fa-weight-scale"></i><span>Log Weight</span>
+        </button>
+        <button class="qa-tile" onclick="openSheet('meal')">
+          <i class="fa-solid fa-utensils"></i><span>Log Meal</span>
+        </button>
+        <button class="qa-tile" onclick="addWater(250)">
+          <i class="fa-solid fa-droplet"></i><span>Drink Water</span>
+        </button>
+        <button class="qa-tile" onclick="triggerCardPhotoUpload('all')">
+          <i class="fa-solid fa-camera"></i><span>Add Photo</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsTab(area) {
+  area.innerHTML = `
+    <div class="tab-head-bar">
+      <h2 class="tab-head-title">Settings</h2>
+      <div class="ob-wordmark" style="font-size:15px;">MYBOD<span class="ob-wordmark-dot"></span></div>
+    </div>
+
+    <span class="mybod-section-lbl">Personalization</span>
+    <div class="mybod-row" onclick="openSheet('card_images')">
+      <div class="mybod-row-icon"><i class="fa-regular fa-images"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Configure Card Images</div>
+        <div class="mybod-row-sub">Assign your gym photos to specific machine cards</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+    <div class="mybod-row" onclick="startOnboardingOrSetup()">
+      <div class="mybod-row-icon"><i class="fa-regular fa-user"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Athlete Profile & Blueprint</div>
+        <div class="mybod-row-sub">${state.profile.name} • ${state.profile.phase} • Edit 7-step setup</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+    <div class="mybod-row" onclick="showToast('Open any exercise → tap + Video URL in Form Video')">
+      <div class="mybod-row-icon"><i class="fa-solid fa-film"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Direct Form Video URLs</div>
+        <div class="mybod-row-sub">Direct MP4 links • Cached offline in IndexedDB</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+
+    <span class="mybod-section-lbl">Data & Backup</span>
+    <div class="mybod-row" onclick="exportBackupJSON()">
+      <div class="mybod-row-icon"><i class="fa-solid fa-download"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Export JSON Backup</div>
+        <div class="mybod-row-sub">Download all measurements, logs, notes & photos</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+    <div class="mybod-row" onclick="document.getElementById('import-uploader').click()">
+      <div class="mybod-row-icon"><i class="fa-solid fa-upload"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Import Backup</div>
+        <div class="mybod-row-sub">Restore from a previously exported JSON file</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+
+    <span class="mybod-section-lbl">Danger Zone</span>
+    <div class="mybod-row danger" onclick="wipeAllData()">
+      <div class="mybod-row-icon"><i class="fa-regular fa-trash-can"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Delete All Local Data</div>
+        <div class="mybod-row-sub">Permanently wipe profile, records, and photos</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+  `;
+}
+
+function getTodayPlanInfo() {
+  const now = new Date();
+  const dateLabel = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const dayIdx = now.getDay() === 0 ? 6 : now.getDay() - 1;
+  const scheduled = state.schedule[dayIdx] || state.schedule[0];
+  const overrideTag = (state.dailyOverrides || {})[todayISO()];
+  const activeTag = overrideTag || scheduled.tag;
+  const tagMap = {
+    Push: 'Chest, Shoulder & Tricep Day',
+    Pull: 'Back & Bicep Day',
+    Legs: 'Legs, Quads & Hamstring Day',
+    Cardio: 'Cardio (Treadmill & Spin Bike)',
+    Rest: 'Rest & Recovery Day'
+  };
+  const todaySets = state.workoutLogs.filter(l => l.date === todayISO()).length;
+  return {
+    dateLabel,
+    scheduledTag: scheduled.tag,
+    activeTag,
+    isOverwritten: Boolean(overrideTag && overrideTag !== scheduled.tag),
+    label: tagMap[activeTag] || scheduled.label || `${activeTag} Day`,
+    todaySets
+  };
+}
+
+function stickOrContinueToday() {
+  const info = getTodayPlanInfo();
+  const splitKey = info.activeTag.toLowerCase();
+  if (splitKey === 'rest') {
+    showToast('Rest & Recovery Day — log sleep & hydration!');
+    switchTab('recovery');
+    return;
+  }
+  const firstIdx = state.routines.findIndex(r => r.split === splitKey);
+  if (firstIdx >= 0) openPlayer(firstIdx);
+}
+
+function overwriteTodayPlan(newTag) {
+  if (!state.dailyOverrides) state.dailyOverrides = {};
+  state.dailyOverrides[todayISO()] = newTag;
+  saveState();
+  closeSheet();
+  const splitKey = newTag.toLowerCase();
+  if (['push', 'pull', 'legs', 'cardio'].includes(splitKey)) {
+    ui.filter = splitKey;
+  }
+  renderActiveTab();
+  showToast(`Today's plan set to ${newTag}`);
+}
+
+function getPlanWeekMeta(w) {
+  const map = {
+    1: { week: 1, name: 'Week 1 • Base Calibration', rule: 'Target RPE 7–7.5 • Lock clean form on every machine' },
+    2: { week: 2, name: 'Week 2 • Rep Progression', rule: 'Add +1–2 reps per set at current weight' },
+    3: { week: 3, name: 'Week 3 • Load Overload', rule: 'Add +2.5 kg upper / +5 kg lower (-2.5 kg assist)' },
+    4: { week: 4, name: 'Week 4 • Peak / Deload', rule: 'Hit top rep PRs or take -15% recovery deload' }
+  };
+  return map[w] || map[1];
+}
+
+function setPlanWeek(w) {
+  state.profile.planWeek = Math.max(1, Math.min(4, w));
+  saveState();
+  renderActiveTab();
+  showToast(`Switched to ${getPlanWeekMeta(state.profile.planWeek).name}`);
+}
+
+function getProgressiveRecommendation(ex) {
+  const week = state.profile.planWeek || 1;
+  const logs = state.workoutLogs.filter(l => l.exerciseId === ex.id || l.title === ex.title);
+  if (isTimedExercise(ex)) {
+    const mins = Math.round((ex.defaultSeconds || 1200) / 60);
+    const nextMins = week >= 3 ? mins + 3 : mins + 1;
+    return {
+      status: 'Timed',
+      badge: `${mins}m → ${nextMins}m`,
+      note: ex.id === 'treadmill' ? 'Progress incline +1% or speed +0.5 km/h' : 'Extend steady-state conditioning',
+      canApply: false
+    };
+  }
+  const lowerCompounds = new Set(['smith-squat', 'leg-press', 'deadlift']);
+  const isAssist = ex.id === 'assisted-pullup';
+  const stepKg = lowerCompounds.has(ex.id) ? 5 : 2.5;
+  const curW = Number(ex.weight || 0);
+  const nextW = isAssist ? Math.max(0, curW - 2.5) : +(curW + stepKg).toFixed(1);
+  const topReps = Math.min(15, (ex.targetReps || 10) + 2);
+
+  if (!logs.length) {
+    return {
+      status: 'Start',
+      badge: isAssist ? `Hit ${ex.targetReps} reps → -2.5 kg assist` : `Hit ${ex.targetSets}×${topReps} → +${stepKg} kg`,
+      nextWeight: nextW,
+      nextReps: ex.targetReps,
+      note: `W${week}: Log baseline sets to unlock auto-overload`,
+      canApply: false
+    };
+  }
+
+  const lastDate = logs[logs.length - 1].date;
+  const lastSession = logs.filter(l => l.date === lastDate);
+  const avgReps = lastSession.reduce((a, b) => a + (b.reps || 0), 0) / lastSession.length;
+  const avgRpe = lastSession.reduce((a, b) => a + (b.rpe || 8), 0) / lastSession.length;
+
+  if (avgReps >= (ex.targetReps || 10) && avgRpe <= 8.5) {
+    return {
+      status: 'Overload Ready',
+      badge: isAssist ? `-${2.5} kg assist (${nextW} kg)` : `+${stepKg} kg → ${nextW} kg`,
+      nextWeight: nextW,
+      nextReps: ex.targetReps,
+      note: `Last: ${lastSession.length} sets @ ${avgReps.toFixed(0)} reps (RPE ${avgRpe.toFixed(1)})`,
+      canApply: true
+    };
+  }
+  return {
+    status: 'Build Reps',
+    badge: `Aim ${Math.min(15, Math.round(avgReps) + 1)} reps @ ${curW} kg`,
+    nextWeight: curW,
+    nextReps: Math.min(15, Math.round(avgReps) + 1),
+    note: `Last: ${avgReps.toFixed(0)} reps • RPE ${avgRpe.toFixed(1)}`,
+    canApply: false
+  };
+}
+
+function applyProgressiveOverload(exId) {
+  const ex = state.routines.find(r => r.id === exId);
+  if (!ex) return;
+  const rec = getProgressiveRecommendation(ex);
+  if (!rec.canApply) return;
+  ex.weight = rec.nextWeight;
+  if (Array.isArray(ex.setsPlan)) {
+    ex.setsPlan.forEach(s => { if (!s.done) s.weight = rec.nextWeight; });
+  }
+  saveState();
+  renderActiveTab();
+  showToast(`${ex.title} updated to ${rec.nextWeight} kg`);
+}
+
+function renderProgressivePlanCard() {
+  const planWeek = state.profile.planWeek || 1;
+  const wkMeta = getPlanWeekMeta(planWeek);
+  const selIdx = Math.min(6, Math.max(0, ui.selectedDayIdx || 0));
+  const dayPlan = state.schedule[selIdx] || state.schedule[0];
+  const exList = (dayPlan.exerciseIds || [])
+    .map(id => state.routines.find(r => r.id === id))
+    .filter(Boolean);
+
+  return `
+    <div class="studio-card">
+      <div class="sc-header" style="margin-bottom:8px;">
+        <div>
+          <span class="sc-title">Progressive Plan</span>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">${wkMeta.name}</div>
+        </div>
+        <div class="unit-toggle-pill">
+          ${[1, 2, 3, 4].map(w => `
+            <button class="${planWeek === w ? 'active' : ''}" onclick="setPlanWeek(${w})">W${w}</button>
+          `).join('')}
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--text-secondary);background:var(--bg-muted);padding:7px 10px;border-radius:10px;margin-bottom:10px;">
+        <i class="fa-solid fa-arrow-trend-up" style="margin-right:5px;"></i>${wkMeta.rule}
+      </div>
+      <div class="filter-row" style="padding:0 0 10px 0;">
+        ${Array.from({ length: 7 }, (_, offset) => {
+          const d = new Date();
+          d.setDate(d.getDate() + offset);
+          const schedIdx = d.getDay() === 0 ? 6 : d.getDay() - 1;
+          const sched = state.schedule[schedIdx] || state.schedule[0];
+          const dateTxt = offset === 0 ? 'Today' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          const isSel = schedIdx === selIdx;
+          return `
+            <button class="filter-pill ${isSel ? 'active' : ''}"
+                    style="padding:5px 10px;font-size:11px;${isSel ? 'background:#171717;color:#DFF553;' : ''}"
+                    onclick="ui.selectedDayIdx=${schedIdx};ui.routinesView='date';renderActiveTab()">${sched.day} ${dateTxt} • ${sched.tag}</button>
+          `;
+        }).join('')}
+      </div>
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px;">${dayPlan.label}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${exList.map(ex => {
+          const rIdx = state.routines.findIndex(x => x.id === ex.id);
+          const rec = getProgressiveRecommendation(ex);
+          const curTxt = isTimedExercise(ex) ? ex.duration : `${ex.targetSets}×${ex.targetReps} • ${ex.weight} kg`;
+          return `
+            <div class="record-row" style="cursor:pointer;padding:10px 12px;" onclick="openPlayer(${rIdx})">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:13px;font-weight:600;">${ex.title}</div>
+                <div style="font-size:11px;color:var(--text-secondary);">${curTxt} • ${rec.note}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <span class="sc-badge" style="font-size:10px;${rec.canApply ? 'background:var(--accent-lime);color:#171717;font-weight:600;' : ''}">${rec.badge}</span>
+                ${rec.canApply ? `<button class="mini-pill-btn" style="padding:4px 9px;font-size:10px;background:#171717;color:#DFF553;" onclick="event.stopPropagation();applyProgressiveOverload('${ex.id}')">Apply</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderRoutinesTab(area) {
+  const info = getTodayPlanInfo();
+  const isDateView = (ui.routinesView || 'date') === 'date';
+  const selIdx = Math.min(6, Math.max(0, ui.selectedDayIdx || 0));
+  const selPlan = state.schedule[selIdx] || state.schedule[0];
+  const dateSuggested = (selPlan.exerciseIds || [])
+    .map(id => state.routines.find(r => r.id === id))
+    .filter(Boolean);
+
+  const filtered = isDateView
+    ? dateSuggested
+    : state.routines.filter(r => {
+        if (ui.filter === 'all') return true;
+        if (ui.filter === 'bodyweight') return r.mode === 'Bodyweight';
+        return r.split === ui.filter;
+      });
+
+  const filters = [
+    ['all', 'All'], ['warmup', 'Warm-Up'], ['push', 'Push'], ['pull', 'Pull'],
+    ['legs', 'Legs'], ['cardio', 'Cardio'], ['bodyweight', 'Bodyweight']
+  ];
+
+  const headerHtml = `
+    <div class="tab-head-bar">
+      <h2 class="tab-head-title">Workouts</h2>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div class="unit-toggle-pill">
+          <button class="${isDateView ? 'active' : ''}" onclick="ui.routinesView='date';renderActiveTab()">Date Plan</button>
+          <button class="${!isDateView ? 'active' : ''}" onclick="ui.routinesView='all';ui.filter='all';renderActiveTab()">All Modules (${state.routines.length})</button>
+        </div>
+        <button class="pill-action-btn" onclick="openSheet('card_images')"><i class="fa-regular fa-images"></i></button>
+      </div>
+    </div>
+    <div class="filter-row" style="padding:0 0 4px 0;">
+      ${filters.map(([k, lbl]) => `
+        <button class="filter-pill ${!isDateView && ui.filter === k ? 'active' : ''}" onclick="ui.routinesView='all';filterRoutines('${k}', this)">${lbl}</button>
+      `).join('')}
+    </div>
+  `;
+
+  const bannerHtml = `
+    <div class="studio-card lime" style="padding:16px 18px;">
+      <div class="sc-header" style="margin-bottom:6px;">
+        <span class="sc-title" style="font-size:13px;text-transform:uppercase;letter-spacing:0.06em;">${info.dateLabel}</span>
+        <span class="sc-badge" style="background:rgba(0,0,0,0.1);">${info.isOverwritten ? 'Overwritten' : 'Scheduled'} • ${info.todaySets} sets today</span>
+      </div>
+      <div style="font-size:20px;font-weight:600;letter-spacing:-0.3px;margin-bottom:4px;">
+        Today is ${info.label}
+      </div>
+      <p style="font-size:12px;opacity:0.85;margin-bottom:12px;">
+        ${info.todaySets > 0 ? 'Session in progress — wanna continue or overwrite today?' : 'Wanna stick to your plan, continue, or overwrite for today?'}
+      </p>
+      <div class="pill-btn-row">
+        <button class="mini-pill-btn" style="background:#171717;color:#FFF;" onclick="stickOrContinueToday()">
+          ${info.todaySets > 0 ? 'Continue Session →' : 'Stick to Plan →'}
+        </button>
+        <button class="mini-pill-btn" style="background:#FFFFFF;" onclick="openSheet('overwrite_today')">
+          Overwrite Today
+        </button>
+        <button class="mini-pill-btn" style="background:#FFFFFF;" onclick="ui.routinesView='${isDateView ? 'all' : 'date'}';renderActiveTab()">
+          ${isDateView ? `All Modules (${state.routines.length})` : 'Date Plan'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  const sectionLabel = isDateView
+    ? `<div class="sc-header" style="margin:6px 2px 10px;"><span class="sc-title">Suggested Cards • ${selPlan.day} (${selPlan.tag})</span><span class="sc-badge" style="cursor:pointer;" onclick="ui.routinesView='all';ui.filter='all';renderActiveTab()">Access All Modules →</span></div>`
+    : `<div class="sc-header" style="margin:6px 2px 10px;"><span class="sc-title">All Exercise Modules (${filtered.length})</span><span class="sc-badge" style="cursor:pointer;" onclick="ui.routinesView='date';renderActiveTab()">← Date Plan</span></div>`;
+
+  area.innerHTML = headerHtml + bannerHtml + (isDateView ? renderProgressivePlanCard() : '') + sectionLabel + filtered.map(r => {
+    const idx = state.routines.findIndex(x => x.id === r.id);
+    const img = getCardImage(r);
+    const loadTxt = r.mode === 'Bodyweight' ? 'Bodyweight' : `${r.mode} • ${r.weight} kg`;
+    const logsCount = state.workoutLogs.filter(l => l.exerciseId === r.id).length;
+    return `
+      <div class="workout-photo-card ${ui.compactCards ? 'compact' : ''}" onclick="openPlayer(${idx})">
+        <img class="wpc-img" src="${img}" alt="${r.title}" />
+        <div class="wpc-gradient"></div>
+        <div class="wpc-top">
+          <span class="wpc-badge-glass">${r.badge} • ${logsCount} rec</span>
+          <span class="wpc-badge-white"><i class="fa-regular fa-clock"></i> ${r.duration}</span>
+        </div>
+        <div class="wpc-bottom">
+          <div>
+            <div class="wpc-sub">${formatTargetLabel(r)} • ${loadTxt}</div>
+            <div class="wpc-title">${r.title}</div>
+          </div>
+          <button class="lime-arrow-btn" onclick="event.stopPropagation(); openPlayer(${idx})">
+            <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:14px;"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderLifestyleTab(area) {
+  const log = getTodayLog();
+  const activeDay = state.schedule[ui.selectedDayIdx];
+  const calPct = Math.min(100, Math.round((log.calories / state.profile.dailyCalorieTarget) * 100));
+  const waterPct = Math.min(100, Math.round((log.waterMl / state.profile.dailyWaterTargetMl) * 100));
+
+  area.innerHTML = `
+    <div class="tab-head-bar">
+      <h2 class="tab-head-title">Recovery & Fuel</h2>
+      <button class="pill-action-btn" onclick="openSheet('meal')"><i class="fa-solid fa-utensils"></i> + Log Meal</button>
+    </div>
+    <div class="studio-card">
+      <div class="sc-header"><span class="sc-title">PPL Weekly Calendar</span><span class="sc-badge">${activeDay.tag} Day</span></div>
+      <div class="calendar-strip">
+        ${state.schedule.map((d, i) => `
+          <div class="cal-day ${i === ui.selectedDayIdx ? 'active' : ''}" onclick="ui.selectedDayIdx=${i};renderActiveTab()">
+            <div class="cal-dname">${d.day}</div><div class="cal-dnum">${i + 1}</div><div class="cal-tag">${d.tag}</div>
+          </div>
+        `).join('')}
+      </div>
+      <p style="margin-top:10px;font-size:12px;color:var(--text-secondary);"><strong>Focus:</strong> ${activeDay.detail}</p>
+    </div>
+
+    <div class="studio-card ${state.profile.lowProteinMode ? 'lime' : ''}">
+      <div class="sc-header" style="margin-bottom:6px;">
+        <span class="sc-title">${state.profile.lowProteinMode ? 'Low-Protein Bulking' : 'Daily Nutrition'}</span>
+        <span class="sc-badge" style="background:rgba(0,0,0,0.08);">${log.calories} / ${state.profile.dailyCalorieTarget} kcal (${calPct}%)</span>
+      </div>
+      <p style="font-size:12px;margin-bottom:10px;">Protein today: <strong>${log.proteinG}g</strong> • Focus on calorie-dense carbs & healthy fats.</p>
+      <div class="pill-btn-row">
+        <button class="mini-pill-btn" style="background:#FFF;" onclick="openSheet('meal')">+ Log Meal</button>
+        <button class="mini-pill-btn" style="background:rgba(0,0,0,0.12);" onclick="quickAddCalories(400)">+400 kcal Shake</button>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="studio-card">
+        <div class="sc-title" style="font-size:13px;color:var(--text-secondary);">Hydration (${waterPct}%)</div>
+        <div class="counter-big">${(log.waterMl / 1000).toFixed(2)}<span style="font-size:14px;">L</span></div>
+        <div class="pill-btn-row">
+          <button class="mini-pill-btn" onclick="addWater(250)">+250ml</button>
+          <button class="mini-pill-btn" onclick="addWater(500)">+500ml</button>
+        </div>
+      </div>
+
+      <div class="studio-card">
+        <div class="sc-title" style="font-size:13px;color:var(--text-secondary);">Sleep & Steps</div>
+        <div class="counter-big">${log.sleepHrs}<span style="font-size:14px;">h</span></div>
+        <div class="pill-btn-row">
+          <button class="mini-pill-btn" onclick="editSleep()">Log Sleep</button>
+          <button class="mini-pill-btn" onclick="editSteps()">${log.steps} st</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="studio-card dark">
+        <div class="sc-title" style="font-size:12px;opacity:0.75;">${state.profile.badHabitName}</div>
+        <div class="counter-big">${log.badHabits}</div>
+        <div class="pill-btn-row">
+          <button class="mini-pill-btn" onclick="modDailyCounter('badHabits', 1)">+ Slip</button>
+          <button class="mini-pill-btn" onclick="modDailyCounter('badHabits', -1)">- Clean</button>
+        </div>
+      </div>
+
+      <div class="studio-card">
+        <div class="sc-title" style="font-size:12px;color:var(--text-secondary);">Cheat Meals Today</div>
+        <div class="counter-big">${log.cheatMeals}</div>
+        <div class="pill-btn-row">
+          <button class="mini-pill-btn" onclick="modDailyCounter('cheatMeals', 1)">+ Cheat</button>
+          <button class="mini-pill-btn" onclick="modDailyCounter('cheatMeals', -1)">- Reset</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function setSleepHours(hrs) {
+  const l = getTodayLog();
+  l.sleepHrs = Math.max(0, Math.min(16, +Number(hrs).toFixed(1)));
+  saveState();
+  renderActiveTab();
+  showToast(`Sleep logged: ${l.sleepHrs}h`);
+}
+
+function adjustSleepHours(delta) {
+  const l = getTodayLog();
+  setSleepHours((Number(l.sleepHrs) || 0) + delta);
+}
+
+function getRecentSleepDays(days = 7) {
+  const out = [];
+  const now = new Date();
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    const iso = d.toISOString().slice(0, 10);
+    const hrs = Number((state.dailyLogs[iso] && state.dailyLogs[iso].sleepHrs) || 0);
+    out.push({
+      iso,
+      label: d.toLocaleDateString('en-US', { weekday: 'narrow' }),
+      hrs,
+      isToday: i === 0
+    });
+  }
+  return out;
+}
+
+function renderSleepTrackerCard() {
+  const log = getTodayLog();
+  const target = state.profile.sleepTargetHrs || 8;
+  const days = getRecentSleepDays(7);
+  const logged = days.filter(d => d.hrs > 0);
+  const avgSleep = logged.length ? +(logged.reduce((a, b) => a + b.hrs, 0) / logged.length).toFixed(1) : 0;
+  const statusLbl = log.sleepHrs >= 7.5 ? 'Optimal' : (log.sleepHrs >= 6 ? 'Fair' : (log.sleepHrs > 0 ? 'Low' : 'Not Logged'));
+  const statusStyle = log.sleepHrs >= 7.5
+    ? 'background:var(--accent-lime);color:#171717;font-weight:600;'
+    : (log.sleepHrs >= 6 ? 'background:#FEF3C7;color:#92400E;' : '');
+
+  return `
+    <div class="studio-card">
+      <div class="sc-header" style="margin-bottom:8px;">
+        <div>
+          <span class="sc-title">Sleep Tracker</span>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">
+            Today: <strong>${log.sleepHrs}h</strong> / ${target}h • 7d Avg: <strong>${avgSleep}h</strong>
+          </div>
+        </div>
+        <span class="sc-badge" style="${statusStyle}">${statusLbl}</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:74px;padding:8px 6px 4px;background:var(--bg-muted);border-radius:12px;margin-bottom:10px;">
+        ${days.map(d => {
+          const pct = Math.min(100, Math.round((d.hrs / 10) * 100));
+          const barH = d.hrs > 0 ? Math.max(10, Math.round((pct / 100) * 44)) : 4;
+          const barBg = d.hrs >= 7.5 ? '#DFF553' : (d.hrs >= 6 ? '#171717' : (d.hrs > 0 ? '#F97316' : 'rgba(0,0,0,0.12)'));
+          const border = d.isToday ? '1.5px solid #171717' : 'none';
+          return `
+            <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+              <span style="font-size:9px;color:var(--text-secondary);">${d.hrs > 0 ? d.hrs + 'h' : '—'}</span>
+              <div style="width:100%;max-width:22px;height:${barH}px;background:${barBg};border:${border};border-radius:6px;"></div>
+              <span style="font-size:10px;font-weight:${d.isToday ? '700' : '500'};">${d.label}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+        <div class="pill-btn-row" style="gap:5px;">
+          ${[6, 7, 7.5, 8, 9].map(h => `
+            <button class="mini-pill-btn" style="padding:5px 9px;font-size:11px;${Number(log.sleepHrs) === h ? 'background:#171717;color:#DFF553;' : ''}"
+                    onclick="setSleepHours(${h})">${h}h</button>
+          `).join('')}
+        </div>
+        <div class="pill-btn-row" style="gap:5px;">
+          <button class="mini-pill-btn" style="padding:5px 9px;font-size:11px;" onclick="adjustSleepHours(-0.5)">-0.5h</button>
+          <button class="mini-pill-btn" style="padding:5px 9px;font-size:11px;" onclick="adjustSleepHours(0.5)">+0.5h</button>
+          <button class="mini-pill-btn" style="padding:5px 9px;font-size:11px;" onclick="editSleep()"><i class="fa-solid fa-pen"></i></button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAnalyticsTab(area) {
+  const m = state.measurements;
+  const totalVol = Math.round(state.workoutLogs.reduce((acc, s) => acc + s.volume, 0));
+  const startW = state.measurementHistory.length ? state.measurementHistory[0].weight : m.weight;
+  const delta = (m.weight - startW).toFixed(1);
+
+  area.innerHTML = `
+    <div class="tab-head-bar">
+      <h2 class="tab-head-title">Progress & Physique</h2>
+      <button class="pill-action-btn" onclick="openSheet('report')"><i class="fa-solid fa-file-lines"></i> Monthly Report</button>
+    </div>
+    <div class="workout-photo-card compact" onclick="openSheet('card_images')">
+      <img class="wpc-img" src="${getCardImage(state.routines[0])}" alt="Physique" />
+      <div class="wpc-gradient"></div>
+      <div class="wpc-top">
+        <span class="wpc-badge-glass">Private Gallery (${state.photos.length})</span>
+        <span class="wpc-badge-white"><i class="fa-solid fa-images"></i> Card Images</span>
+      </div>
+      <div class="wpc-bottom">
+        <div>
+          <div class="wpc-sub">Goal: ${state.profile.goalWeightKg} kg • Delta: ${delta >= 0 ? '+' : ''}${delta} kg</div>
+          <div class="wpc-title">${m.weight} kg • ${state.profile.phase}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Muscle Growth vs Fat Loss Real Delta Strip -->
+    ${(() => {
+      const mu = state.profile.measureUnit || 'cm';
+      const first = state.measurementHistory[0] || m;
+      const muscleNow = (m.chest || 0) + (m.arms || 0) + (m.thighs || 0);
+      const muscleStart = (first.chest || m.chest || 0) + (first.arms || m.arms || 0) + (first.thighs || m.thighs || 0);
+      const mDiff = +(fmtMeasure(muscleNow, mu) - fmtMeasure(muscleStart, mu)).toFixed(1);
+      const wDiff = +(fmtMeasure(m.waist || 0, mu) - fmtMeasure(first.waist || m.waist || 0, mu)).toFixed(1);
+      const wtDiff = +(m.weight - (first.weight || m.weight)).toFixed(1);
+      return `
+        <div class="stat-4-grid" style="grid-template-columns:repeat(3,1fr);">
+          <div class="stat-mini-card" onclick="ui.chartMetric='muscleIndex';renderActiveTab()">
+            <span class="stat-mini-lbl">Muscle Growth</span>
+            <span class="stat-mini-val" style="color:${mDiff >= 0 ? '#16A34A' : '#171717'};">${mDiff >= 0 ? '+' : ''}${mDiff} ${mu}</span>
+            <span class="stat-mini-lbl">Chest+Arms+Thigh</span>
+          </div>
+          <div class="stat-mini-card" onclick="ui.chartMetric='waist';renderActiveTab()">
+            <span class="stat-mini-lbl">Waist (Fat)</span>
+            <span class="stat-mini-val" style="color:${wDiff <= 0 ? '#16A34A' : '#F97316'};">${wDiff > 0 ? '+' : ''}${wDiff} ${mu}</span>
+            <span class="stat-mini-lbl">${wDiff < 0 ? 'Fat Loss' : (wDiff > 0 ? 'Surplus Gain' : 'Steady')}</span>
+          </div>
+          <div class="stat-mini-card" onclick="ui.chartMetric='weight';renderActiveTab()">
+            <span class="stat-mini-lbl">Volume</span>
+            <span class="stat-mini-val">${totalVol} kg</span>
+            <span class="stat-mini-lbl">${state.workoutLogs.length} sets • ${wtDiff >= 0 ? '+' : ''}${wtDiff}kg</span>
+          </div>
+        </div>
+      `;
+    })()}
+
+    <!-- Theme-Matched Historical Measurement Graph -->
+    ${renderSleepTrackerCard()}
+    <div class="studio-card">
+      <div class="sc-header" style="margin-bottom:8px;">
+        <span class="sc-title">Measurement History</span>
+        <span class="sc-badge" style="cursor:pointer;background:var(--accent-lime);" onclick="logMeasurementSnapshot()">+ Snapshot</span>
+      </div>
+      <div class="filter-row" style="padding:0 0 10px 0;">
+        ${[
+          ['weight', 'Weight'], ['waist', 'Waist'], ['chest', 'Chest'],
+          ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['forearms', 'Forearms'],
+          ['thighs', 'Thighs'], ['calves', 'Calves'], ['muscleIndex', 'Muscle Sum']
+        ].map(([k, lbl]) => `
+          <button class="filter-pill ${(ui.chartMetric || 'weight') === k ? 'active' : ''}"
+                  style="padding:6px 12px;font-size:11px;${(ui.chartMetric || 'weight') === k ? 'background:#171717;color:#DFF553;' : ''}"
+                  onclick="ui.chartMetric='${k}';renderActiveTab()">${lbl}</button>
+        `).join('')}
+      </div>
+      ${renderMeasurementHistorySVG(ui.chartMetric || 'weight')}
+    </div>
+
+    <div class="studio-card">
+      <div class="sc-header">
+        <span class="sc-title">Body Measurements</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="unit-toggle-pill">
+            <button class="${(state.profile.measureUnit || 'cm') === 'cm' ? 'active' : ''}" onclick="setMeasureUnit('cm')">CM</button>
+            <button class="${state.profile.measureUnit === 'in' ? 'active' : ''}" onclick="setMeasureUnit('in')">IN</button>
+          </div>
+          <span class="sc-badge" style="cursor:pointer;" onclick="logMeasurementSnapshot()">+ Snapshot</span>
+        </div>
+      </div>
+      <div class="metrics-grid">
+        ${(() => {
+          const mu = state.profile.measureUnit || 'cm';
+          const altU = mu === 'cm' ? 'in' : 'cm';
+          const items = [
+            ['Weight', 'weight', 'kg', false],
+            ['Height', 'height', mu, true],
+            ['Chest', 'chest', mu, true],
+            ['Shoulders', 'shoulders', mu, true],
+            ['Arms', 'arms', mu, true],
+            ['Forearms', 'forearms', mu, true],
+            ['Waist', 'waist', mu, true],
+            ['Thighs', 'thighs', mu, true],
+            ['Calves', 'calves', mu, true]
+          ];
+          return items.map(([lbl, key, unit, isLen]) => {
+            const cmVal = Number(m[key] || 0);
+            const mainVal = isLen ? fmtMeasure(cmVal, mu) : cmVal;
+            const subConv = isLen ? `${fmtMeasure(cmVal, altU)} ${altU}` : `${+(cmVal * 2.20462).toFixed(1)} lb`;
+            return `
+              <div class="metric-box" onclick="editMeasurement('${key}','${lbl}','${unit}')">
+                <div>
+                  <label>${lbl}</label>
+                  <strong>${mainVal} <span style="font-size:11px;font-weight:400;">${unit}</span></strong>
+                  <div style="font-size:10px;color:var(--text-secondary);">${subConv}</div>
+                </div>
+                <div class="metric-edit-dot"><i class="fa-solid fa-pen"></i></div>
+              </div>
+            `;
+          }).join('');
+        })()}
+      </div>
+    </div>
+  `;
+}
+
+function renderMeasurementHistorySVG(metricKey) {
+  const hist = state.measurementHistory;
+  if (hist.length < 2) {
+    return `<div class="empty-state">Save at least 2 measurement snapshots (tap <strong>+ Snapshot</strong> above) to plot your real ${metricKey} progression.</div>`;
+  }
+  const mu = state.profile.measureUnit || 'cm';
+  const isWeight = metricKey === 'weight';
+  const unitLbl = isWeight ? 'kg' : mu;
+
+  const extractVal = (entry) => {
+    if (metricKey === 'muscleIndex') {
+      const sumCm = (entry.chest || 0) + (entry.arms || 0) + (entry.thighs || 0);
+      return fmtMeasure(sumCm, mu);
+    }
+    const raw = Number(entry[metricKey] ?? state.measurements[metricKey] ?? 0);
+    return isWeight ? +raw.toFixed(1) : fmtMeasure(raw, mu);
+  };
+
+  const vals = hist.map(extractVal);
+  const firstV = vals[0], lastV = vals[vals.length - 1];
+  const delta = +(lastV - firstV).toFixed(1);
+  const min = Math.min(...vals) - (isWeight ? 1 : 0.8);
+  const max = Math.max(...vals) + (isWeight ? 1 : 0.8);
+  const w = 320, h = 138;
+  const padX = 24, padTop = 22, padBot = 26;
+
+  const coords = vals.map((v, i) => {
+    const x = padX + (i / (vals.length - 1)) * (w - padX * 2);
+    const y = h - padBot - ((v - min) / (max - min || 1)) * (h - padTop - padBot);
+    return { x, y, v, date: hist[i].date ? hist[i].date.slice(5) : `#${i + 1}` };
+  });
+
+  const linePts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const areaPts = `${coords[0].x.toFixed(1)},${h - padBot} ${linePts} ${coords[coords.length - 1].x.toFixed(1)},${h - padBot}`;
+  const goodColor = metricKey === 'waist' ? (delta <= 0 ? '#16A34A' : '#F97316') : (delta >= 0 ? '#16A34A' : '#6E6E6A');
+
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+      <strong style="font-size:20px;">${lastV} ${unitLbl}</strong>
+      <span style="font-size:12px;font-weight:700;color:${goodColor};">${delta >= 0 ? '↑ +' : '↓ '}${delta} ${unitLbl} overall</span>
+    </div>
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:142px;overflow:visible;">
+      <defs>
+        <linearGradient id="mybodAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#C7EE30" stop-opacity="0.45" />
+          <stop offset="100%" stop-color="#C7EE30" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <line x1="${padX}" y1="${padTop}" x2="${w - padX}" y2="${padTop}" stroke="rgba(23,23,23,0.06)" stroke-dasharray="3 3" />
+      <line x1="${padX}" y1="${(padTop + h - padBot) / 2}" x2="${w - padX}" y2="${(padTop + h - padBot) / 2}" stroke="rgba(23,23,23,0.06)" stroke-dasharray="3 3" />
+      <line x1="${padX}" y1="${h - padBot}" x2="${w - padX}" y2="${h - padBot}" stroke="rgba(23,23,23,0.1)" />
+      <polygon fill="url(#mybodAreaGrad)" points="${areaPts}" />
+      <polyline fill="none" stroke="#171717" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
+      ${coords.map((c, idx) => `
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="#9EC818" stroke-width="2.5" />
+        ${idx === 0 || idx === coords.length - 1 || coords.length <= 5 ? `
+          <text x="${c.x.toFixed(1)}" y="${(c.y - 9).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="600" fill="#171717">${c.v}</text>
+          <text x="${c.x.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="9" fill="#6E6E6A">${c.date}</text>
+        ` : ''}
+      `).join('')}
+    </svg>
+  `;
+}
+
+// ============================================================================
+// 3. LIVE WORKOUT PLAYER + SET/FAILURE CONFIG + EXPERIMENTAL CV POSTURE LOCK
+// ============================================================================
+function isTimedExercise(ex) {
+  return Boolean(ex && (ex.isTimed || ex.split === 'cardio' || ex.split === 'warmup'));
+}
+
+function openPlayer(idx) {
+  stopTimer();
+  ui.player.activeIdx = idx;
+  const ex = state.routines[idx];
+  if (isTimedExercise(ex)) {
+    const secs = ex.defaultSeconds || (ex.id === 'treadmill' ? 1200 : 180);
+    ui.player.totalSeconds = secs;
+    ui.player.seconds = secs;
+    ui.treadmill.distanceKm = 0;
+    ui.treadmill.kcal = 0;
+    ui.treadmill.elapsedSec = 0;
+  }
+  goScreen('player-screen');
+  syncPlayerUI();
+}
+
+function closePlayer() {
+  stopTimer();
+  stopExperimentalCV();
+  goScreen('main-shell');
+  renderActiveTab();
+}
+
+function calcTreadmillKcalPerSec(speedKmh, inclinePct, weightKg) {
+  const v = speedKmh * 16.6667; // m/min
+  const g = inclinePct / 100;
+  const vo2 = speedKmh < 6.5
+    ? 3.5 + 0.1 * v + 1.8 * v * g
+    : 3.5 + 0.2 * v + 0.9 * v * g;
+  return ((vo2 * weightKg) / 200) / 60;
+}
+
+function setTreadmill(field, val) {
+  if (field === 'speed') ui.treadmill.speed = Math.max(0.5, Math.min(25, val));
+  else ui.treadmill.incline = Math.max(0, Math.min(25, val));
+  syncPlayerUI();
+}
+
+function adjTreadmill(field, delta) {
+  setTreadmill(field, ui.treadmill[field] + delta);
+}
+
+function getExerciseMeta(ex) {
+  const cues = {
+    'chest-press': { cue: 'Keep your back flat and press with controlled movement.', tip: 'Keep your wrists straight and lower the bar to mid-chest.', modLabel: 'Bench Angle', modOpts: ['0°', '15°', '30°', '45°', '60°'] },
+    'shoulder-press': { cue: 'Brace your core and press overhead without arching.', tip: 'Keep elbows slightly in front of the torso at the bottom.', modLabel: 'Bench Angle', modOpts: ['75°', '90°', 'Standing'] },
+    'lateral-raise': { cue: 'Lead with your elbows and raise arms to shoulder height.', tip: 'Keep a slight bend in elbows and control the descent.', modLabel: 'Style', modOpts: ['Standing', 'Seated', 'Cable'] },
+    'front-raise': { cue: 'Raise weights smoothly to eye level without swinging.', tip: 'Keep shoulders depressed and core braced throughout.', modLabel: 'Style', modOpts: ['Alternating', 'Simultaneous', 'Plate / Bar'] },
+    'lat-pulldown': { cue: 'Pull the bar down to your upper chest, squeeze your lats.', tip: 'Keep your back straight and pull with your lats, not your arms.', modLabel: 'Grip', modOpts: ['Wide Grip', 'Close Grip', 'Neutral', 'Underhand'] },
+    'assisted-pullup': { cue: 'Control the descent and drive elbows toward your hips.', tip: 'Lower counterweight gradually as strength improves.', modLabel: 'Grip', modOpts: ['Wide Grip', 'Neutral', 'Chin-Up'] },
+    'cable-row': { cue: 'Pull handle toward your lower ribcage with chest tall.', tip: 'Pause 1 second at peak contraction before extending.', modLabel: 'Grip', modOpts: ['V-Bar', 'Wide Grip', 'Single Arm'] },
+    'preacher-curl': { cue: 'Lock upper arms on pad and curl smoothly without swinging.', tip: 'Control the negative for 2–3 seconds for maximum bicep tension.', modLabel: 'Grip', modOpts: ['EZ-Bar', 'Dumbbell', 'Machine'] },
+    'bicep-curls': { cue: 'Keep elbows pinned and supinate wrists as you curl up.', tip: 'Avoid swinging your torso; squeeze at the top for 1 second.', modLabel: 'Style', modOpts: ['Alternating', 'Simultaneous', 'Incline'] },
+    'hammer-curls': { cue: 'Curl with palms facing inward to target brachialis and forearms.', tip: 'Keep wrists neutral and control the lowering phase.', modLabel: 'Style', modOpts: ['Alternating', 'Simultaneous', 'Cross-Body'] },
+    'smith-squat': { cue: 'Sit back into your hips and drive evenly through mid-foot.', tip: 'Keep knees tracking over toes throughout the descent.', modLabel: 'Stance', modOpts: ['Shoulder Width', 'Narrow', 'Wide'] },
+    'leg-press': { cue: 'Lower sled until knees reach 90° without lifting lower back.', tip: 'Never lock knees forcefully at the top.', modLabel: 'Foot Pos', modOpts: ['Standard', 'High (Glutes)', 'Low (Quads)'] },
+    'leg-extension': { cue: 'Extend knees fully and squeeze quads at the top.', tip: 'Avoid kicking the weight up with momentum.', modLabel: 'Pad Pos', modOpts: ['Standard', 'Toes Out', 'Toes In'] },
+    'hamstring-curl': { cue: 'Curl smoothly while keeping hips pressed into the bench.', tip: 'Hold peak squeeze for 1 second before lowering.', modLabel: 'Tempo', modOpts: ['Controlled', '2-1-2', 'Pause'] },
+    'pec-deck': { cue: 'Squeeze your chest, bring the handles together.', tip: 'Keep your chest up and squeeze at the end.', modLabel: 'Grip', modOpts: ['Standard', 'High', 'Low', 'Single Arm'] },
+    'triceps-pulldown': { cue: 'Lock elbows at your sides and extend rope downward cleanly.', tip: 'Split the rope at the bottom for peak tricep contraction.', modLabel: 'Attachment', modOpts: ['Rope', 'Straight Bar', 'V-Bar', 'Single Arm'] },
+    'deadlift': { cue: 'Keep your back straight, lift with power.', tip: 'Keep your back straight and lift using your legs.', modLabel: 'Load Type', modOpts: ['Total Weight', 'Bar 20kg + Plates', 'Sumo Stance'] }
+  };
+  return cues[ex.id] || {
+    cue: 'Focus on controlled movement and full range of motion.',
+    tip: 'Stay consistent with form and log your real performance.',
+    modLabel: 'Focus',
+    modOpts: ['Standard', 'Controlled', 'Slow Eccentric']
+  };
+}
+
+function syncPlayerUI() {
+  const ex = state.routines[ui.player.activeIdx];
+  const isTM = ex.id === 'treadmill';
+  const isTimed = isTimedExercise(ex);
+  const isBW = ex.mode === 'Bodyweight';
+  const meta = getExerciseMeta(ex);
+  const setsPlan = ensureSetsPlan(ex);
+  const activeSetIdx = Math.min(ui.activeSetIdx || 0, setsPlan.length - 1);
+  ui.activeSetIdx = activeSetIdx;
+  const activeSet = setsPlan[activeSetIdx];
+  const completedCount = setsPlan.filter(s => s.done).length;
+
+  const splitTitleMap = { push: 'Chest & Push Workout', pull: 'Back & Pull Workout', legs: 'Legs Workout', cardio: 'Cardio Session', warmup: 'Warm-Up & Mobility' };
+  document.getElementById('ex-split-label').innerText = splitTitleMap[ex.split] || 'Workout';
+
+  const leftBtn = document.getElementById('ex-bottom-left-btn');
+  if (isTimed) {
+    leftBtn.innerHTML = '<i class="fa-solid fa-forward-step"></i> <span>Next</span>';
+    leftBtn.onclick = nextExercise;
+  } else {
+    leftBtn.innerHTML = '<i class="fa-solid fa-plus"></i> <span>Add Set</span>';
+    leftBtn.onclick = addDynamicSetOnPage;
+  }
+
+  const body = document.getElementById('ex-page-body');
+  const activeMod = ex.modifier || meta.modOpts[0];
+  const activeUnit = activeSet.unit || 'kg';
+  const dispWeight = isBW ? 'BW' : (activeUnit === 'lb' ? +(activeSet.weight * 2.20462).toFixed(1) : activeSet.weight);
+  const zone = getRepZone(activeSet.reps || 10);
+
+  // Dark Timer Card (Active Timer for Timed/Cardio; Rest Helper for Strength)
+  const timerSecs = isTimed ? ui.player.seconds : (ui.player.running ? ui.player.seconds : zone.breakSec);
+  const timerTotal = isTimed ? Math.max(1, ui.player.totalSeconds) : zone.breakSec;
+  const ringCirc = 163.4;
+  const ringOffset = ringCirc * (1 - Math.max(0.06, timerSecs / timerTotal));
+
+  const darkTimerHtml = `
+    <div class="ex-dark-timer-card">
+      <div class="ex-timer-left">
+        <svg width="60" height="60" viewBox="0 0 60 60" style="transform:rotate(-90deg);flex-shrink:0;">
+          <circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="5" />
+          <circle id="ex-ring-arc" cx="30" cy="30" r="26" fill="none" stroke="#C7EE30" stroke-width="5" stroke-linecap="round"
+                  stroke-dasharray="${ringCirc}" stroke-dashoffset="${ringOffset}" />
+        </svg>
+        <div>
+          <div class="ex-timer-digits" id="ex-timer-digits">${formatSec(timerSecs)}</div>
+          <div class="ex-timer-lbl">${isTimed ? (ui.player.running ? 'Session Running' : 'Session Timer') : 'Rest Time Guide'}</div>
+        </div>
+      </div>
+      <div class="ex-timer-actions">
+        <button class="ex-timer-btn" onclick="toggleTimer()">
+          <i class="fa-solid fa-${ui.player.running ? 'pause' : 'play'}"></i> ${ui.player.running ? 'Pause' : (isTimed ? 'Start' : 'Start Rest')}
+        </button>
+        <button class="ex-timer-btn" onclick="stepTimer(30)"><i class="fa-regular fa-clock"></i> +30s</button>
+      </div>
+    </div>
+  `;
+
+  // Treadmill Console (if Treadmill)
+  const tmHtml = isTM ? `
+    <div class="ex-summary-4" style="grid-template-columns:1fr 1fr;padding:12px;">
+      <div class="ex-sum-cell"><label>Distance</label><strong id="tm-dist-disp">${ui.treadmill.distanceKm.toFixed(2)} km</strong></div>
+      <div class="ex-sum-cell"><label>Calories Burned</label><strong id="tm-kcal-disp">${Math.round(ui.treadmill.kcal)} kcal</strong></div>
+    </div>
+    <div class="ex-config-bar" style="grid-template-columns:1fr;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;font-weight:600;">Speed (km/h)</span>
+        <div class="ex-stepper-ctrl" style="gap:8px;">
+          <button onclick="adjTreadmill('speed', -0.5)">-</button>
+          <strong>${ui.treadmill.speed.toFixed(1)}</strong>
+          <button onclick="adjTreadmill('speed', 0.5)">+</button>
+        </div>
+      </div>
+      <div class="chip-select-grid">
+        ${[1, 3, 6, 9, 12, 25].map(s => `<div class="sel-chip ${ui.treadmill.speed === s ? 'active' : ''}" style="padding:6px 12px;font-size:12px;" onclick="setTreadmill('speed', ${s})">${s}</div>`).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+        <span style="font-size:12px;font-weight:600;">Incline (0–25)</span>
+        <div class="ex-stepper-ctrl" style="gap:8px;">
+          <button onclick="adjTreadmill('incline', -1)">-</button>
+          <strong>${ui.treadmill.incline}</strong>
+          <button onclick="adjTreadmill('incline', 1)">+</button>
+        </div>
+      </div>
+      <div class="chip-select-grid">
+        ${[0, 3, 6, 9, 12, 15, 20, 25].map(inc => `<div class="sel-chip ${ui.treadmill.incline === inc ? 'active' : ''}" style="padding:6px 11px;font-size:12px;" onclick="setTreadmill('incline', ${inc})">${inc}</div>`).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  // Timeline Set Log (for Strength Rep/Set exercises)
+  const presets = [5, 8, 10, 12, 15];
+  const setLogHtml = isTimed ? `
+    <div class="ex-set-card active">
+      <div class="ex-set-row-top">
+        <strong>Timed Session Notes</strong>
+        <span class="sc-badge">${ex.duration}</span>
+      </div>
+      <div class="ob-pill-field" style="background:#FFF;">
+        <div class="ob-pf-icon"><i class="fa-regular fa-note-sticky"></i></div>
+        <div class="ob-pf-content">
+          <span class="ob-pf-label">Session Note (Saved to Monthly Report)</span>
+          <input class="ob-pf-input" id="timed-note-input" placeholder="e.g., Felt energized, steady pace" />
+        </div>
+      </div>
+    </div>
+  ` : `
+    <div class="ex-set-head">
+      <strong style="font-size:15px;">Set Log</strong>
+      <span style="font-size:12px;color:#6E6E6A;font-weight:600;">${completedCount} / ${setsPlan.length} Sets</span>
+    </div>
+    ${setsPlan.map((st, idx) => {
+      const isAct = idx === activeSetIdx;
+      const sz = getRepZone(st.reps);
+      const stUnit = st.unit || 'kg';
+      const stWeightDisp = isBW ? 'BW' : (stUnit === 'lb' ? +(st.weight * 2.20462).toFixed(1) : st.weight);
+      const setType = idx === 0 ? 'Warm Up' : (idx === setsPlan.length - 1 && ex.tillFailure ? 'Failure Set' : 'Working Set');
+      const goodReps = st.goodReps !== undefined ? st.goodReps : st.reps;
+      const poorReps = st.poorReps !== undefined ? st.poorReps : 0;
+      const quality = st.quality || 'Good';
+      const rpe = st.rpe || 8;
+
+      if (!isAct) {
+        return `
+          <div class="ex-set-card ${st.done ? 'done' : ''}" onclick="selectSetOnPage(${idx})">
+            <div class="ex-set-row-top">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="ex-set-circle">${st.done ? '<i class="fa-solid fa-check"></i>' : ''}</div>
+                <div>
+                  <strong style="font-size:14px;">Set ${idx + 1} • ${setType}</strong>
+                  <div style="font-size:11px;color:#6E6E6A;">
+                    ${stWeightDisp} ${isBW ? '' : stUnit} × <span class="rep-badge" style="background:${sz.color};color:${sz.text};">${st.reps} reps</span> • ${quality} Form
+                  </div>
+                </div>
+              </div>
+              <span style="font-size:12px;color:#6E6E6A;">${formatSec(sz.breakSec)} rest <i class="fa-solid fa-chevron-right"></i></span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="ex-set-card active">
+          <div class="ex-set-row-top">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="ex-set-circle">${st.done ? '<i class="fa-solid fa-check"></i>' : ''}</div>
+              <div>
+                <strong style="font-size:14px;">Set ${idx + 1} • ${setType}</strong>
+                <div style="font-size:11px;color:#6E6E6A;">${stWeightDisp} ${isBW ? '' : stUnit} × ${st.reps} reps • ${sz.intensityPct}% 1RM</div>
+              </div>
+            </div>
+            <div class="unit-toggle-pill" onclick="event.stopPropagation()">
+              <button class="${stUnit === 'kg' ? 'active' : ''}" onclick="setPageSetUnit(${idx}, 'kg')">KG</button>
+              <button class="${stUnit === 'lb' ? 'active' : ''}" onclick="setPageSetUnit(${idx}, 'lb')">LB</button>
+            </div>
+          </div>
+
+          <div class="ex-inner-grid-3" onclick="event.stopPropagation()">
+            <div>
+              <label style="font-size:10px;color:#6E6E6A;display:block;">Weight (${stUnit})</label>
+              <input type="number" step="0.5" value="${stWeightDisp}" ${isBW ? 'disabled' : ''}
+                     style="width:100%;border:none;font-family:inherit;font-size:15px;font-weight:700;outline:none;background:transparent;"
+                     onchange="setPageSetField(${idx}, 'weight', this.value)" />
+            </div>
+            <div>
+              <label style="font-size:10px;color:#6E6E6A;display:block;">Total Reps</label>
+              <input type="number" min="1" max="100" value="${st.reps}"
+                     style="width:100%;border:none;font-family:inherit;font-size:15px;font-weight:700;outline:none;background:transparent;"
+                     onchange="setPageSetReps(${idx}, this.value)" />
+            </div>
+            <div>
+              <label style="font-size:10px;color:#6E6E6A;display:block;">${meta.modLabel}</label>
+              <select class="ex-cfg-select" onchange="setPageModifier(this.value)">
+                ${meta.modOpts.map(o => `<option value="${o}" ${o === activeMod ? 'selected' : ''}>${o}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Color-Marked Rep Quick Pills (5, 8, 10, 12, 15) -->
+          <div class="rep-color-grid" onclick="event.stopPropagation()">
+            ${presets.map(rp => {
+              const pz = getRepZone(rp);
+              return `<button class="rep-color-pill ${st.reps === rp ? 'active' : ''}" style="background:${pz.color};color:${pz.text};padding:7px 2px;font-size:12px;" onclick="setPageSetReps(${idx}, ${rp})">${rp}</button>`;
+            }).join('')}
+          </div>
+
+          <!-- Good Form Reps / Poor Form Reps -->
+          <div class="ex-inner-grid-2" onclick="event.stopPropagation()">
+            <div class="ex-stepper-box">
+              <label>Good Form Reps</label>
+              <div class="ex-stepper-ctrl">
+                <button onclick="adjPageFormReps(${idx}, 'goodReps', -1)">-</button>
+                <strong>${goodReps}</strong>
+                <button onclick="adjPageFormReps(${idx}, 'goodReps', 1)">+</button>
+              </div>
+            </div>
+            <div class="ex-stepper-box">
+              <label>Poor Form Reps</label>
+              <div class="ex-stepper-ctrl">
+                <button onclick="adjPageFormReps(${idx}, 'poorReps', -1)">-</button>
+                <strong>${poorReps}</strong>
+                <button onclick="adjPageFormReps(${idx}, 'poorReps', 1)">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Quality + RPE + Notes -->
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;" onclick="event.stopPropagation()">
+            <div>
+              <span style="font-size:10px;color:#6E6E6A;display:block;margin-bottom:3px;">Form Quality</span>
+              <div class="ex-quality-pills">
+                ${['Good', 'OK', 'Bad'].map(q => `<button class="ex-q-pill ${quality === q ? 'active' : ''}" onclick="setPageSetField(${idx}, 'quality', '${q}')">${q}</button>`).join('')}
+              </div>
+            </div>
+            <div>
+              <span style="font-size:10px;color:#6E6E6A;display:block;margin-bottom:3px;">RPE</span>
+              <select class="ex-cfg-select" style="background:#FFF;padding:5px 10px;border-radius:999px;border:1px solid rgba(23,23,23,0.08);" onchange="setPageSetField(${idx}, 'rpe', this.value)">
+                ${[6, 7, 8, 9, 10].map(r => `<option value="${r}" ${Number(rpe) === r ? 'selected' : ''}>${r} / 10</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="ob-pill-field" style="background:#FFF;padding:8px 12px;border-radius:14px;" onclick="event.stopPropagation()">
+            <i class="fa-regular fa-note-sticky" style="color:#6E6E6A;"></i>
+            <input class="ob-pf-input" style="font-size:13px;" value="${st.note || ''}" placeholder="Add notes (optional)..."
+                   onchange="setPageSetField(${idx}, 'note', this.value)" />
+          </div>
+
+          <button class="ex-btn-primary" style="height:42px;font-size:13px;" onclick="event.stopPropagation();recordPageSet(${idx})">
+            <span class="ex-check-circle"><i class="fa-solid fa-check"></i></span>
+            <span>${st.done ? `Update Set ${idx + 1}` : `Log Set ${idx + 1} (${zone.intensityPct}% • ${formatSec(zone.breakSec)} rest)`}</span>
+          </button>
+        </div>
+      `;
+    }).join('')}
+  `;
+
+  const equipModes3 = ex.modes.slice(0, 3);
+  const activeRpe = activeSet.rpe || 8;
+
+  body.innerHTML = `
+    <div class="ex-hero">
+      <div>
+        <span class="ex-badge-lime">Current Exercise</span>
+        <h1 class="ex-title-lg">${ex.title}</h1>
+        <p class="ex-subtitle">${meta.cue}</p>
+      </div>
+      <img class="ex-hero-img" src="${getCardImage(ex)}" alt="${ex.title}" />
+    </div>
+
+    <!-- Row 3: 3-Column Equipment Variant Selector -->
+    <div class="ex-equip-3col">
+      ${equipModes3.map(m => `
+        <button class="ex-equip-pill ${m === ex.mode ? 'active' : ''}" onclick="setActiveEquip('${m}')">
+          <i class="fa-solid fa-dumbbell"></i>
+          <div>
+            <strong>${m}</strong>
+            <span>${ex.title.split(' ')[0]}</span>
+          </div>
+        </button>
+      `).join('')}
+    </div>
+
+    <!-- Row 4: Weight | kg/lbs Toggle | Seat Height / Bench Angle / Grip -->
+    <div class="ex-row-3col">
+      <div class="ex-mini-box">
+        <i class="fa-solid fa-weight-hanging"></i>
+        <div style="flex:1;min-width:0;">
+          <label>Weight</label>
+          <input type="number" step="0.5" value="${isBW ? 0 : dispWeight}" ${isBW ? 'disabled' : ''}
+                 style="width:100%;border:none;font-family:inherit;font-size:14px;font-weight:700;background:transparent;outline:none;"
+                 onchange="setPageSetField(${activeSetIdx}, 'weight', this.value)" />
+        </div>
+      </div>
+
+      <div class="ex-mini-box" style="justify-content:center;padding:6px;">
+        <div class="unit-toggle-pill">
+          <button class="${activeUnit === 'kg' ? 'active' : ''}" onclick="setPageSetUnit(${activeSetIdx}, 'kg')">kg</button>
+          <button class="${activeUnit === 'lb' ? 'active' : ''}" onclick="setPageSetUnit(${activeSetIdx}, 'lb')">lbs</button>
+        </div>
+      </div>
+
+      <div class="ex-mini-box">
+        <i class="fa-solid fa-sliders"></i>
+        <div style="flex:1;min-width:0;">
+          <label>${meta.modLabel}</label>
+          <select class="ex-cfg-select" onchange="setPageModifier(this.value)">
+            ${meta.modOpts.map(o => `<option value="${o}" ${o === activeMod ? 'selected' : ''}>${o}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 5: Sets | Reps | RPE -->
+    <div class="ex-row-3col">
+      <div class="ex-mini-box">
+        <i class="fa-solid fa-layer-group"></i>
+        <div style="flex:1;">
+          <label>Sets</label>
+          <strong style="font-size:15px;">${setsPlan.length}</strong>
+        </div>
+      </div>
+
+      <div class="ex-mini-box">
+        <i class="fa-solid fa-repeat"></i>
+        <div style="flex:1;">
+          <label>${isTimed ? 'Duration' : 'Reps'}</label>
+          ${isTimed
+            ? `<strong style="font-size:14px;">${ex.duration.split(' ')[0]}</strong>`
+            : `<select class="ex-cfg-select" onchange="setPageSetReps(${activeSetIdx}, this.value)">
+                ${[5, 6, 8, 10, 12, 15, 20].map(rp => `<option value="${rp}" ${Number(activeSet.reps) === rp ? 'selected' : ''}>${rp}</option>`).join('')}
+              </select>`}
+        </div>
+      </div>
+
+      <div class="ex-mini-box">
+        <i class="fa-solid fa-fire"></i>
+        <div style="flex:1;">
+          <label>RPE</label>
+          <select class="ex-cfg-select" onchange="setPageSetField(${activeSetIdx}, 'rpe', this.value)">
+            ${[6, 7, 8, 9, 10].map(r => `<option value="${r}" ${Number(activeRpe) === r ? 'selected' : ''}>${r} / 10</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 6: Tip Banner -->
+    <div class="ex-tip-pill">
+      <i class="fa-regular fa-lightbulb"></i>
+      <span style="flex:1;"><strong>Tip:</strong> ${meta.tip}</span>
+      <i class="fa-solid fa-chevron-right" style="font-size:11px;opacity:0.5;"></i>
+    </div>
+
+    ${renderVideoTutorialCard(ex)}
+    ${darkTimerHtml}
+    ${tmHtml}
+    ${setLogHtml}
+  `;
+}
+
+// ============================================================================
+// DIRECT FORM VIDEO URLS (OFFLINE INDEXEDDB CACHE)
+// ============================================================================
+function setExerciseVideoUrl(exId) {
+  const ex = state.routines.find(r => r.id === exId);
+  if (!ex) return;
+  if (!state.videoUrls) state.videoUrls = {};
+  const modeKey = `${ex.id}:${ex.mode}`;
+  const current = state.videoUrls[modeKey] || state.videoUrls[ex.id] || (getDirectVideosForExercise(ex)?.[0] || '');
+  const url = prompt(`Direct MP4 Video URL for ${ex.title} (${ex.mode}):`, current);
+  if (url === null) return;
+  const trimmed = url.trim();
+  if (trimmed) {
+    state.videoUrls[modeKey] = trimmed;
+    showToast('Direct video URL saved');
+  } else {
+    delete state.videoUrls[modeKey];
+    showToast('Custom video URL cleared');
+  }
+  saveState();
+  syncPlayerUI();
+}
+
+// IndexedDB local video database for storing downloaded MP4 blobs offline
+function openVideoDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('No IDB'));
+    const req = indexedDB.open('MYBOD_VideoDB', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('videos')) db.createObjectStore('videos');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function getVideoBlobFromDB(key) {
+  try {
+    const db = await openVideoDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction('videos', 'readonly');
+      const req = tx.objectStore('videos').get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch { return null; }
+}
+
+async function saveVideoBlobToDB(key, blob) {
+  try {
+    const db = await openVideoDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction('videos', 'readwrite');
+      tx.objectStore('videos').put(blob, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch { return false; }
+}
+
+async function ensureBlobLoadedForAngle(exId, angleIdx, remoteUrl) {
+  if (!ui.mwBlobUrls) ui.mwBlobUrls = {};
+  const key = `${exId}_a${angleIdx}`;
+  if (ui.mwBlobUrls[key]) return;
+
+  // 1. Check IndexedDB first
+  const existingBlob = await getVideoBlobFromDB(key);
+  if (existingBlob) {
+    ui.mwBlobUrls[key] = URL.createObjectURL(existingBlob);
+    if (state.routines[ui.player.activeIdx]?.id === exId) syncPlayerUI();
+    return;
+  }
+
+  // 2. First time playing: download MP4 and store in IndexedDB database
+  if (!remoteUrl) return;
+  try {
+    const resp = await fetch(remoteUrl);
+    if (!resp.ok) return;
+    const blob = await resp.blob();
+    await saveVideoBlobToDB(key, blob);
+    ui.mwBlobUrls[key] = URL.createObjectURL(blob);
+    if (state.routines[ui.player.activeIdx]?.id === exId) syncPlayerUI();
+  } catch { /* fallback to remote stream URL if CORS blocks blob fetch */ }
+}
+
+// Direct MuscleWiki MP4 video links (per exercise & equipment mode)
+const DIRECT_TUTORIAL_VIDEOS = {
+  'chest-press:Smith': ['https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4'],
+  'chest-press:Barbell': ['https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4'],
+  'chest-press:Machine': ['https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4'],
+  'chest-press:Dumbbell': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-incline-bench-press-side.mp4'],
+  'chest-press': [
+    'https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4',
+    'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-incline-bench-press-side.mp4'
+  ]
+};
+
+function getDirectVideosForExercise(ex) {
+  const custom = state.videoUrls || {};
+  if (custom[`${ex.id}:${ex.mode}`]) return [custom[`${ex.id}:${ex.mode}`]];
+  if (custom[ex.id]) return [custom[ex.id]];
+  return DIRECT_TUTORIAL_VIDEOS[`${ex.id}:${ex.mode}`] || DIRECT_TUTORIAL_VIDEOS[ex.id] || null;
+}
+
+function renderVideoTutorialCard(ex) {
+  const directVids = getDirectVideosForExercise(ex);
+  const isMuted = ui.mwMuted !== false;
+  const isPaused = Boolean(ui.mwPaused);
+  const angleIdx = directVids?.length ? Math.min(ui.mwAngleIdx || 0, directVids.length - 1) : 0;
+  const blobKey = `${ex.id}_${ex.mode}_a${angleIdx}`;
+  const localBlobUrl = ui.mwBlobUrls ? ui.mwBlobUrls[blobKey] : null;
+  const remoteUrl = directVids?.length ? directVids[angleIdx] : '';
+  const playSrc = localBlobUrl || remoteUrl;
+
+  if (remoteUrl && !localBlobUrl) {
+    setTimeout(() => ensureBlobLoadedForAngle(`${ex.id}_${ex.mode}`, angleIdx, remoteUrl), 25);
+  }
+
+  if (playSrc && !isPaused) {
+    setTimeout(() => {
+      const vid = document.getElementById('tut-video-el');
+      if (vid && vid.paused) vid.play().catch(() => {});
+    }, 60);
+  }
+
+  return `
+    <div class="studio-card" style="padding:12px 14px;">
+      <div class="sc-header" style="margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="sc-title" style="font-size:13px;"><i class="fa-solid fa-circle-play"></i> Form Video</span>
+          <span class="sc-badge" style="font-size:10px;padding:2px 8px;${localBlobUrl ? 'background:#ECF8B4;' : ''}">
+            ${localBlobUrl ? 'Saved Offline ✓' : (playSrc ? 'Direct URL' : 'No Video URL')}
+          </span>
+        </div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          ${directVids?.length > 1
+            ? directVids.slice(0, 2).map((_, i) => `
+                <button class="ex-q-pill ${i === angleIdx ? 'active' : ''}" style="padding:3px 9px;" onclick="setTutAngle(${i})">Angle ${i + 1}</button>
+              `).join('')
+            : ''}
+          <button class="ex-q-pill" style="padding:3px 9px;" onclick="setExerciseVideoUrl('${ex.id}')">
+            <i class="fa-solid fa-link"></i> ${playSrc ? 'Edit URL' : '+ Video URL'}
+          </button>
+        </div>
+      </div>
+
+      <div style="position:relative;border-radius:14px;overflow:hidden;background:#141517;min-height:145px;display:flex;align-items:center;justify-content:center;">
+        ${playSrc ? `
+          <video id="tut-video-el" src="${playSrc}" ${isPaused ? '' : 'autoplay'} ${isMuted ? 'muted' : ''} loop playsinline
+                 style="width:100%;max-height:210px;object-fit:cover;display:block;"></video>
+          <div style="position:absolute;bottom:8px;right:8px;display:flex;gap:6px;">
+            <button class="ex-nav-icon" style="width:32px;height:32px;background:rgba(20,21,23,0.75);color:#FFF;border:none;" onclick="toggleTutPlay()" title="Play / Pause">
+              <i class="fa-solid fa-${isPaused ? 'play' : 'pause'}" id="tut-play-ico"></i>
+            </button>
+            <button class="ex-nav-icon" style="width:32px;height:32px;background:rgba(20,21,23,0.75);color:#FFF;border:none;" onclick="toggleTutMute()" title="Mute / Unmute">
+              <i class="fa-solid fa-${isMuted ? 'volume-xmark' : 'volume-high'}" id="tut-mute-ico"></i>
+            </button>
+          </div>
+        ` : `
+          <div style="text-align:center;color:rgba(255,255,255,0.72);font-size:12px;padding:18px;cursor:pointer;" onclick="setExerciseVideoUrl('${ex.id}')">
+            <i class="fa-solid fa-video" style="font-size:20px;color:#DFF553;margin-bottom:6px;display:block;"></i>
+            No direct video URL set for ${ex.title} (${ex.mode}).<br>
+            <span style="color:#DFF553;font-weight:600;">Tap to paste MP4 URL</span>
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+function toggleTutPlay() {
+  const v = document.getElementById('tut-video-el');
+  const ico = document.getElementById('tut-play-ico');
+  if (!v) return;
+  if (v.paused) {
+    v.play();
+    ui.mwPaused = false;
+    if (ico) ico.className = 'fa-solid fa-pause';
+  } else {
+    v.pause();
+    ui.mwPaused = true;
+    if (ico) ico.className = 'fa-solid fa-play';
+  }
+}
+
+function toggleTutMute() {
+  const v = document.getElementById('tut-video-el');
+  const ico = document.getElementById('tut-mute-ico');
+  if (!v) return;
+  v.muted = !v.muted;
+  ui.mwMuted = v.muted;
+  if (ico) ico.className = `fa-solid fa-${v.muted ? 'volume-xmark' : 'volume-high'}`;
+}
+
+function setTutAngle(i) {
+  ui.mwAngleIdx = i;
+  ui.mwPaused = false;
+  syncPlayerUI();
+}
+
+function selectSetOnPage(idx) {
+  ui.activeSetIdx = idx;
+  syncPlayerUI();
+}
+
+function addDynamicSetOnPage() {
+  const ex = state.routines[ui.player.activeIdx];
+  const plan = ensureSetsPlan(ex);
+  const last = plan[plan.length - 1] || { weight: ex.weight, unit: 'kg', reps: ex.targetReps || 10 };
+  plan.push({ weight: last.weight, unit: last.unit || 'kg', reps: last.reps, note: '', done: false });
+  ex.targetSets = plan.length;
+  ui.activeSetIdx = plan.length - 1;
+  saveState();
+  syncPlayerUI();
+}
+
+function setPageModifier(val) {
+  state.routines[ui.player.activeIdx].modifier = val;
+  saveState();
+  syncPlayerUI();
+}
+
+function setPageSetUnit(idx, unit) {
+  const plan = ensureSetsPlan(state.routines[ui.player.activeIdx]);
+  plan[idx].unit = unit;
+  saveState();
+  syncPlayerUI();
+}
+
+function setPageSetReps(idx, rpVal) {
+  const plan = ensureSetsPlan(state.routines[ui.player.activeIdx]);
+  const rp = Math.max(1, parseInt(rpVal, 10) || 10);
+  ui.activeSetIdx = idx;
+  plan[idx].reps = rp;
+  if (plan[idx].goodReps === undefined || plan[idx].goodReps > rp) plan[idx].goodReps = rp;
+  saveState();
+  syncPlayerUI();
+}
+
+function setPageSetField(idx, field, val) {
+  const plan = ensureSetsPlan(state.routines[ui.player.activeIdx]);
+  if (field === 'weight') {
+    const num = Math.max(0, parseFloat(val) || 0);
+    plan[idx].weight = plan[idx].unit === 'lb' ? +(num * 0.453592).toFixed(1) : num;
+  } else {
+    plan[idx][field] = val;
+  }
+  saveState();
+  if (field === 'quality') syncPlayerUI();
+}
+
+function adjPageFormReps(idx, field, delta) {
+  const plan = ensureSetsPlan(state.routines[ui.player.activeIdx]);
+  const st = plan[idx];
+  const cur = st[field] !== undefined ? st[field] : (field === 'goodReps' ? st.reps : 0);
+  st[field] = Math.max(0, Math.min(st.reps, cur + delta));
+  saveState();
+  syncPlayerUI();
+}
+
+function recordPageSet(idx) {
+  const ex = state.routines[ui.player.activeIdx];
+  const plan = ensureSetsPlan(ex);
+  const st = plan[idx];
+  st.done = true;
+  const unit = st.unit || 'kg';
+  const rawW = ex.mode === 'Bodyweight' ? state.measurements.weight : (unit === 'lb' ? +(st.weight * 2.20462).toFixed(1) : st.weight);
+  logCompletedSet(st.reps, rawW, unit, st.note || `${st.quality || 'Good'} form • RPE ${st.rpe || 8}`);
+  if (idx + 1 < plan.length) ui.activeSetIdx = idx + 1;
+  syncPlayerUI();
+}
+
+function completeExercisePage() {
+  const ex = state.routines[ui.player.activeIdx];
+  if (isTimedExercise(ex)) {
+    if (ex.id === 'treadmill') {
+      openSheet('log_set');
+      return;
+    }
+    const note = document.getElementById('timed-note-input')?.value?.trim() || '';
+    const elapsed = Math.max(1, ui.player.totalSeconds - ui.player.seconds);
+    state.workoutLogs.push({
+      id: Date.now(),
+      date: todayISO(),
+      exerciseId: ex.id,
+      title: ex.title,
+      mode: ex.mode,
+      rawWeight: elapsed,
+      unit: 'sec',
+      weight: 0,
+      reps: Math.round(elapsed / 60) || 1,
+      intensityPct: 65,
+      breakSec: 60,
+      repColor: '#DFF553',
+      repText: '#171717',
+      note: note || `${formatSec(elapsed)} completed`,
+      volume: 0
+    });
+    saveState();
+    showToast(`${ex.title} completed!`);
+  }
+  closePlayer();
+}
+
+function setActiveEquip(mode) {
+  state.routines[ui.player.activeIdx].mode = mode;
+  saveState();
+  syncPlayerUI();
+}
+
+function cycleActiveEquipment() {
+  const ex = state.routines[ui.player.activeIdx];
+  ex.mode = ex.modes[(ex.modes.indexOf(ex.mode) + 1) % ex.modes.length];
+  if (ex.modeWeights && ex.modeWeights[ex.mode] !== undefined) {
+    ex.weight = ex.modeWeights[ex.mode];
+    if (Array.isArray(ex.setsPlan)) {
+      ex.setsPlan.forEach(s => { if (!s.done) s.weight = ex.weight; });
+    }
+  }
+  saveState();
+  syncPlayerUI();
+}
+
+function adjustActiveWeight(delta) {
+  const ex = state.routines[ui.player.activeIdx];
+  if (ex.mode === 'Bodyweight') return;
+  ex.weight = Math.max(2.5, ex.weight + delta);
+  saveState();
+  syncPlayerUI();
+}
+
+function getRepZone(reps) {
+  const r = Math.max(1, parseInt(reps, 10) || 10);
+  if (r <= 5)  return { color: '#EF4444', text: '#FFFFFF', label: 'Max Strength', intensityPct: 87, breakSec: 180 };
+  if (r <= 8)  return { color: '#F97316', text: '#FFFFFF', label: 'Strength-Mass', intensityPct: 80, breakSec: 120 };
+  if (r <= 10) return { color: '#DFF553', text: '#171717', label: 'Hypertrophy', intensityPct: 75, breakSec: 90 };
+  if (r <= 12) return { color: '#38BDF8', text: '#171717', label: 'Metabolic', intensityPct: 70, breakSec: 75 };
+  if (r <= 15) return { color: '#A855F7', text: '#FFFFFF', label: 'Endurance / Pump', intensityPct: 65, breakSec: 60 };
+  const dynPct = Math.max(45, Math.round(100 / (1 + r / 30)));
+  return { color: '#6E6E6A', text: '#FFFFFF', label: 'High-Rep Burn', intensityPct: dynPct, breakSec: 45 };
+}
+
+function formatSec(sec) {
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+function logCompletedSet(overrideReps, overrideWeight, overrideUnit = 'kg', overrideNote = '') {
+  const ex = state.routines[ui.player.activeIdx];
+  const reps = Math.max(1, parseInt(overrideReps, 10) || ex.targetReps || 10);
+  const unit = overrideUnit === 'lb' ? 'lb' : 'kg';
+  const rawWeight = overrideWeight !== undefined
+    ? Math.max(0, parseFloat(overrideWeight) || 0)
+    : (ex.mode === 'Bodyweight' ? state.measurements.weight : ex.weight);
+  const weightKg = unit === 'lb' ? +(rawWeight * 0.453592).toFixed(1) : rawWeight;
+  const zone = getRepZone(reps);
+
+  state.workoutLogs.push({
+    id: Date.now(),
+    date: todayISO(),
+    exerciseId: ex.id,
+    title: ex.title,
+    mode: ex.mode,
+    rawWeight,
+    unit,
+    weight: weightKg,
+    reps,
+    tillFailure: ex.tillFailure,
+    intensityPct: zone.intensityPct,
+    breakSec: zone.breakSec,
+    repColor: zone.color,
+    repText: zone.text,
+    zoneLabel: zone.label,
+    note: (overrideNote || '').trim(),
+    volume: weightKg * reps
+  });
+
+  saveState();
+  syncPlayerUI();
+  showToast(`${reps} reps (${zone.intensityPct}%) • Rest ${formatSec(zone.breakSec)}`);
+}
+
+function nextExercise() {
+  openPlayer((ui.player.activeIdx + 1) % state.routines.length);
+}
+
+function updateTimerDisplay() {
+  const ex = state.routines[ui.player.activeIdx];
+  const isTimed = isTimedExercise(ex);
+  const digits = document.getElementById('ex-timer-digits');
+  const arc = document.getElementById('ex-ring-arc');
+  if (!digits || !arc) return;
+  const ringCirc = 163.4;
+
+  const s = ui.player.seconds;
+  digits.innerText = formatSec(s);
+  const prog = s / Math.max(1, ui.player.totalSeconds);
+  arc.style.strokeDashoffset = ringCirc * (1 - Math.max(0.06, prog));
+
+  if (ex && ex.id === 'treadmill') {
+    const d = document.getElementById('tm-dist-disp');
+    const k = document.getElementById('tm-kcal-disp');
+    if (d) d.innerText = `${ui.treadmill.distanceKm.toFixed(2)} km`;
+    if (k) k.innerText = `${Math.round(ui.treadmill.kcal)} kcal`;
+  }
+}
+
+function toggleTimer() {
+  const ex = state.routines[ui.player.activeIdx];
+  const isTimed = isTimedExercise(ex);
+  if (ui.player.running) {
+    stopTimer();
+    syncPlayerUI();
+    return;
+  }
+  if (!isTimed) {
+    const plan = ensureSetsPlan(ex);
+    const st = plan[ui.activeSetIdx || 0];
+    const restSec = getRepZone(st ? st.reps : 10).breakSec;
+    ui.player.totalSeconds = restSec;
+    ui.player.seconds = restSec;
+  }
+  ui.player.running = true;
+  syncPlayerUI();
+  ui.player.timerId = setInterval(() => {
+    if (ui.player.seconds > 0) {
+      ui.player.seconds--;
+      if (ex && ex.id === 'treadmill') {
+        ui.treadmill.elapsedSec++;
+        ui.treadmill.distanceKm += ui.treadmill.speed / 3600;
+        ui.treadmill.kcal += calcTreadmillKcalPerSec(ui.treadmill.speed, ui.treadmill.incline, state.measurements.weight);
+      }
+      updateTimerDisplay();
+    } else {
+      stopTimer();
+      syncPlayerUI();
+      showToast(isTimed ? 'Timed Session Complete' : 'Rest Complete');
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  ui.player.running = false;
+  clearInterval(ui.player.timerId);
+}
+
+function stepTimer(delta) {
+  const ex = state.routines[ui.player.activeIdx];
+  const maxSec = ex?.id === 'treadmill' ? 5400 : 600;
+  if (!isTimedExercise(ex) && !ui.player.running) {
+    const plan = ensureSetsPlan(ex);
+    const st = plan[ui.activeSetIdx || 0];
+    ui.player.totalSeconds = getRepZone(st ? st.reps : 10).breakSec;
+    ui.player.seconds = ui.player.totalSeconds;
+  }
+  ui.player.seconds = Math.max(0, Math.min(maxSec, ui.player.seconds + delta));
+  updateTimerDisplay();
+}
+
+// ============================================================================
+// EXPERIMENTAL CV POSTURE-LOCKING REP COUNTER
+// ============================================================================
+async function toggleExperimentalCV() {
+  if (ui.cv.active) {
+    stopExperimentalCV();
+    return;
+  }
+  const stage = document.getElementById('cv-stage-box');
+  const video = document.getElementById('cv-video');
+  const btn = document.getElementById('cv-toggle-btn');
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 480, height: 360 }, audio: false });
+    ui.cv.stream = stream;
+    ui.cv.active = true;
+    ui.cv.reps = 0;
+    ui.cv.phase = 'READY';
+    ui.cv.locked = false;
+    ui.cv.minY = null;
+    ui.cv.maxY = null;
+
+    stage.style.display = 'block';
+    video.srcObject = stream;
+    await video.play();
+    btn.classList.add('active');
+    btn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+    document.getElementById('cv-rep-count').innerText = '0 reps';
+    document.getElementById('cv-lock-status').innerText = 'LOCKING POSTURE...';
+
+    if (window.Pose && !ui.cv.pose) {
+      ui.cv.pose = new window.Pose({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${f}` });
+      ui.cv.pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.55, minTrackingConfidence: 0.55 });
+      ui.cv.pose.onResults(onMediaPipeResults);
+    }
+
+    runCVLoop();
+  } catch {
+    showToast('Camera permission denied or unavailable');
+  }
+}
+
+function stopExperimentalCV() {
+  if (!ui.cv.active) return;
+  const counted = ui.cv.reps;
+  ui.cv.active = false;
+  cancelAnimationFrame(ui.cv.rafId);
+  if (ui.cv.stream) ui.cv.stream.getTracks().forEach(t => t.stop());
+  ui.cv.stream = null;
+
+  const stage = document.getElementById('cv-stage-box');
+  if (stage) stage.style.display = 'none';
+  const btn = document.getElementById('cv-toggle-btn');
+  if (btn) {
+    btn.classList.remove('active');
+    btn.innerHTML = '<i class="fa-solid fa-video"></i>';
+  }
+
+  if (counted > 0 && confirm(`CV counted ${counted} reps. Log this set to your record?`)) {
+    logCompletedSet(counted);
+  }
+}
+
+async function runCVLoop() {
+  if (!ui.cv.active) return;
+  const video = document.getElementById('cv-video');
+  const canvas = document.getElementById('cv-canvas');
+  if (video.readyState >= 2) {
+    canvas.width = video.videoWidth || 320;
+    canvas.height = video.videoHeight || 240;
+    if (ui.cv.pose) {
+      try { await ui.cv.pose.send({ image: video }); }
+      catch { runOpticalPostureFallback(video, canvas); }
+    } else {
+      runOpticalPostureFallback(video, canvas);
+    }
+  }
+  ui.cv.rafId = requestAnimationFrame(runCVLoop);
+}
+
+function calcAngle(a, b, c) {
+  const rad = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+  let deg = Math.abs((rad * 180) / Math.PI);
+  if (deg > 180) deg = 360 - deg;
+  return deg;
+}
+
+function onMediaPipeResults(results) {
+  if (!ui.cv.active) return;
+  const canvas = document.getElementById('cv-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const lm = results.poseLandmarks;
+  if (!lm) {
+    ui.cv.locked = false;
+    document.getElementById('cv-lock-status').innerText = 'ALIGN IN FRAME';
+    return;
+  }
+
+  // Lock onto upper/lower body landmarks (shoulder 11, elbow 13, wrist 15)
+  const sh = lm[11], el = lm[13], wr = lm[15];
+  if (sh.visibility > 0.5 && el.visibility > 0.5 && wr.visibility > 0.5) {
+    ui.cv.locked = true;
+    const angle = calcAngle(sh, el, wr);
+    if (angle < 92 && ui.cv.phase !== 'DOWN') {
+      ui.cv.phase = 'DOWN';
+    } else if (angle > 152 && ui.cv.phase === 'DOWN') {
+      ui.cv.phase = 'READY';
+      ui.cv.reps++;
+      document.getElementById('cv-rep-count').innerText = `${ui.cv.reps} reps`;
+    }
+    document.getElementById('cv-lock-status').innerText = `LOCKED • ${Math.round(angle)}° (${ui.cv.phase})`;
+
+    // Draw Lime Posture Skeleton
+    ctx.strokeStyle = '#DFF553';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sh.x * canvas.width, sh.y * canvas.height);
+    ctx.lineTo(el.x * canvas.width, el.y * canvas.height);
+    ctx.lineTo(wr.x * canvas.width, wr.y * canvas.height);
+    ctx.stroke();
+    [sh, el, wr].forEach(pt => {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+}
+
+function runOpticalPostureFallback(video, canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Track vertical luminance centroid in center posture box
+  let sumY = 0, weight = 0;
+  const xStart = Math.floor(canvas.width * 0.25), xEnd = Math.floor(canvas.width * 0.75);
+  for (let y = 10; y < canvas.height - 10; y += 6) {
+    for (let x = xStart; x < xEnd; x += 6) {
+      const idx = (y * canvas.width + x) * 4;
+      const lum = frame.data[idx] * 0.3 + frame.data[idx + 1] * 0.59 + frame.data[idx + 2] * 0.11;
+      if (lum > 95) { sumY += y; weight++; }
+    }
+  }
+  if (weight > 20) {
+    const cy = sumY / weight;
+    ui.cv.minY = ui.cv.minY === null ? cy : Math.min(ui.cv.minY, cy);
+    ui.cv.maxY = ui.cv.maxY === null ? cy : Math.max(ui.cv.maxY, cy);
+    const span = ui.cv.maxY - ui.cv.minY;
+    if (span > 16) {
+      const norm = (cy - ui.cv.minY) / span;
+      if (norm > 0.72 && ui.cv.phase !== 'DOWN') ui.cv.phase = 'DOWN';
+      else if (norm < 0.28 && ui.cv.phase === 'DOWN') {
+        ui.cv.phase = 'READY';
+        ui.cv.reps++;
+        document.getElementById('cv-rep-count').innerText = `${ui.cv.reps} reps`;
+      }
+    }
+    document.getElementById('cv-lock-status').innerText = `POSTURE LOCKED (${ui.cv.phase})`;
+    ctx.strokeStyle = '#DFF553';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(xStart, 20, xEnd - xStart, canvas.height - 40);
+    ctx.fillStyle = '#DFF553';
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2, cy, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ============================================================================
+// 4. LIFESTYLE, MEASUREMENTS & SHEETS (SETTINGS, CARD IMAGES, CONFIG, RECORDS)
+// ============================================================================
+function addWater(ml) { getTodayLog().waterMl += ml; saveState(); renderActiveTab(); showToast(`+${ml}ml logged`); }
+function quickAddCalories(kcal) { const l = getTodayLog(); l.calories += kcal; l.proteinG += 18; saveState(); renderActiveTab(); showToast(`+${kcal} kcal`); }
+function modDailyCounter(f, d) { const l = getTodayLog(); l[f] = Math.max(0, l[f] + d); saveState(); renderActiveTab(); }
+function editSleep() { const l = getTodayLog(); const h = prompt('Hours slept:', l.sleepHrs || '7.5'); if (h !== null && !isNaN(parseFloat(h))) { l.sleepHrs = Math.max(0, parseFloat(h)); saveState(); renderActiveTab(); } }
+function editSteps() { const l = getTodayLog(); const s = prompt('Steps today:', l.steps || '6500'); if (s !== null && !isNaN(parseInt(s, 10))) { l.steps = Math.max(0, parseInt(s, 10)); saveState(); renderActiveTab(); } }
+function fmtMeasure(cmVal, unit) {
+  return unit === 'in' ? +(Number(cmVal) / 2.54).toFixed(1) : +Number(cmVal).toFixed(1);
+}
+function setMeasureUnit(unit) {
+  state.profile.measureUnit = unit;
+  saveState();
+  renderActiveTab();
+}
+function editMeasurement(k, lbl, u) {
+  const isLen = k !== 'weight';
+  const mu = isLen ? (state.profile.measureUnit || 'cm') : 'kg';
+  const currentDisp = isLen ? fmtMeasure(state.measurements[k], mu) : state.measurements[k];
+  const v = prompt(`Update ${lbl} (${mu}):`, currentDisp);
+  if (v !== null && !isNaN(parseFloat(v))) {
+    const num = parseFloat(v);
+    state.measurements[k] = (isLen && mu === 'in') ? +(num * 2.54).toFixed(1) : +num.toFixed(1);
+    saveState();
+    renderActiveTab();
+  }
+}
+function logMeasurementSnapshot() { state.measurementHistory.push({ date: todayISO(), ...state.measurements }); saveState(); renderActiveTab(); showToast('Snapshot saved'); }
+
+function openSheet(type) {
+  const c = document.getElementById('sheet-content');
+
+  if (type === 'overwrite_today') {
+    const info = getTodayPlanInfo();
+    const opts = [
+      ['Pull', 'Back & Bicep Day (Lat Pulldown, Assisted Pull-Up, Cable Row, Preacher Curl)'],
+      ['Push', 'Chest, Shoulder & Tricep Day (Smith Chest Press, Shoulder Press)'],
+      ['Legs', 'Legs & Quads Day (Smith Squat, Leg Press, Leg Ext, Hamstring Curl)'],
+      ['Cardio', 'Cardio & Conditioning (Treadmill & Spin Bike)'],
+      ['Rest', 'Rest & Recovery Day']
+    ];
+    c.innerHTML = `
+      <div class="sc-header"><span class="sc-title">Overwrite Today (${info.dateLabel})</span><span class="sc-badge">Scheduled: ${info.scheduledTag}</span></div>
+      ${opts.map(([tag, desc]) => `
+        <div class="record-row" onclick="overwriteTodayPlan('${tag}')" style="cursor:pointer;${info.activeTag === tag ? 'border-color:var(--ink);background:var(--accent-lime);' : ''}">
+          <div><strong>${tag} Day</strong><div style="font-size:11px;opacity:0.75;">${desc}</div></div>
+          <span class="sc-badge">${info.activeTag === tag ? 'Active' : 'Select'}</span>
+        </div>
+      `).join('')}
+    `;
+  } else if (type === 'settings') {
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">Settings & Privacy</h3>
+          <p class="sheet-sub">${state.profile.name} • Local-First Single-Athlete System</p>
+        </div>
+        <div class="ob-wordmark" style="font-size:15px;">MYBOD<span class="ob-wordmark-dot"></span></div>
+      </div>
+
+      <span class="mybod-section-lbl">Personalization</span>
+      <div class="mybod-row" onclick="openSheet('card_images')">
+        <div class="mybod-row-icon"><i class="fa-regular fa-images"></i></div>
+        <div class="mybod-row-body">
+          <div class="mybod-row-title">Configure Card Images</div>
+          <div class="mybod-row-sub">Assign your gym photos to specific workout cards</div>
+        </div>
+        <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+      </div>
+      <div class="mybod-row" onclick="closeSheet();startOnboardingOrSetup()">
+        <div class="mybod-row-icon"><i class="fa-regular fa-user"></i></div>
+        <div class="mybod-row-body">
+          <div class="mybod-row-title">Athlete Profile & Blueprint</div>
+          <div class="mybod-row-sub">Update phase, targets, habits, and equipment</div>
+        </div>
+        <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+      </div>
+
+      <span class="mybod-section-lbl">Data & Backup</span>
+      <div class="mybod-row" onclick="exportBackupJSON()">
+        <div class="mybod-row-icon"><i class="fa-solid fa-download"></i></div>
+        <div class="mybod-row-body">
+          <div class="mybod-row-title">Export JSON Backup</div>
+          <div class="mybod-row-sub">Download all measurements, logs, and photos</div>
+        </div>
+        <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+      </div>
+      <div class="mybod-row" onclick="document.getElementById('import-uploader').click()">
+        <div class="mybod-row-icon"><i class="fa-solid fa-upload"></i></div>
+        <div class="mybod-row-body">
+          <div class="mybod-row-title">Import Backup</div>
+          <div class="mybod-row-sub">Restore from a previously exported JSON file</div>
+        </div>
+        <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+      </div>
+
+      <span class="mybod-section-lbl">Danger Zone</span>
+      <div class="mybod-row danger" onclick="wipeAllData()">
+        <div class="mybod-row-icon"><i class="fa-regular fa-trash-can"></i></div>
+        <div class="mybod-row-body">
+          <div class="mybod-row-title">Delete All Local Data</div>
+          <div class="mybod-row-sub">Permanently wipe profile, records, and photos</div>
+        </div>
+        <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+      </div>
+    `;
+  } else if (type === 'card_images') {
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">Card Images</h3>
+          <p class="sheet-sub">Tap any machine card to upload your own gym photo</p>
+        </div>
+        <span class="sc-badge" style="cursor:pointer;" onclick="state.cardImages={};saveState();openSheet('card_images');renderActiveTab();showToast('Reset to defaults')">Reset All</span>
+      </div>
+      <div class="mybod-row" onclick="triggerCardPhotoUpload('all')">
+        <div class="mybod-row-icon"><i class="fa-solid fa-camera"></i></div>
+        <div class="mybod-row-body">
+          <div class="mybod-row-title">Global Default Photo</div>
+          <div class="mybod-row-sub">${state.cardImages.all ? 'Custom cover active' : 'Applies to cards without a specific photo'}</div>
+        </div>
+        <span class="sc-badge">Upload</span>
+      </div>
+      ${state.routines.map(r => `
+        <div class="mybod-row" onclick="triggerCardPhotoUpload('${r.id}')">
+          <img src="${getCardImage(r)}" style="width:42px;height:42px;border-radius:12px;object-fit:cover;flex-shrink:0;" />
+          <div class="mybod-row-body">
+            <div class="mybod-row-title">${r.title}</div>
+            <div class="mybod-row-sub">${state.cardImages[r.id] ? 'Custom gym pic set' : 'Using machine default'}</div>
+          </div>
+          <span class="sc-badge">Change</span>
+        </div>
+      `).join('')}
+    `;
+  } else if (type === 'ex_config') {
+    const ex = state.routines[ui.player.activeIdx];
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">${ex.title}</h3>
+          <p class="sheet-sub">Configure target sets, reps, or Till Failure</p>
+        </div>
+      </div>
+      <div class="ob-pill-field">
+        <div class="ob-pf-icon"><i class="fa-solid fa-layer-group"></i></div>
+        <div class="ob-pf-content">
+          <span class="ob-pf-label">Target Sets</span>
+          <input class="ob-pf-input" type="number" id="cfg-sets" value="${ex.targetSets}" min="1" max="12" />
+        </div>
+      </div>
+      <div class="ob-pill-field" style="${ex.tillFailure ? 'opacity:0.45;' : ''}">
+        <div class="ob-pf-icon"><i class="fa-solid fa-repeat"></i></div>
+        <div class="ob-pf-content">
+          <span class="ob-pf-label">Target Reps</span>
+          <input class="ob-pf-input" type="number" id="cfg-reps" value="${ex.targetReps}" min="1" max="50" ${ex.tillFailure ? 'disabled' : ''} />
+        </div>
+      </div>
+      <div class="chip-select-grid" style="margin:4px 0;">
+        <div class="sel-chip ${!ex.tillFailure ? 'active' : ''}" onclick="state.routines[${ui.player.activeIdx}].tillFailure=false;openSheet('ex_config')">Fixed Reps</div>
+        <div class="sel-chip ${ex.tillFailure ? 'active' : ''}" onclick="state.routines[${ui.player.activeIdx}].tillFailure=true;openSheet('ex_config')">Till Failure (AMRAP)</div>
+      </div>
+      <button class="ob-continue-btn" onclick="saveExerciseConfig()">Save Configuration <i class="fa-solid fa-check"></i></button>
+    `;
+  } else if (type === 'log_set') {
+    const ex = state.routines[ui.player.activeIdx];
+    if (ex.id === 'treadmill') {
+      const mins = Math.max(1, Math.round(ui.treadmill.elapsedSec / 60) || ex.targetReps || 20);
+      const estKm = ui.treadmill.elapsedSec > 10 ? ui.treadmill.distanceKm : (ui.treadmill.speed * (mins / 60));
+      const estKcal = ui.treadmill.elapsedSec > 10 ? ui.treadmill.kcal : (calcTreadmillKcalPerSec(ui.treadmill.speed, ui.treadmill.incline, state.measurements.weight) * mins * 60);
+      c.innerHTML = `
+        <div class="sheet-head-block">
+          <div>
+            <h3 class="sheet-title-lg">Treadmill — Log Run</h3>
+            <p class="sheet-sub">Speed ${ui.treadmill.speed} km/h • Incline ${ui.treadmill.incline} (0-25)</p>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="ob-pill-field"><div class="ob-pf-content"><span class="ob-pf-label">Duration (min)</span><input class="ob-pf-input" type="number" id="tm-log-min" value="${mins}" oninput="updateTreadmillLogPreview()" /></div></div>
+          <div class="ob-pill-field"><div class="ob-pf-content"><span class="ob-pf-label">Speed (km/h)</span><input class="ob-pf-input" type="number" step="0.5" id="tm-log-spd" value="${ui.treadmill.speed}" oninput="updateTreadmillLogPreview()" /></div></div>
+        </div>
+        <div class="ob-pill-field"><div class="ob-pf-content"><span class="ob-pf-label">Incline Level (0–25)</span><input class="ob-pf-input" type="number" min="0" max="25" id="tm-log-inc" value="${ui.treadmill.incline}" oninput="updateTreadmillLogPreview()" /></div></div>
+        <div class="studio-card lime" id="tm-log-preview">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${estKm.toFixed(2)} km</strong>
+            <strong>${Math.round(estKcal)} kcal burned</strong>
+          </div>
+        </div>
+        <div class="ob-pill-field">
+          <div class="ob-pf-icon"><i class="fa-regular fa-note-sticky"></i></div>
+          <div class="ob-pf-content"><span class="ob-pf-label">Run Note</span><input class="ob-pf-input" id="tm-log-note" placeholder="e.g., Steady incline walk post-push" /></div>
+        </div>
+        <button class="ob-continue-btn" onclick="submitTreadmillLog()">Save Treadmill Run <i class="fa-solid fa-check"></i></button>
+      `;
+      document.getElementById('sheet-backdrop').classList.add('open');
+      return;
+    }
+    const setsPlan = ensureSetsPlan(ex);
+    const activeSetIdx = Math.min(ui.activeSetIdx || 0, setsPlan.length - 1);
+    ui.activeSetIdx = activeSetIdx;
+    const activeSet = setsPlan[activeSetIdx];
+    const unit = activeSet.unit || ui.logSetUnit || 'kg';
+    const defWeight = ex.mode === 'Bodyweight'
+      ? state.measurements.weight
+      : (unit === 'lb' ? +(activeSet.weight * 2.20462).toFixed(1) : activeSet.weight);
+    const defReps = activeSet.reps || 10;
+    const zone = getRepZone(defReps);
+    const presets = [5, 8, 10, 12, 15];
+
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">${ex.title} — Set ${activeSetIdx + 1}</h3>
+          <p class="sheet-sub">${ex.mode} • Select a set or tap reps on any set</p>
+        </div>
+        <div class="unit-toggle-pill">
+          <button class="${unit === 'kg' ? 'active' : ''}" onclick="changeActiveSetUnit('kg')">KG</button>
+          <button class="${unit === 'lb' ? 'active' : ''}" onclick="changeActiveSetUnit('lb')">LB</button>
+        </div>
+      </div>
+
+      <!-- Dynamic Set Selector Strip -->
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        ${setsPlan.map((st, idx) => `
+          <button class="sel-chip ${idx === activeSetIdx ? 'active' : ''}"
+                  style="padding:7px 13px;font-size:12px;"
+                  onclick="selectSetIdx(${idx})">
+            ${st.done ? '✓ ' : ''}Set ${idx + 1}
+          </button>
+        `).join('')}
+        <button class="sel-chip" style="padding:7px 13px;font-size:12px;background:var(--accent-lime);border-color:var(--ink);" onclick="addDynamicSet()">
+          + Add Set
+        </button>
+        ${setsPlan.length > 1 ? `<button class="sel-chip" style="padding:7px 11px;font-size:12px;color:#DC2626;" onclick="removeActiveSet()"><i class="fa-regular fa-trash-can"></i></button>` : ''}
+      </div>
+
+      <!-- Plate Weight for Selected Set -->
+      <div class="ob-pill-field">
+        <div class="ob-pf-icon"><i class="fa-solid fa-weight-hanging"></i></div>
+        <div class="ob-pf-content">
+          <span class="ob-pf-label">Set ${activeSetIdx + 1} Plate Weight (${unit.toUpperCase()})</span>
+          <input class="ob-pf-input" type="number" step="0.5" id="ls-weight" value="${defWeight}" oninput="updateActiveSetWeight(this.value)" />
+        </div>
+      </div>
+
+      <!-- Color-Marked Reps Selector for Active Set -->
+      <div>
+        <span class="mybod-section-lbl" style="display:block;margin-bottom:8px;">Set ${activeSetIdx + 1} Reps (Auto-calculates Intensity & Break)</span>
+        <div class="rep-color-grid">
+          ${presets.map(rp => {
+            const z = getRepZone(rp);
+            return `
+              <button class="rep-color-pill ${defReps === rp ? 'active' : ''}"
+                      style="background:${z.color};color:${z.text};"
+                      onclick="selectSetAndReps(${activeSetIdx}, ${rp})">
+                ${rp}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="ob-pill-field">
+        <div class="ob-pf-icon"><i class="fa-solid fa-hashtag"></i></div>
+        <div class="ob-pf-content">
+          <span class="ob-pf-label">Custom Reps for Set ${activeSetIdx + 1}</span>
+          <input class="ob-pf-input" type="number" id="ls-reps" value="${defReps}" min="1" max="100" oninput="selectSetAndReps(${activeSetIdx}, this.value, true)" />
+        </div>
+      </div>
+
+      <div class="studio-card" id="ls-zone-preview" style="background:${zone.color};color:${zone.text};padding:13px 16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>Set ${activeSetIdx + 1}: ${zone.label} (${defReps} reps)</strong>
+          <strong>${zone.intensityPct}% 1RM</strong>
+        </div>
+        <div style="font-size:12px;margin-top:3px;opacity:0.9;">
+          Calculated Break Time: <strong>${formatSec(zone.breakSec)}</strong> (${zone.breakSec}s)
+        </div>
+      </div>
+
+      <!-- Individual Sets Overview (Tapping reps chooses that set automatically) -->
+      <div>
+        <span class="mybod-section-lbl" style="display:block;margin-bottom:6px;">All Sets Plan (Tap any set to switch)</span>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${setsPlan.map((st, idx) => {
+            const sz = getRepZone(st.reps);
+            return `
+              <div class="record-row" onclick="selectSetIdx(${idx})" style="cursor:pointer;padding:9px 14px;${idx === activeSetIdx ? 'border:1.5px solid var(--ink);' : ''}">
+                <span><strong>${st.done ? '✓ ' : ''}Set ${idx + 1}</strong> • ${st.weight} kg</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span class="rep-badge" style="background:${sz.color};color:${sz.text};" onclick="event.stopPropagation();selectSetIdx(${idx})">${st.reps} reps</span>
+                  <span style="font-size:11px;color:var(--text-secondary);">${sz.intensityPct}%</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="ob-pill-field">
+        <div class="ob-pf-icon"><i class="fa-regular fa-note-sticky"></i></div>
+        <div class="ob-pf-content">
+          <span class="ob-pf-label">Set ${activeSetIdx + 1} Note (Monthly Tracked)</span>
+          <input class="ob-pf-input" type="text" id="ls-note" value="${activeSet.note || ''}" placeholder="e.g., Slow eccentric, strong pump" />
+        </div>
+      </div>
+
+      <button class="ob-continue-btn" onclick="submitLogSetSheet()">
+        <span>Record Set ${activeSetIdx + 1} & Start Break</span> <i class="fa-solid fa-stopwatch"></i>
+      </button>
+    `;
+  } else if (type === 'ex_records') {
+    const ex = state.routines[ui.player.activeIdx];
+    const logs = state.workoutLogs.filter(l => l.exerciseId === ex.id).slice().reverse();
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">${ex.title} Records</h3>
+          <p class="sheet-sub">${logs.length} sets logged • Plate weights, intensity & notes</p>
+        </div>
+      </div>
+      ${logs.length === 0 ? '<div class="empty-state">No sets recorded yet. Tap + Log Set during training.</div>' : logs.map(l => {
+        const z = getRepZone(l.reps);
+        const wDisp = l.rawWeight ? `${l.rawWeight} ${l.unit || 'kg'}` : `${l.weight} kg`;
+        return `
+          <div class="record-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <strong>${wDisp}</strong> ×
+                <span class="rep-badge" style="background:${l.repColor || z.color};color:${l.repText || z.text};">${l.reps} reps</span>
+                ${l.tillFailure ? '<span class="sc-badge" style="background:var(--accent-lime);">FAILURE</span>' : ''}
+              </div>
+              <span class="sc-badge">${l.intensityPct || z.intensityPct}% • ${formatSec(l.breakSec || z.breakSec)} rest</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary);">
+              <span>${l.date} • ${l.mode}</span>
+              <span>${Math.round(l.volume)} kg vol</span>
+            </div>
+            ${l.note ? `<div style="font-size:12px;background:var(--bg-surface);padding:6px 10px;border-radius:10px;"><i class="fa-regular fa-note-sticky"></i> ${l.note}</div>` : ''}
+          </div>
+        `;
+      }).join('')}
+    `;
+  } else if (type === 'coach') {
+    const log = getTodayLog();
+    const setsToday = state.workoutLogs.filter(l => l.date === todayISO()).length;
+    const calDiff = state.profile.dailyCalorieTarget - log.calories;
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">Personal AI Coach</h3>
+          <p class="sheet-sub">Calculated strictly from your logged data</p>
+        </div>
+        <span class="sc-badge">${state.profile.phase}</span>
+      </div>
+      <div class="studio-card lime">
+        <strong>${state.profile.name}'s Daily Assessment</strong>
+        <p style="font-size:13px;margin-top:6px;line-height:1.55;">
+          • <strong>Calorie Surplus:</strong> ${calDiff > 0 ? `${calDiff} kcal remaining today.` : 'Surplus target reached!'}<br>
+          • <strong>Low-Protein Focus:</strong> Prioritize calorie-dense carbs & healthy fats around your ${getTodayPlanInfo().activeTag} session.<br>
+          • <strong>Today's Output:</strong> ${setsToday} sets logged • ${log.waterMl}ml water • ${log.sleepHrs}h sleep.
+        </p>
+      </div>
+    `;
+  } else if (type === 'meal') {
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div><h3 class="sheet-title-lg">Log Meal</h3><p class="sheet-sub">Track calories & protein toward your bulking target</p></div>
+      </div>
+      <div class="ob-pill-field">
+        <div class="ob-pf-icon"><i class="fa-solid fa-utensils"></i></div>
+        <div class="ob-pf-content"><span class="ob-pf-label">Meal Name</span><input class="ob-pf-input" id="m-name" placeholder="e.g., Rice, Eggs & Banana Shake" /></div>
+      </div>
+      <div class="two-col">
+        <div class="ob-pill-field"><div class="ob-pf-content"><span class="ob-pf-label">Calories (kcal)</span><input class="ob-pf-input" type="number" id="m-cal" value="550" /></div></div>
+        <div class="ob-pill-field"><div class="ob-pf-content"><span class="ob-pf-label">Protein (g)</span><input class="ob-pf-input" type="number" id="m-pro" value="20" /></div></div>
+      </div>
+      <button class="ob-continue-btn" onclick="saveMealLog()">Save Meal <i class="fa-solid fa-check"></i></button>
+    `;
+  } else if (type === 'report') {
+    const thisMonth = todayISO().slice(0, 7);
+    const monthName = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const monthLogs = state.workoutLogs.filter(l => l.date.startsWith(thisMonth));
+    const totalVol = Math.round(monthLogs.reduce((a, b) => a + b.volume, 0));
+    const avgInt = monthLogs.length
+      ? Math.round(monthLogs.reduce((a, b) => a + (b.intensityPct || getRepZone(b.reps).intensityPct), 0) / monthLogs.length)
+      : 0;
+
+    // Group by exercise for smart monthly presentation
+    const byEx = {};
+    monthLogs.forEach(l => {
+      if (!byEx[l.title]) byEx[l.title] = { sets: 0, vol: 0, maxKg: 0, notes: [], logs: [] };
+      byEx[l.title].sets++;
+      byEx[l.title].vol += l.volume;
+      byEx[l.title].maxKg = Math.max(byEx[l.title].maxKg, l.weight);
+      if (l.note) byEx[l.title].notes.push(`${l.date.slice(5)}: ${l.note}`);
+      byEx[l.title].logs.push(l);
+    });
+
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">${monthName}</h3>
+          <p class="sheet-sub">Monthly All-Over Data & Exercise Notes</p>
+        </div>
+        <span class="sc-badge">${avgInt}% avg int</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-box"><div><label>Monthly Sets</label><strong>${monthLogs.length}</strong></div></div>
+        <div class="metric-box"><div><label>Monthly Volume</label><strong>${totalVol} kg</strong></div></div>
+        <div class="metric-box"><div><label>Current Weight</label><strong>${state.measurements.weight} kg</strong></div></div>
+        <div class="metric-box"><div><label>Goal Weight</label><strong>${state.profile.goalWeightKg} kg</strong></div></div>
+        <div class="metric-box"><div><label>Today Sleep</label><strong>${getTodayLog().sleepHrs} h</strong></div></div>
+        <div class="metric-box"><div><label>Plan Week</label><strong>Week ${state.profile.planWeek || 1}</strong></div></div>
+      </div>
+
+      <span class="mybod-section-lbl">Exercise Breakdown & Notes</span>
+      ${Object.keys(byEx).length === 0
+        ? '<div class="empty-state">No sets logged this month yet.</div>'
+        : Object.entries(byEx).map(([title, info]) => `
+          <div class="studio-card" style="padding:14px 16px;">
+            <div class="sc-header" style="margin-bottom:8px;">
+              <span class="sc-title" style="font-size:15px;">${title}</span>
+              <span class="sc-badge">${info.sets} sets • max ${info.maxKg}kg</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:${info.notes.length ? '8px' : '0'};">
+              ${info.logs.slice(-6).map(l => {
+                const z = getRepZone(l.reps);
+                return `<span class="rep-badge" style="background:${l.repColor || z.color};color:${l.repText || z.text};">${l.rawWeight || l.weight}${l.unit || 'kg'}×${l.reps}</span>`;
+              }).join('')}
+            </div>
+            ${info.notes.length ? `
+              <div style="font-size:12px;color:var(--text-secondary);border-top:1px solid var(--border-subtle);padding-top:6px;line-height:1.45;">
+                ${info.notes.map(n => `<div>• ${n}</div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
+
+      <button class="ob-continue-btn" onclick="exportBackupJSON()">Export Monthly JSON <i class="fa-solid fa-download"></i></button>
+    `;
+  }
+
+  document.getElementById('sheet-backdrop').classList.add('open');
+}
+
+function ensureSetsPlan(ex) {
+  if (!ex.setsPlan || !Array.isArray(ex.setsPlan) || ex.setsPlan.length === 0) {
+    const count = Math.max(1, ex.targetSets || 4);
+    ex.setsPlan = Array.from({ length: count }, () => ({
+      weight: ex.weight || 20,
+      unit: 'kg',
+      reps: ex.targetReps || 10,
+      note: '',
+      done: false
+    }));
+  }
+  return ex.setsPlan;
+}
+
+function selectSetIdx(idx) {
+  ui.activeSetIdx = idx;
+  openSheet('log_set');
+}
+
+function addDynamicSet() {
+  const ex = state.routines[ui.player.activeIdx];
+  const plan = ensureSetsPlan(ex);
+  const last = plan[plan.length - 1] || { weight: ex.weight, unit: 'kg', reps: ex.targetReps || 10 };
+  plan.push({ weight: last.weight, unit: last.unit || 'kg', reps: last.reps, note: '', done: false });
+  ex.targetSets = plan.length;
+  ui.activeSetIdx = plan.length - 1;
+  saveState();
+  openSheet('log_set');
+  syncPlayerUI();
+}
+
+function removeActiveSet() {
+  const ex = state.routines[ui.player.activeIdx];
+  const plan = ensureSetsPlan(ex);
+  if (plan.length <= 1) return;
+  plan.splice(ui.activeSetIdx || 0, 1);
+  ex.targetSets = plan.length;
+  ui.activeSetIdx = Math.max(0, Math.min(ui.activeSetIdx || 0, plan.length - 1));
+  saveState();
+  openSheet('log_set');
+  syncPlayerUI();
+}
+
+function changeActiveSetUnit(unit) {
+  const ex = state.routines[ui.player.activeIdx];
+  const plan = ensureSetsPlan(ex);
+  plan[ui.activeSetIdx || 0].unit = unit;
+  ui.logSetUnit = unit;
+  saveState();
+  openSheet('log_set');
+}
+
+function updateActiveSetWeight(val) {
+  const ex = state.routines[ui.player.activeIdx];
+  const plan = ensureSetsPlan(ex);
+  const st = plan[ui.activeSetIdx || 0];
+  const num = parseFloat(val) || 0;
+  st.weight = st.unit === 'lb' ? +(num * 0.453592).toFixed(1) : num;
+  saveState();
+}
+
+function selectSetAndReps(setIdx, rpVal, fromInput = false) {
+  const ex = state.routines[ui.player.activeIdx];
+  const plan = ensureSetsPlan(ex);
+  const rp = Math.max(1, parseInt(rpVal, 10) || 10);
+  // Automatically choose that set when selecting reps for it
+  ui.activeSetIdx = setIdx;
+  plan[setIdx].reps = rp;
+  saveState();
+  if (fromInput) {
+    updateLogSetPreview(rp);
+  } else {
+    openSheet('log_set');
+  }
+}
+
+function updateLogSetPreview(val) {
+  const rp = Math.max(1, parseInt(val, 10) || 10);
+  ui.logSetReps = rp;
+  const zone = getRepZone(rp);
+  const card = document.getElementById('ls-zone-preview');
+  if (!card) return;
+  card.style.background = zone.color;
+  card.style.color = zone.text;
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong>Set ${(ui.activeSetIdx || 0) + 1}: ${zone.label} (${rp} reps)</strong>
+      <strong>${zone.intensityPct}% 1RM</strong>
+    </div>
+    <div style="font-size:12px;margin-top:4px;opacity:0.9;">
+      Calculated Break Time: <strong>${formatSec(zone.breakSec)}</strong> (${zone.breakSec}s)
+    </div>
+  `;
+}
+
+function submitLogSetSheet() {
+  const ex = state.routines[ui.player.activeIdx];
+  const plan = ensureSetsPlan(ex);
+  const idx = ui.activeSetIdx || 0;
+  const st = plan[idx];
+  const w = parseFloat(document.getElementById('ls-weight').value) || 0;
+  const r = parseInt(document.getElementById('ls-reps').value, 10) || 10;
+  const note = document.getElementById('ls-note').value || '';
+  const unit = st.unit || ui.logSetUnit || 'kg';
+
+  st.reps = r;
+  st.note = note;
+  st.done = true;
+  st.weight = unit === 'lb' ? +(w * 0.453592).toFixed(1) : w;
+
+  // Auto-advance activeSetIdx to the next set if available
+  if (idx + 1 < plan.length) ui.activeSetIdx = idx + 1;
+
+  closeSheet();
+  logCompletedSet(r, w, unit, note);
+}
+
+function updateTreadmillLogPreview() {
+  const mins = Math.max(1, parseFloat(document.getElementById('tm-log-min').value) || 1);
+  const spd = Math.max(0.5, Math.min(25, parseFloat(document.getElementById('tm-log-spd').value) || 6));
+  const inc = Math.max(0, Math.min(25, parseInt(document.getElementById('tm-log-inc').value, 10) || 0));
+  const km = spd * (mins / 60);
+  const kcal = calcTreadmillKcalPerSec(spd, inc, state.measurements.weight) * mins * 60;
+  const prev = document.getElementById('tm-log-preview');
+  if (prev) {
+    prev.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><strong>${km.toFixed(2)} km</strong><strong>${Math.round(kcal)} kcal burned</strong></div>`;
+  }
+}
+
+function submitTreadmillLog() {
+  const mins = Math.max(1, parseFloat(document.getElementById('tm-log-min').value) || 20);
+  const spd = Math.max(0.5, Math.min(25, parseFloat(document.getElementById('tm-log-spd').value) || 6));
+  const inc = Math.max(0, Math.min(25, parseInt(document.getElementById('tm-log-inc').value, 10) || 0));
+  const note = document.getElementById('tm-log-note').value.trim();
+  const km = +(spd * (mins / 60)).toFixed(2);
+  const kcal = Math.round(calcTreadmillKcalPerSec(spd, inc, state.measurements.weight) * mins * 60);
+
+  state.workoutLogs.push({
+    id: Date.now(),
+    date: todayISO(),
+    exerciseId: 'treadmill',
+    title: 'Treadmill',
+    mode: `${spd}km/h • Inc ${inc}`,
+    rawWeight: km,
+    unit: 'km',
+    weight: km,
+    reps: mins,
+    intensityPct: Math.min(95, Math.round(50 + spd * 2 + inc)),
+    breakSec: 60,
+    repColor: '#DFF553',
+    repText: '#171717',
+    note: note || `${km} km • ${kcal} kcal burned`,
+    volume: kcal
+  });
+  saveState();
+  closeSheet();
+  syncPlayerUI();
+  showToast(`Saved ${km} km • ${kcal} kcal`);
+}
+
+function saveExerciseConfig() {
+  const ex = state.routines[ui.player.activeIdx];
+  ex.targetSets = Math.max(1, parseInt(document.getElementById('cfg-sets').value, 10) || 4);
+  if (!ex.tillFailure) ex.targetReps = Math.max(1, parseInt(document.getElementById('cfg-reps').value, 10) || 10);
+  saveState();
+  closeSheet();
+  syncPlayerUI();
+  showToast('Exercise configuration saved');
+}
+
+function closeSheet(e) {
+  if (!e || e.target.id === 'sheet-backdrop') {
+    document.getElementById('sheet-backdrop').classList.remove('open');
+  }
+}
+
+function saveMealLog() {
+  const log = getTodayLog();
+  log.calories += parseInt(document.getElementById('m-cal').value, 10) || 0;
+  log.proteinG += parseInt(document.getElementById('m-pro').value, 10) || 0;
+  saveState();
+  closeSheet();
+  renderActiveTab();
+  showToast('Meal logged');
+}
+
+function triggerCardPhotoUpload(cardId) {
+  ui.uploadTargetCardId = cardId || 'all';
+  document.getElementById('pic-uploader').click();
+}
+
+function handlePhotoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const dataUrl = ev.target.result;
+    state.photos.unshift({ id: 'ph_' + Date.now(), dataUrl, tag: ui.uploadTargetCardId, date: todayISO() });
+    state.cardImages[ui.uploadTargetCardId] = dataUrl;
+    saveState();
+    if (document.getElementById('onboarding-screen').classList.contains('active')) renderOnboardingStep();
+    else {
+      if (document.getElementById('sheet-backdrop').classList.contains('open')) openSheet('card_images');
+      renderActiveTab();
+    }
+    showToast('Card image updated');
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
+function exportBackupJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `MYBOD_backup_${todayISO()}.json`;
+  a.click();
+  showToast('Backup exported');
+}
+
+function handleImportJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      state = { ...createInitialState(), ...JSON.parse(ev.target.result) };
+      saveState();
+      closeSheet();
+      renderActiveTab();
+      showToast('Backup restored');
+    } catch { showToast('Invalid JSON file'); }
+  };
+  reader.readAsText(file);
+}
+
+function wipeAllData() {
+  if (!confirm('Delete all personal measurements, photos, and workout records?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state = createInitialState();
+  closeSheet();
+  goScreen('splash-screen');
+  showToast('All local data deleted');
+}
+
+// ============================================================================
+// 5. BOOT INTRO SEQUENCE (Dark -> White Bubble Logo Reveal)
+// ============================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  const boot = document.getElementById('boot-intro');
+  if (!boot) return;
+  setTimeout(() => boot.classList.add('white-phase'), 720);
+  setTimeout(() => boot.classList.add('done'), 1850);
+});
