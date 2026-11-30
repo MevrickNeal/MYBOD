@@ -24,6 +24,7 @@ jobs:
           cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
           rm -rf android
           flutter create --platforms=android --org com.mybod.athlete --project-name mybod_athlete .
+          rm -f test/widget_test.dart
           cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         working-directory: flutter_app
