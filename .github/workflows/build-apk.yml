@@ -18,15 +18,19 @@ jobs:
         with:
           flutter-version: '3.24.0'
           channel: 'stable'
-      - name: Initialize Android Runner if needed
+      - name: Generate Clean Android Runner
         working-directory: flutter_app
         run: |
-          if [ ! -f android/build.gradle ]; then
-            flutter create --platforms=android --org com.mybod.athlete .
-          fi
+          cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
+          rm -rf android
+          flutter create --platforms=android --org com.mybod.athlete --project-name mybod_athlete .
+          cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         working-directory: flutter_app
         run: flutter pub get
+      - name: Analyze Dart code
+        working-directory: flutter_app
+        run: flutter analyze --no-fatal-infos
       - name: Build Release APK
         working-directory: flutter_app
         run: flutter build apk --release
