@@ -1884,7 +1884,8 @@ function getExerciseMeta(ex) {
     'hamstring-curl': { cue: 'Curl smoothly while keeping hips pressed into the bench.', tip: 'Hold peak squeeze for 1 second before lowering.', modLabel: 'Tempo', modOpts: ['Controlled', '2-1-2', 'Pause'] },
     'pec-deck': { cue: 'Squeeze your chest, bring the handles together.', tip: 'Keep your chest up and squeeze at the end.', modLabel: 'Grip', modOpts: ['Standard', 'High', 'Low', 'Single Arm'] },
     'triceps-pulldown': { cue: 'Lock elbows at your sides and extend rope downward cleanly.', tip: 'Split the rope at the bottom for peak tricep contraction.', modLabel: 'Attachment', modOpts: ['Rope', 'Straight Bar', 'V-Bar', 'Single Arm'] },
-    'deadlift': { cue: 'Keep your back straight, lift with power.', tip: 'Keep your back straight and lift using your legs.', modLabel: 'Load Type', modOpts: ['Total Weight', 'Bar 20kg + Plates', 'Sumo Stance'] }
+    'deadlift': { cue: 'Keep your back straight, lift with power.', tip: 'Keep your back straight and lift using your legs.', modLabel: 'Load Type', modOpts: ['Total Weight', 'Bar 20kg + Plates', 'Sumo Stance'] },
+    'full-stretch': { cue: 'Kneel into a 90° lunge, keep torso upright, and gently press hips forward for 30–45s per side.', tip: 'Breathe slowly and relax into each hold — never bounce.', modLabel: 'Stretch Focus', modOpts: ['Hip Flexor Lunge', 'Chest & Shoulders', 'Hamstrings & Lats'] }
   };
   return cues[ex.id] || {
     cue: 'Focus on controlled movement and full range of motion.',
@@ -1986,7 +1987,22 @@ function syncPlayerUI() {
 
   // Timeline Set Log (for Strength Rep/Set exercises)
   const presets = [5, 8, 10, 12, 15];
+  const stretchGuideHtml = ex.id === 'full-stretch' ? `
+    <div class="ex-set-card active" style="margin-bottom:10px;">
+      <div class="ex-set-row-top">
+        <strong>How To Do Full Body Stretch</strong>
+        <span class="sc-badge" style="background:var(--accent-lime);">Hold • Breathe</span>
+      </div>
+      <div style="font-size:12px;line-height:1.55;color:#171717;display:flex;flex-direction:column;gap:7px;">
+        <div><strong>1. Kneeling Hip Flexor Lunge (45s / side):</strong> Place one foot forward at 90°, rest back knee on the floor, hands on hips, torso tall, and gently press hips forward.</div>
+        <div><strong>2. Cross-Body Shoulder &amp; Chest Stretch (30s / side):</strong> Pull one arm across your chest, then clasp hands behind your back to open the chest.</div>
+        <div><strong>3. Hamstring &amp; Lat Release (45s / side):</strong> Hinge slowly at the hips with a flat back and take 4–5 deep nasal breaths.</div>
+      </div>
+    </div>
+  ` : '';
+
   const setLogHtml = isTimed ? `
+    ${stretchGuideHtml}
     <div class="ex-set-card active">
       <div class="ex-set-row-top">
         <strong>Timed Session Notes</strong>
