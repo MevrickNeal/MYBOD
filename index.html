@@ -3,27 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MYBOD — Personal Athlete Desktop Hub</title>
+  <title>MYBOD — Personal Athlete Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
     :root {
-      --bg: #F6F7F5;
+      --bg: #F7F8FC;
       --card: #FFFFFF;
-      --ink: #171717;
-      --muted: #6E6E6A;
-      --line: #E5E7E1;
+      --ink: #181826;
+      --muted: #6B7280;
+      --line: #ECEEF5;
+      --purple: #6D28D9;
+      --purple-light: #EDE9FE;
+      --purple-mid: #8B5CF6;
+      --teal: #10B981;
+      --amber: #F59E0B;
+      --blue: #3B82F6;
+      --dark: #141522;
       --lime: #DFF553;
-      --dark: #141517;
-      --ok: #16A34A;
-      --warn: #F97316;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Outfit', sans-serif; }
     body { background: var(--bg); color: var(--ink); min-height: 100vh; }
 
-    /* ── 1. ANIMATED LOGO BOOT INTRO ── */
+    /* ── 1. LOGO BOOT INTRO ── */
     .boot-intro {
       position: fixed; inset: 0; z-index: 9999; background: var(--dark);
       display: grid; place-items: center; overflow: hidden;
@@ -39,84 +43,142 @@
     .boot-logo-wrap { position: relative; z-index: 2; text-align: center; transition: color .4s; color: #FFF; }
     .boot-intro.white-phase .boot-logo-wrap { color: var(--ink); }
     .boot-logo-text { font-size: 46px; font-weight: 800; letter-spacing: -1.5px; }
-    .boot-logo-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--lime); margin-left: 4px; }
+    .boot-logo-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--purple); margin-left: 4px; }
     .boot-logo-sub { display: block; font-size: 11px; letter-spacing: .22em; opacity: .65; margin-top: 4px; }
 
-    /* ── 2. DESKTOP LOGIN PAGE (NO REGISTRATION) ── */
-    .login-stage {
-      min-height: 100vh; display: none; grid-template-columns: 1.15fr 1fr;
-      background: var(--dark);
-    }
+    /* ── 2. LOGIN STAGE (NO REGISTRATION) ── */
+    .login-stage { min-height: 100vh; display: none; grid-template-columns: 1.1fr 1fr; background: var(--dark); }
     .login-stage.active { display: grid; }
     .login-hero {
-      padding: 56px; display: flex; flex-direction: column; justify-content: space-between;
-      color: #FFF; background: radial-gradient(circle at top right, rgba(223,245,83,0.16), transparent 55%), var(--dark);
+      padding: 56px; display: flex; flex-direction: column; justify-content: space-between; color: #FFF;
+      background: radial-gradient(circle at top right, rgba(124,58,237,0.32), transparent 55%), var(--dark);
     }
     .login-hero h1 { font-size: 48px; line-height: 1.05; letter-spacing: -1.5px; margin-bottom: 14px; }
-    .login-hero h1 span { color: var(--lime); }
-    .login-hero p { color: rgba(255,255,255,0.7); max-width: 480px; font-size: 15px; line-height: 1.6; }
+    .login-hero h1 span { color: #A78BFA; }
     .login-card-wrap {
       background: var(--bg); display: grid; place-items: center; padding: 36px;
       border-top-left-radius: 36px; border-bottom-left-radius: 36px;
     }
     .login-card {
       width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line);
-      border-radius: 26px; padding: 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.06);
+      border-radius: 26px; padding: 32px; box-shadow: 0 20px 50px rgba(24,24,38,0.06);
     }
-    .quick-id-row { display: flex; gap: 8px; margin: 14px 0; }
-    .pill-btn {
-      border: 1px solid var(--line); background: var(--bg); color: var(--ink);
-      padding: 9px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+    .inp { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); font-size: 14px; background: #FFF; margin-bottom: 12px; }
+    .btn {
+      border: 1px solid var(--line); background: #FFF; color: var(--ink);
+      padding: 9px 15px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
     }
-    .pill-btn.active, .pill-btn.dark { background: var(--ink); color: var(--lime); border-color: var(--ink); }
-    .pill-btn.lime { background: var(--lime); color: var(--ink); border-color: var(--lime); }
-    .pill-btn.danger { background: #FEE2E2; color: #B91C1C; border-color: #FECACA; }
-    .inp {
-      width: 100%; padding: 13px 15px; border-radius: 14px; border: 1px solid var(--line);
-      font-size: 14px; background: #FFF; margin-bottom: 12px;
-    }
+    .btn.purple { background: var(--purple); color: #FFF; border-color: var(--purple); }
+    .btn.soft { background: var(--purple-light); color: var(--purple); border-color: transparent; }
+    .btn.danger { background: #FEE2E2; color: #B91C1C; border-color: #FECACA; }
 
-    /* ── 3. DESKTOP DASHBOARD SHELL ── */
-    .desk-shell { display: none; min-height: 100vh; grid-template-columns: 260px 1fr; }
+    /* ── 3. DESKTOP SHELL ── */
+    .desk-shell { display: none; min-height: 100vh; grid-template-columns: 235px 1fr; }
     .desk-shell.active { display: grid; }
     .sidebar {
-      background: var(--dark); color: #FFF; padding: 24px 18px;
+      background: #FFFFFF; border-right: 1px solid var(--line); padding: 22px 16px;
       display: flex; flex-direction: column; justify-content: space-between;
-      position: sticky; top: 0; height: 100vh;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto;
     }
-    .nav-list { display: flex; flex-direction: column; gap: 6px; margin-top: 24px; }
+    .brand-row { display: flex; align-items: center; gap: 10px; padding: 4px 8px; }
+    .brand-ico {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--purple-light); color: var(--purple);
+      display: grid; place-items: center; font-size: 16px;
+    }
+    .brand-name { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+    .nav-list { display: flex; flex-direction: column; gap: 4px; margin-top: 20px; }
     .nav-item {
-      display: flex; align-items: center; gap: 11px; padding: 11px 14px;
-      border-radius: 14px; color: rgba(255,255,255,0.75); cursor: pointer;
-      font-size: 14px; font-weight: 500; border: none; background: transparent; text-align: left; width: 100%;
+      display: flex; align-items: center; gap: 11px; padding: 10px 13px; border-radius: 12px;
+      color: var(--muted); cursor: pointer; font-size: 13.5px; font-weight: 500;
+      border: none; background: transparent; width: 100%; text-align: left;
     }
-    .nav-item:hover { background: rgba(255,255,255,0.08); color: #FFF; }
-    .nav-item.active { background: var(--lime); color: var(--ink); font-weight: 700; }
-    .main-area { padding: 28px 34px; max-width: 1400px; width: 100%; }
-    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 20px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 20px; }
-    .card.lime { background: var(--lime); border-color: var(--lime); }
-    .badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; background: var(--bg); font-weight: 600; display: inline-block; }
-    .badge.lime { background: var(--lime); }
-    .sub { font-size: 12px; color: var(--muted); }
-    .bar-track { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 6px; }
-    .bar-fill { height: 100%; background: var(--ink); border-radius: 999px; }
-    .sleep-7-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 76px; background: var(--bg); padding: 10px 8px 6px; border-radius: 14px; margin-top: 10px; }
-    .sleep-col { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-    .sleep-bar { width: 100%; max-width: 24px; border-radius: 6px; background: var(--ink); }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-    th { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
-    .mod-card { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: #FFF; }
-    .mod-thumb { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--bg); flex-shrink: 0; }
+    .nav-item:hover { background: var(--bg); color: var(--ink); }
+    .nav-item.active { background: var(--purple); color: #FFF; font-weight: 600; box-shadow: 0 6px 16px rgba(109,40,217,0.25); }
+    .side-quote-card {
+      background: linear-gradient(160deg, #F3E8FF 0%, #EDE9FE 100%);
+      border-radius: 18px; padding: 14px; text-align: center; margin-top: 14px;
+    }
 
-    @media (max-width: 920px) {
-      .login-stage.active { grid-template-columns: 1fr; }
+    .main-area { padding: 22px 28px; max-width: 1420px; width: 100%; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+    .search-box {
+      display: flex; align-items: center; gap: 10px; background: #FFF; border: 1px solid var(--line);
+      border-radius: 12px; padding: 9px 14px; width: 340px; max-width: 100%;
+    }
+    .search-box input { border: none; outline: none; font-size: 13px; width: 100%; background: transparent; }
+    .top-right { display: flex; align-items: center; gap: 10px; }
+    .avatar-pill {
+      display: flex; align-items: center; gap: 8px; background: #FFF; border: 1px solid var(--line);
+      padding: 4px 10px 4px 4px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    }
+    .avatar-circle {
+      width: 32px; height: 32px; border-radius: 50%; object-fit: cover;
+      background: var(--purple-light); color: var(--purple); display: grid; place-items: center; font-weight: 700;
+    }
+
+    .greet-row { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .streak-pill {
+      display: flex; align-items: center; gap: 12px; background: #FFF; border: 1px solid var(--line);
+      padding: 8px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 600;
+    }
+
+    /* KPI 4-Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+    .kpi-card {
+      background: #FFF; border: 1px solid var(--line); border-radius: 18px; padding: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      box-shadow: 0 4px 16px rgba(17,24,39,0.03);
+    }
+    .kpi-ico { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; flex-shrink: 0; }
+    .kpi-lbl { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; margin: 2px 0; }
+    .kpi-delta { font-size: 11px; font-weight: 600; }
+
+    /* Middle Row */
+    .mid-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .card { background: #FFF; border: 1px solid var(--line); border-radius: 20px; padding: 18px; box-shadow: 0 4px 16px rgba(17,24,39,0.03); }
+    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+    .card-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+    .range-pills { display: flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 10px; }
+    .range-pill { border: none; background: transparent; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer; color: var(--muted); }
+    .range-pill.active { background: var(--purple); color: #FFF; }
+
+    .today-spotlight {
+      border-radius: 20px; padding: 18px; color: #FFF; position: relative; overflow: hidden;
+      background: linear-gradient(135deg, #161829 0%, #2A1F4D 100%);
+      display: flex; flex-direction: column; justify-content: space-between; min-height: 250px;
+    }
+    .spot-img {
+      position: absolute; left: -8px; bottom: 0; height: 82%; max-width: 56%;
+      object-fit: contain; pointer-events: none; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.45));
+    }
+    .spot-right { position: relative; z-index: 2; margin-left: auto; width: 54%; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+
+    /* Bottom Row */
+    .bot-grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .recent-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .recent-row:last-child { border-bottom: none; }
+    .recent-thumb { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; background: var(--bg); }
+    .ach-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; margin-top: 8px; }
+    .ach-hex { width: 48px; height: 48px; margin: 0 auto 6px; border-radius: 14px; display: grid; place-items: center; font-size: 18px; color: #FFF; }
+
+    .badge { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--bg); font-weight: 600; }
+    .badge.purple { background: var(--purple-light); color: var(--purple); }
+    .badge.green { background: #DCFCE7; color: #15803D; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+    th { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .mid-grid, .bot-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .login-stage.active, .desk-shell.active { grid-template-columns: 1fr; }
       .login-hero { display: none; }
-      .desk-shell.active { grid-template-columns: 1fr; }
       .sidebar { position: static; height: auto; }
       .cal-grid { grid-template-columns: 1fr; }
     }
@@ -133,85 +195,90 @@
     </div>
   </div>
 
-  <!-- 2. DESKTOP LOGIN PAGE (NO REGISTRATION) -->
+  <!-- 2. LOGIN STAGE (NO REGISTRATION) -->
   <section id="login-stage" class="login-stage">
     <div class="login-hero">
-      <div style="font-size:24px;font-weight:800;letter-spacing:-0.8px;">MYBOD<span style="color:var(--lime);">.</span></div>
+      <div style="font-size:24px;font-weight:800;"><i class="fa-solid fa-dumbbell" style="color:#A78BFA;margin-right:8px;"></i>MYBOD</div>
       <div>
-        <h1>Track Discipline.<br /><span>Together.</span></h1>
-        <p>Desktop command center for Lian &amp; Momo — compare sleep schedules, weight, food habits, synchronized workout calendars, inbox media, and download the Android APK.</p>
-        <div style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;">
-          <a href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="pill-btn lime" style="text-decoration:none;padding:12px 20px;">
+        <h1>Train Smarter.<br /><span>Stay Disciplined.</span></h1>
+        <p style="color:rgba(255,255,255,0.72);max-width:460px;line-height:1.6;">
+          Dedicated athlete dashboards for Lian &amp; Momo, synchronized workout calendar, database inbox, and Admin Master Control.
+        </p>
+        <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;">
+          <a href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="btn purple">
             <i class="fa-brands fa-android"></i> Download Android APK
           </a>
-          <a href="/mobile/" class="pill-btn" style="text-decoration:none;padding:12px 20px;background:rgba(255,255,255,0.1);color:#FFF;border-color:rgba(255,255,255,0.2);">
-            <i class="fa-solid fa-mobile-screen"></i> Open Mobile App UI
+          <a href="/mobile/" class="btn" style="background:rgba(255,255,255,0.1);color:#FFF;border-color:rgba(255,255,255,0.2);">
+            <i class="fa-solid fa-mobile-screen"></i> Open Mobile App
           </a>
         </div>
       </div>
-      <div class="sub" style="color:rgba(255,255,255,0.5);">Private Athlete Portal • Invite-Only Accounts</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.5);">No public registration • Lian, Momo &amp; Admin only</div>
     </div>
 
     <div class="login-card-wrap">
       <div class="login-card">
-        <h2 style="font-size:26px;font-weight:800;letter-spacing:-0.6px;">Sign In</h2>
-        <p class="sub" style="margin-top:4px;">No public registration. Select your account or sign in as Admin.</p>
-
-        <div class="quick-id-row">
-          <button type="button" class="pill-btn" style="flex:1;" onclick="pickRole('lian','1234')">Lian</button>
-          <button type="button" class="pill-btn" style="flex:1;" onclick="pickRole('momo','1234')">Momo</button>
-          <button type="button" class="pill-btn" style="flex:1;" onclick="pickRole('admin','')">Admin</button>
+        <h2 style="font-size:25px;font-weight:800;">Sign In to MYBOD</h2>
+        <p class="sub" style="margin:4px 0 14px;">Select your identity or sign in as Admin.</p>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <button type="button" class="btn soft" style="flex:1;" onclick="pickRole('lian','1234')">Lian</button>
+          <button type="button" class="btn soft" style="flex:1;" onclick="pickRole('momo','1234')">Momo</button>
+          <button type="button" class="btn" style="flex:1;" onclick="pickRole('admin','')">Admin</button>
         </div>
-
         <input id="login-id" class="inp" type="text" placeholder="Username (lian, momo, or admin)" />
         <input id="login-pass" class="inp" type="password" placeholder="PIN / Password" />
         <div id="login-err" style="color:#DC2626;font-size:12px;margin-bottom:10px;display:none;"></div>
-
-        <button class="pill-btn dark" style="width:100%;padding:14px;font-size:15px;" onclick="submitDesktopLogin()">
-          Enter Desktop Hub →
-        </button>
+        <button class="btn purple" style="width:100%;padding:13px;" onclick="submitDesktopLogin()">Enter Dashboard →</button>
       </div>
     </div>
   </section>
 
-  <!-- 3. DESKTOP WORKSPACE -->
+  <!-- 3. DESKTOP DASHBOARD -->
   <div id="desk-shell" class="desk-shell">
     <aside class="sidebar">
       <div>
-        <div style="font-size:22px;font-weight:800;letter-spacing:-0.6px;">MYBOD<span style="color:var(--lime);">.</span></div>
-        <div id="side-user-badge" style="font-size:12px;color:rgba(255,255,255,0.6);margin-top:4px;"></div>
+        <div class="brand-row">
+          <div class="brand-ico"><i class="fa-solid fa-dumbbell"></i></div>
+          <span class="brand-name">MYBOD</span>
+        </div>
 
         <div class="nav-list">
-          <button class="nav-item active" onclick="setDeskTab('compare', this)"><i class="fa-solid fa-chart-line"></i> Discipline &amp; Comparison</button>
+          <button class="nav-item active" onclick="setDeskTab('dashboard', this)"><i class="fa-solid fa-house"></i> Dashboard</button>
+          <button class="nav-item" onclick="setDeskTab('workouts', this)"><i class="fa-solid fa-dumbbell"></i> Workouts</button>
+          <button class="nav-item" onclick="setDeskTab('progress', this)"><i class="fa-solid fa-chart-line"></i> Progress &amp; Sleep</button>
+          <button class="nav-item" onclick="setDeskTab('nutrition', this)"><i class="fa-solid fa-apple-whole"></i> Nutrition &amp; Habits</button>
           <button class="nav-item" onclick="setDeskTab('calendar', this)"><i class="fa-regular fa-calendar"></i> Synced Calendar</button>
-          <button class="nav-item" onclick="setDeskTab('inbox', this)"><i class="fa-regular fa-comments"></i> Inbox (Media)</button>
+          <button class="nav-item" onclick="setDeskTab('inbox', this)"><i class="fa-regular fa-comments"></i> Inbox</button>
           <button id="nav-admin-modules" class="nav-item" style="display:none;" onclick="setDeskTab('modules', this)"><i class="fa-solid fa-cubes"></i> Modules &amp; Creator</button>
           <button id="nav-admin-users" class="nav-item" style="display:none;" onclick="setDeskTab('users', this)"><i class="fa-solid fa-user-shield"></i> Users &amp; Images</button>
+          <a href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="nav-item" style="text-decoration:none;color:var(--purple);font-weight:600;">
+            <i class="fa-brands fa-android"></i> Download APK
+          </a>
+          <button class="nav-item" style="color:#DC2626;" onclick="desktopLogout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
         </div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <a href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="pill-btn lime" style="text-decoration:none;text-align:center;">
-          <i class="fa-brands fa-android"></i> Download APK
-        </a>
-        <a href="/mobile/" class="pill-btn" style="text-decoration:none;text-align:center;background:rgba(255,255,255,0.1);color:#FFF;border-color:rgba(255,255,255,0.2);">
-          Mobile App UI ↗
-        </a>
-        <button class="pill-btn danger" onclick="desktopLogout()">Logout</button>
+      <div class="side-quote-card">
+        <div id="side-physique-svg"></div>
+        <div style="font-size:13px;font-weight:700;margin-top:6px;">Stronger<br />Than Yesterday</div>
       </div>
     </aside>
 
     <main class="main-area">
       <div class="topbar">
-        <div>
-          <h2 id="page-title" style="font-size:26px;font-weight:800;letter-spacing:-0.6px;">Discipline &amp; Life Comparison</h2>
-          <div id="page-sub" class="sub">Live database view of all registered athletes</div>
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass" style="color:var(--muted);font-size:13px;"></i>
+          <input id="search-inp" placeholder="Search workouts, exercises..." oninput="if(activeTab==='workouts') renderTab()" />
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <button class="pill-btn" onclick="loadOverview()"><i class="fa-solid fa-rotate"></i> Refresh Data</button>
-          <a href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="pill-btn dark" style="text-decoration:none;">
-            <i class="fa-solid fa-download"></i> Download Android APK
+        <div class="top-right">
+          <a href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="btn soft" style="padding:7px 12px;font-size:12px;">
+            <i class="fa-brands fa-android"></i> APK
           </a>
+          <button class="btn" style="padding:8px 10px;" onclick="loadOverview()" title="Refresh"><i class="fa-regular fa-bell"></i></button>
+          <div class="avatar-pill">
+            <div id="top-avatar" class="avatar-circle">L</div>
+            <span id="top-user-name">Lian</span>
+          </div>
         </div>
       </div>
 
@@ -220,10 +287,34 @@
   </div>
 
   <script>
-    let session = null; // { isAdmin, userId, name }
+    let session = null;
     let overview = { users: [], appConfig: {} };
-    let activeTab = 'compare';
+    let activeTab = 'dashboard';
     let selectedAdminUserId = 'lian';
+    let chartRange = '1M';
+
+    function malePhysiqueSVG(w = 64, h = 92) {
+      return `<svg width="${w}" height="${h}" viewBox="0 0 80 110" fill="none">
+        <circle cx="40" cy="14" r="9" fill="#C4B5FD"/>
+        <path d="M20 30 C20 24 60 24 60 30 L56 54 L50 54 L49 102 L42 102 L40 66 L38 102 L31 102 L30 54 L24 54 Z" fill="#A78BFA"/>
+        <path d="M20 30 L10 46 L16 50 L25 36 M60 30 L70 46 L64 50 L55 36" stroke="#8B5CF6" stroke-width="5" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    function femalePhysiqueSVG(w = 64, h = 92) {
+      return `<svg width="${w}" height="${h}" viewBox="0 0 80 110" fill="none">
+        <circle cx="40" cy="14" r="8.5" fill="#F9A8D4"/>
+        <path d="M28 28 C33 25 47 25 52 28 L47 46 L53 60 L48 102 L42 102 L40 68 L38 102 L32 102 L27 60 L33 46 Z" fill="#C084FC"/>
+        <path d="M28 28 L17 44 L22 48 L31 35 M52 28 L63 44 L58 48 L49 35" stroke="#A855F7" stroke-width="4.5" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    function miniSparkSVG(color, pts) {
+      const d = pts.map((y, i) => `${i === 0 ? 'M' : 'L'} ${i * 15} ${y}`).join(' ');
+      return `<svg width="64" height="32" viewBox="0 0 64 32" fill="none">
+        <path d="${d}" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    }
 
     function pickRole(id, pass) {
       document.getElementById('login-id').value = id;
@@ -237,25 +328,17 @@
       err.style.display = 'none';
       try {
         const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identity: id, pin })
         });
         const data = await res.json();
-        if (!res.ok) {
-          err.textContent = data.error || 'Invalid credentials';
-          err.style.display = 'block';
-          return;
-        }
+        if (!res.ok) { err.textContent = data.error || 'Login failed'; err.style.display = 'block'; return; }
         session = data.isAdmin
-          ? { isAdmin: true, userId: 'admin', name: 'Master Admin' }
-          : { isAdmin: false, userId: data.user.id, name: data.user.profile.name };
+          ? { isAdmin: true, userId: 'admin', name: 'Admin', gender: 'male' }
+          : { isAdmin: false, userId: data.user.id, name: data.user.profile.name, gender: data.user.gender };
         localStorage.setItem('mybod_desk_session', JSON.stringify(session));
         enterDesktopWorkspace();
-      } catch {
-        err.textContent = 'Server unavailable';
-        err.style.display = 'block';
-      }
+      } catch { err.textContent = 'Server error'; err.style.display = 'block'; }
     }
 
     function desktopLogout() {
@@ -268,18 +351,17 @@
     async function enterDesktopWorkspace() {
       document.getElementById('login-stage').classList.remove('active');
       document.getElementById('desk-shell').classList.add('active');
-      document.getElementById('side-user-badge').textContent = `${session.name} (${session.isAdmin ? 'Admin Control' : 'Athlete'})`;
+      document.getElementById('top-user-name').textContent = session.name;
+      document.getElementById('top-avatar').textContent = session.name[0].toUpperCase();
       document.getElementById('nav-admin-modules').style.display = session.isAdmin ? 'flex' : 'none';
       document.getElementById('nav-admin-users').style.display = session.isAdmin ? 'flex' : 'none';
+      document.getElementById('side-physique-svg').innerHTML = session.gender === 'female' ? femalePhysiqueSVG(56, 74) : malePhysiqueSVG(56, 74);
       await loadOverview();
     }
 
     async function loadOverview() {
       const res = await fetch('/api/overview');
       overview = await res.json();
-      if (overview.users.length && !overview.users.find(u => u.id === selectedAdminUserId)) {
-        selectedAdminUserId = overview.users[0].id;
-      }
       renderTab();
     }
 
@@ -290,236 +372,364 @@
       renderTab();
     }
 
-    function renderTab() {
-      const el = document.getElementById('desk-content');
-      const title = document.getElementById('page-title');
-      const users = overview.users || [];
+    function renderDualCurveChart(u) {
+      const pts1 = [18, 16, 12, 14, 10, 11, 8, 6, 9, 5, 6];
+      const pts2 = [28, 25, 22, 24, 20, 21, 18, 16, 19, 15, 16];
+      const toPath = (arr) => arr.map((y, i) => `${i===0?'M':'L'} ${20 + i * 52} ${y * 3.5}`).join(' ');
+      return `
+        <svg viewBox="0 0 560 140" style="width:100%;height:165px;">
+          <defs>
+            <linearGradient id="pGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="${toPath(pts1)} L 540 125 L 20 125 Z" fill="url(#pGrad)"/>
+          <path d="${toPath(pts1)}" fill="none" stroke="#6D28D9" stroke-width="2.5"/>
+          <path d="${toPath(pts2)}" fill="none" stroke="#C4B5FD" stroke-width="2"/>
+          ${pts1.map((y, i) => `<circle cx="${20 + i*52}" cy="${y*3.5}" r="3.5" fill="#6D28D9"/>`).join('')}
+        </svg>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:0 12px;">
+          <span>Week 1</span><span>Week 2</span><span>Week 3</span><span>Week 4 • ${u.totalSets} sets</span>
+        </div>
+      `;
+    }
 
-      if (activeTab === 'compare') {
-        title.textContent = 'Discipline & Life Comparison';
-        el.innerHTML = `
-          <div class="grid-2">
-            ${users.map(u => {
-              const wtPct = Math.min(100, Math.max(15, Math.round((u.weight / (u.goalWeightKg || u.weight)) * 100)));
-              const calPct = Math.min(100, Math.round((u.todayLog.calories / (u.dailyCalorieTarget || 2000)) * 100));
-              const waterPct = Math.min(100, Math.round((u.todayLog.waterMl / (u.dailyWaterTargetMl || 2500)) * 100));
-              const sleepOk = u.todayLog.sleepHrs >= 7.5;
-              return `
-                <div class="card">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-                    <div>
-                      <h3 style="font-size:20px;font-weight:800;">${u.name} <span class="badge">${u.gender} • Age ${u.age}</span></h3>
-                      <div class="sub">${u.phase} • Week ${u.planWeek} • ${u.totalSets} total sets logged</div>
-                    </div>
-                    <span class="badge lime">${u.todaySets} sets today</span>
-                  </div>
+    function renderAthleteDashboard(u) {
+      const isFemale = u.gender === 'female';
+      const bmi = u.height ? (u.weight / Math.pow(u.height / 100, 2)).toFixed(1) : '22.0';
+      const dayIdx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+      const todaySched = (u.schedule && u.schedule[dayIdx]) || { tag: 'Push', label: 'Workout', exerciseIds: [] };
+      const spotEx = (u.routines || []).find(r => (todaySched.exerciseIds || []).includes(r.id) && r.split !== 'warmup') || (u.routines || [])[0] || {};
+      const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+      const recentList = (u.routines || []).slice(0, 3);
 
-                  <div class="grid-4" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px;">
-                    <div style="background:var(--bg);padding:10px;border-radius:12px;">
-                      <div class="sub">Weight</div>
-                      <strong style="font-size:16px;">${u.weight} kg</strong>
-                      <div class="sub">Goal: ${u.goalWeightKg} kg</div>
-                      <div class="bar-track"><div class="bar-fill" style="width:${wtPct}%;"></div></div>
-                    </div>
-                    <div style="background:var(--bg);padding:10px;border-radius:12px;">
-                      <div class="sub">Sleep Today</div>
-                      <strong style="font-size:16px;color:${sleepOk?'var(--ok)':'var(--ink)'};">${u.todayLog.sleepHrs}h</strong>
-                      <div class="sub">7d Avg: ${u.avgSleep7d}h / ${u.sleepTargetHrs}h</div>
-                    </div>
-                    <div style="background:var(--bg);padding:10px;border-radius:12px;">
-                      <div class="sub">Food Habits</div>
-                      <strong style="font-size:16px;">${u.todayLog.calories} kcal</strong>
-                      <div class="sub">Cheat: ${u.todayLog.cheatMeals} • Bad: ${u.todayLog.badHabits}</div>
-                    </div>
-                  </div>
+      return `
+        <div class="greet-row">
+          <div>
+            <h1 style="font-size:28px;font-weight:800;letter-spacing:-0.6px;">Welcome back, <span style="color:var(--purple);">${u.name}!</span></h1>
+            <p class="sub">Keep pushing. Your ${u.phase.toLowerCase()} goals are within reach.</p>
+          </div>
+          <div class="streak-pill">
+            <span>🔥 ${u.activeDays || 1} Day Streak</span>
+            <span style="color:var(--line);">|</span>
+            <span><i class="fa-regular fa-calendar" style="color:var(--purple);"></i> ${dateStr}</span>
+          </div>
+        </div>
 
-                  <div style="margin-bottom:10px;">
-                    <div style="display:flex;justify-content:space-between;font-size:12px;">
-                      <span>Calories (${u.todayLog.calories} / ${u.dailyCalorieTarget})</span>
-                      <span>Protein: ${u.todayLog.proteinG}g • Water: ${u.todayLog.waterMl}/${u.dailyWaterTargetMl}ml</span>
-                    </div>
-                    <div class="bar-track"><div class="bar-fill" style="width:${calPct}%;background:var(--lime);"></div></div>
-                    <div class="bar-track" style="margin-top:4px;"><div class="bar-fill" style="width:${waterPct}%;"></div></div>
-                  </div>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="kpi-ico" style="background:#EDE9FE;color:#6D28D9;"><i class="fa-solid fa-dumbbell"></i></div>
+              <div>
+                <div class="kpi-lbl">Total Sets</div>
+                <div class="kpi-val">${u.totalSets}</div>
+                <div class="kpi-delta" style="color:var(--teal);">↑ ${u.todaySets} today</div>
+              </div>
+            </div>
+            ${miniSparkSVG('#8B5CF6', [24,18,22,12,8])}
+          </div>
+          <div class="kpi-card">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="kpi-ico" style="background:#D1FAE5;color:#059669;"><i class="fa-solid fa-moon"></i></div>
+              <div>
+                <div class="kpi-lbl">Sleep (7d Avg)</div>
+                <div class="kpi-val">${u.avgSleep7d} hrs</div>
+                <div class="kpi-delta" style="color:var(--teal);">Today: ${u.todayLog.sleepHrs}h</div>
+              </div>
+            </div>
+            ${miniSparkSVG('#10B981', [22,20,14,16,10])}
+          </div>
+          <div class="kpi-card">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="kpi-ico" style="background:#FEF3C7;color:#D97706;"><i class="fa-solid fa-fire"></i></div>
+              <div>
+                <div class="kpi-lbl">Calories Today</div>
+                <div class="kpi-val">${u.todayLog.calories}</div>
+                <div class="kpi-delta" style="color:var(--muted);">Target ${u.dailyCalorieTarget}</div>
+              </div>
+            </div>
+            ${miniSparkSVG('#F59E0B', [26,20,18,12,9])}
+          </div>
+          <div class="kpi-card">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="kpi-ico" style="background:#DBEAFE;color:#2563EB;"><i class="fa-solid fa-weight-scale"></i></div>
+              <div>
+                <div class="kpi-lbl">Current Weight</div>
+                <div class="kpi-val">${u.weight} kg</div>
+                <div class="kpi-delta" style="color:var(--blue);">Goal ${u.goalWeightKg} kg</div>
+              </div>
+            </div>
+            ${miniSparkSVG('#3B82F6', [12,15,14,18,16])}
+          </div>
+        </div>
 
-                  <div class="sub" style="margin-top:10px;font-weight:600;">7-Day Sleep Schedule</div>
-                  <div class="sleep-7-strip">
-                    ${u.recent7.map(d => {
-                      const h = d.sleepHrs > 0 ? Math.max(8, Math.min(44, Math.round((d.sleepHrs / 10) * 44))) : 4;
-                      const bg = d.sleepHrs >= 7.5 ? '#DFF553' : (d.sleepHrs >= 6 ? '#171717' : (d.sleepHrs > 0 ? '#F97316' : 'rgba(0,0,0,0.12)'));
-                      return `<div class="sleep-col"><span style="font-size:9px;">${d.sleepHrs||'-'}</span><div class="sleep-bar" style="height:${h}px;background:${bg};"></div><span style="font-size:10px;">${d.day[0]}</span></div>`;
-                    }).join('')}
-                  </div>
+        <div class="mid-grid">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><i class="fa-solid fa-chart-column" style="color:var(--purple);"></i> Your Progress</span>
+              <div class="range-pills">
+                ${['1M','3M','6M','1Y'].map(r => `<button class="range-pill ${chartRange===r?'active':''}" onclick="chartRange='${r}';renderTab()">${r}</button>`).join('')}
+              </div>
+            </div>
+            ${renderDualCurveChart(u)}
+          </div>
+
+          <div class="today-spotlight">
+            <div style="display:flex;align-items:center;gap:8px;position:relative;z-index:2;">
+              <span class="badge" style="background:rgba(255,255,255,0.14);color:#FBBF24;"><i class="fa-solid fa-trophy"></i> Today's Workout</span>
+              <span class="badge" style="background:rgba(255,255,255,0.12);color:#FFF;">${todaySched.tag}</span>
+            </div>
+            ${spotEx.defaultPhoto ? `<img class="spot-img" src="${spotEx.defaultPhoto}" alt="${spotEx.title}" />` : ''}
+            <div class="spot-right">
+              <div style="font-size:21px;font-weight:800;line-height:1.15;">${spotEx.title || todaySched.label}</div>
+              <div><span class="badge" style="background:rgba(255,255,255,0.15);color:#FFF;">${spotEx.targetSets || 4} Sets • ${spotEx.targetReps || 12} Reps • ${spotEx.weight || 0} kg</span></div>
+              <a href="/mobile/" class="btn purple" style="margin-top:4px;"><i class="fa-solid fa-play"></i> Start Workout</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="bot-grid">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><i class="fa-regular fa-clock" style="color:var(--muted);"></i> Suggested Modules</span>
+              <button class="btn soft" style="padding:4px 10px;font-size:11px;" onclick="setDeskTab('workouts')">View All →</button>
+            </div>
+            ${recentList.map(r => `
+              <div class="recent-row">
+                <img class="recent-thumb" src="${r.defaultPhoto}" alt="${r.title}" />
+                <div style="flex:1;">
+                  <div style="font-size:13px;font-weight:700;">${r.title}</div>
+                  <div class="sub">${r.targetSets} Sets • ${r.targetReps} Reps • ${r.weight} kg</div>
                 </div>
-              `;
-            }).join('')}
+                <span class="badge green"><i class="fa-solid fa-check"></i></span>
+              </div>
+            `).join('')}
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom:12px;">Side-by-Side Discipline Table</h3>
-            <table>
-              <thead>
-                <tr><th>Athlete</th><th>Weight → Goal</th><th>Sleep (Today / 7d Avg)</th><th>Calories</th><th>Water</th><th>Cheat / Bad Habits</th><th>Active Days / Sets</th></tr>
-              </thead>
-              <tbody>
-                ${users.map(u => `
-                  <tr>
-                    <td><strong>${u.name}</strong></td>
-                    <td>${u.weight} kg → ${u.goalWeightKg} kg</td>
-                    <td>${u.todayLog.sleepHrs}h / ${u.avgSleep7d}h</td>
-                    <td>${u.todayLog.calories} / ${u.dailyCalorieTarget}</td>
-                    <td>${u.todayLog.waterMl} / ${u.dailyWaterTargetMl} ml</td>
-                    <td>${u.todayLog.cheatMeals} cheat • ${u.todayLog.badHabits} bad</td>
-                    <td>${u.activeDays} days • ${u.totalSets} sets</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+            <div class="card-head">
+              <span class="card-title"><i class="fa-solid fa-person" style="color:var(--purple);"></i> Body Stats (${isFemale ? 'Female' : 'Male'})</span>
+              <button class="btn soft" style="padding:4px 10px;font-size:11px;" onclick="setDeskTab('progress')">View Details →</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;">
+              <div>${isFemale ? femalePhysiqueSVG(68, 102) : malePhysiqueSVG(68, 102)}</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;">
+                <div><div class="sub">Weight</div><strong style="font-size:16px;">${u.weight} kg</strong></div>
+                <div><div class="sub">Goal</div><strong style="font-size:16px;">${u.goalWeightKg} kg</strong></div>
+                <div><div class="sub">BMI</div><strong style="font-size:16px;">${bmi}</strong></div>
+                <div><div class="sub">Height</div><strong style="font-size:16px;">${u.height} cm</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><i class="fa-solid fa-star" style="color:var(--amber);"></i> Achievements</span>
+              <span class="sub">Week ${u.planWeek}</span>
+            </div>
+            <div class="ach-grid">
+              <div><div class="ach-hex" style="background:var(--purple);"><i class="fa-solid fa-fire"></i></div><div class="sub">${u.activeDays}d Streak</div></div>
+              <div><div class="ach-hex" style="background:var(--amber);"><i class="fa-solid fa-trophy"></i></div><div class="sub">${u.totalSets} Sets</div></div>
+              <div><div class="ach-hex" style="background:var(--teal);"><i class="fa-solid fa-bed"></i></div><div class="sub">${u.avgSleep7d}h Sleep</div></div>
+              <div><div class="ach-hex" style="background:#E5E7EB;color:#9CA3AF;"><i class="fa-solid fa-lock"></i></div><div class="sub">20 Workouts</div></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminOverview(users) {
+      return `
+        <div class="greet-row">
+          <div>
+            <h1 style="font-size:28px;font-weight:800;">Master Admin — <span style="color:var(--purple);">All Users Activity</span></h1>
+            <p class="sub">Live discipline, sleep schedules, weight, food habits, and workout tracking across all users.</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn soft" onclick="setDeskTab('users')">+ Create User</button>
+            <button class="btn purple" onclick="setDeskTab('modules')">Dynamic Module Creator</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div><div class="kpi-lbl">Registered Athletes</div><div class="kpi-val">${users.length}</div><div class="kpi-delta" style="color:var(--purple);">Lian &amp; Momo + Custom</div></div><div class="kpi-ico" style="background:#EDE9FE;color:#6D28D9;"><i class="fa-solid fa-users"></i></div></div>
+          <div class="kpi-card"><div><div class="kpi-lbl">Total Logged Sets</div><div class="kpi-val">${users.reduce((a,b)=>a+b.totalSets,0)}</div><div class="kpi-delta" style="color:var(--teal);">All users combined</div></div><div class="kpi-ico" style="background:#D1FAE5;color:#059669;"><i class="fa-solid fa-dumbbell"></i></div></div>
+          <div class="kpi-card"><div><div class="kpi-lbl">Avg Sleep (All)</div><div class="kpi-val">${users.length ? (users.reduce((a,b)=>a+b.avgSleep7d,0)/users.length).toFixed(1) : 0}h</div><div class="kpi-delta">Target 8.0h</div></div><div class="kpi-ico" style="background:#DBEAFE;color:#2563EB;"><i class="fa-solid fa-moon"></i></div></div>
+          <div class="kpi-card"><div><div class="kpi-lbl">Active Today</div><div class="kpi-val">${users.filter(u=>u.todaySets>0).length} / ${users.length}</div><div class="kpi-delta">Synced Live</div></div><div class="kpi-ico" style="background:#FEF3C7;color:#D97706;"><i class="fa-solid fa-bolt"></i></div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px;">
+          <div class="card-head"><span class="card-title">All Users Live Discipline &amp; Activity</span></div>
+          <table>
+            <thead><tr><th>User</th><th>Physique</th><th>Weight → Goal</th><th>Sleep (Today / 7d)</th><th>Food Habits</th><th>Sets (Today / Total)</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${users.map(u => `
+                <tr>
+                  <td><strong>${u.name}</strong><div class="sub">${u.phase} • W${u.planWeek}</div></td>
+                  <td><span class="badge purple">${u.gender}</span></td>
+                  <td>${u.weight} kg → ${u.goalWeightKg} kg</td>
+                  <td>${u.todayLog.sleepHrs}h / ${u.avgSleep7d}h</td>
+                  <td>${u.todayLog.calories}/${u.dailyCalorieTarget} kcal • ${u.todayLog.waterMl}ml • ${u.todayLog.cheatMeals} cheat</td>
+                  <td>${u.todaySets} / ${u.totalSets}</td>
+                  <td><button class="btn soft" style="padding:5px 10px;font-size:11px;" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Edit Modules</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;">
+          ${users.map(u => `<div class="card">${renderAthleteDashboard(u)}</div>`).join('')}
+        </div>
+      `;
+    }
+
+    function renderTab() {
+      const el = document.getElementById('desk-content');
+      const users = overview.users || [];
+      const me = session.isAdmin ? (users[0] || {}) : (users.find(u => u.id === session.userId) || users[0] || {});
+
+      if (activeTab === 'dashboard') {
+        el.innerHTML = session.isAdmin ? renderAdminOverview(users) : renderAthleteDashboard(me);
+      } else if (activeTab === 'workouts') {
+        const q = (document.getElementById('search-inp')?.value || '').toLowerCase();
+        const list = (me.routines || []).filter(r => r.title.toLowerCase().includes(q) || r.split.toLowerCase().includes(q));
+        el.innerHTML = `
+          <div class="card-head"><h2>${me.name}'s Workout Modules (${list.length})</h2><a href="/mobile/" class="btn purple">Open Tracker →</a></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;">
+            ${list.map(r => `
+              <div class="card" style="padding:14px;">
+                <img src="${r.defaultPhoto}" style="width:100%;height:150px;object-fit:contain;background:var(--bg);border-radius:12px;margin-bottom:10px;" />
+                <div class="badge purple">${r.badge}</div>
+                <div style="font-size:16px;font-weight:700;margin:6px 0 2px;">${r.title}</div>
+                <div class="sub">${r.targetSets} Sets × ${r.targetReps} Reps • ${r.weight} kg • ${r.mode}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (activeTab === 'progress' || activeTab === 'nutrition') {
+        el.innerHTML = `
+          <h2 style="margin-bottom:14px;">Sleep, Weight &amp; Food Habit Comparison</h2>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;">
+            ${users.map(u => `
+              <div class="card">
+                <div class="card-head">
+                  <span class="card-title">${u.name} <span class="badge purple">${u.gender}</span></span>
+                  <span class="sub">Avg Sleep: ${u.avgSleep7d}h</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;">
+                  <div style="background:var(--bg);padding:10px;border-radius:12px;"><div class="sub">Weight</div><strong>${u.weight} → ${u.goalWeightKg} kg</strong></div>
+                  <div style="background:var(--bg);padding:10px;border-radius:12px;"><div class="sub">Calories</div><strong>${u.todayLog.calories} / ${u.dailyCalorieTarget}</strong></div>
+                  <div style="background:var(--bg);padding:10px;border-radius:12px;"><div class="sub">Water / Cheat</div><strong>${u.todayLog.waterMl}ml • ${u.todayLog.cheatMeals}c</strong></div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:74px;background:var(--bg);padding:8px;border-radius:12px;">
+                  ${u.recent7.map(d => {
+                    const h = d.sleepHrs > 0 ? Math.max(8, Math.min(44, Math.round((d.sleepHrs/10)*44))) : 4;
+                    return `<div style="text-align:center;"><div style="font-size:9px;color:var(--muted);">${d.sleepHrs||'-'}</div><div style="height:${h}px;background:${d.sleepHrs>=7.5?'#6D28D9':'#C4B5FD'};border-radius:5px;"></div><div style="font-size:10px;">${d.day[0]}</div></div>`;
+                  }).join('')}
+                </div>
+              </div>
+            `).join('')}
           </div>
         `;
       } else if (activeTab === 'calendar') {
-        title.textContent = 'Synchronized Workout Calendar';
-        const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+        const days = ['MON','TUE','WED','THU','FRI','SAT','SUN'];
         el.innerHTML = `
-          <div class="card" style="margin-bottom:18px;">
-            <p class="sub">Both users' weekly workout splits &amp; scheduled exercises synced side-by-side.</p>
-          </div>
+          <h2 style="margin-bottom:14px;">Synchronized Workout Calendar (Lian ↔ Momo)</h2>
           <div class="cal-grid">
             ${days.map((day, idx) => `
               <div class="card" style="padding:14px;">
-                <div style="font-weight:800;font-size:15px;margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:6px;">${day}</div>
+                <div style="font-weight:800;margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:6px;">${day}</div>
                 ${users.map(u => {
-                  const s = u.schedule[idx] || { tag: 'Rest', label: 'Rest', exerciseIds: [] };
-                  return `
-                    <div style="background:var(--bg);padding:10px;border-radius:12px;margin-bottom:8px;">
-                      <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <strong style="font-size:13px;">${u.name}</strong>
-                        <span class="badge lime">${s.tag}</span>
-                      </div>
-                      <div class="sub" style="margin-top:4px;">${s.label}</div>
-                      <div class="sub" style="margin-top:4px;font-size:11px;">${(s.exerciseIds || []).join(', ')}</div>
-                    </div>
-                  `;
+                  const s = (u.schedule && u.schedule[idx]) || { tag: 'Rest', label: 'Rest', exerciseIds: [] };
+                  return `<div style="background:var(--bg);padding:10px;border-radius:12px;margin-bottom:8px;">
+                    <div style="display:flex;justify-content:space-between;"><strong>${u.name}</strong><span class="badge purple">${s.tag}</span></div>
+                    <div class="sub" style="margin-top:3px;">${s.label}</div>
+                    <div class="sub" style="font-size:11px;margin-top:3px;">${(s.exerciseIds||[]).join(', ')}</div>
+                  </div>`;
                 }).join('')}
               </div>
             `).join('')}
           </div>
         `;
       } else if (activeTab === 'inbox') {
-        title.textContent = 'Database Inbox (Text, Images & Videos)';
         const sender = session.isAdmin ? (users[0]?.id || 'lian') : session.userId;
         const peer = users.find(u => u.id !== sender)?.id || 'momo';
         el.innerHTML = `
           <div class="card">
+            <h2 style="margin-bottom:12px;">Inbox (Images &amp; Videos Stored in Database)</h2>
             <div style="display:flex;gap:10px;margin-bottom:12px;">
-              <select id="d-inb-from" class="inp" style="margin:0;" onchange="loadDeskInbox()">
-                ${users.map(u => `<option value="${u.id}" ${u.id===sender?'selected':''}>From: ${u.name}</option>`).join('')}
-              </select>
-              <select id="d-inb-to" class="inp" style="margin:0;" onchange="loadDeskInbox()">
-                ${users.map(u => `<option value="${u.id}" ${u.id===peer?'selected':''}>To: ${u.name}</option>`).join('')}
-              </select>
+              <select id="d-inb-from" class="inp" style="margin:0;" onchange="loadDeskInbox()">${users.map(u => `<option value="${u.id}" ${u.id===sender?'selected':''}>From: ${u.name}</option>`).join('')}</select>
+              <select id="d-inb-to" class="inp" style="margin:0;" onchange="loadDeskInbox()">${users.map(u => `<option value="${u.id}" ${u.id===peer?'selected':''}>To: ${u.name}</option>`).join('')}</select>
             </div>
-            <div id="d-inb-thread" style="height:360px;overflow-y:auto;background:var(--bg);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+            <div id="d-inb-thread" style="height:340px;overflow-y:auto;background:var(--bg);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
             <div style="display:flex;gap:10px;align-items:center;">
-              <input id="d-inb-text" class="inp" style="margin:0;flex:1;" placeholder="Write message..." />
+              <input id="d-inb-text" class="inp" style="margin:0;flex:1;" placeholder="Type message..." />
               <input id="d-inb-file" type="file" accept="image/*,video/*" />
-              <button class="pill-btn dark" onclick="sendDeskInbox()">Send →</button>
+              <button class="btn purple" onclick="sendDeskInbox()">Send →</button>
             </div>
           </div>
         `;
         loadDeskInbox();
       } else if (activeTab === 'modules' && session.isAdmin) {
-        title.textContent = 'All Modules & Dynamic Module Creator';
         const target = users.find(u => u.id === selectedAdminUserId) || users[0];
         el.innerHTML = `
           <div class="card" style="margin-bottom:16px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-              <div>
-                <strong>Editing Modules for:</strong>
-                <select class="inp" style="width:auto;display:inline-block;margin:0 0 0 8px;padding:7px 12px;" onchange="selectedAdminUserId=this.value;renderTab()">
-                  ${users.map(u => `<option value="${u.id}" ${u.id===target.id?'selected':''}>${u.name} (${u.id})</option>`).join('')}
+            <div class="card-head">
+              <div><strong>Configure Modules for:</strong>
+                <select class="inp" style="width:auto;display:inline-block;margin:0 0 0 8px;padding:6px 12px;" onchange="selectedAdminUserId=this.value;renderTab()">
+                  ${users.map(u => `<option value="${u.id}" ${u.id===target.id?'selected':''}>${u.name}</option>`).join('')}
                 </select>
               </div>
-              <button class="pill-btn lime" onclick="saveAdminUserModules('${target.id}')">Save Module Changes</button>
+              <button class="btn purple" onclick="saveAdminUserModules('${target.id}')">Save All Changes</button>
             </div>
-          </div>
-
-          <div class="card" style="margin-bottom:16px;">
-            <h3 style="margin-bottom:10px;">+ Dynamic Module Creator</h3>
-            <div class="grid-4" style="margin-bottom:10px;">
-              <input id="nm-title" class="inp" placeholder="Exercise Title" style="margin:0;" />
-              <select id="nm-split" class="inp" style="margin:0;">
-                <option value="push">Push</option><option value="pull">Pull</option><option value="legs">Legs</option><option value="warmup">Warm-Up</option><option value="cardio">Cardio</option>
-              </select>
-              <input id="nm-mode" class="inp" value="Machine" placeholder="Mode (Machine/Dumbbell)" style="margin:0;" />
-              <input id="nm-weight" class="inp" type="number" step="0.5" value="15" placeholder="Weight (kg)" style="margin:0;" />
-              <input id="nm-sets" class="inp" type="number" value="4" placeholder="Sets" style="margin:0;" />
-              <input id="nm-reps" class="inp" type="number" value="12" placeholder="Reps" style="margin:0;" />
-              <input id="nm-video" class="inp" placeholder="Direct MP4 Video URL" style="margin:0;" />
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
+              <input id="nm-title" class="inp" placeholder="New Module Title" style="margin:0;" />
+              <select id="nm-split" class="inp" style="margin:0;"><option value="push">Push</option><option value="pull">Pull</option><option value="legs">Legs</option><option value="warmup">Warm-Up</option><option value="cardio">Cardio</option></select>
+              <input id="nm-weight" class="inp" type="number" step="0.5" value="15" style="margin:0;" />
+              <input id="nm-video" class="inp" placeholder="Direct MP4 URL" style="margin:0;" />
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;">
               <input id="nm-photo-file" type="file" accept="image/*" />
+              <button class="btn soft" onclick="createDynamicModule('${target.id}')">+ Add Dynamic Module</button>
             </div>
-            <button class="pill-btn dark" onclick="createDynamicModule('${target.id}')">+ Add Dynamic Module to ${target.name}</button>
           </div>
-
-          <div class="grid-2">
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;">
             ${(target.routines || []).map((r, i) => `
-              <div class="mod-card">
-                <img class="mod-thumb" src="${r.defaultPhoto}" alt="${r.title}" />
-                <div style="flex:1;min-width:0;">
-                  <div style="font-weight:700;">${r.title} <span class="badge">${r.split}</span></div>
-                  <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
-                    <input type="number" step="0.5" value="${r.weight}" style="width:68px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);" onchange="updateModField('${target.id}',${i},'weight',+this.value)" /> kg
-                    <input type="number" value="${r.targetSets}" style="width:50px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);" onchange="updateModField('${target.id}',${i},'targetSets',+this.value)" /> ×
-                    <input type="number" value="${r.targetReps}" style="width:50px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);" onchange="updateModField('${target.id}',${i},'targetReps',+this.value)" />
+              <div class="card" style="padding:12px;display:flex;gap:10px;align-items:center;">
+                <img src="${r.defaultPhoto}" style="width:58px;height:58px;border-radius:10px;object-fit:cover;" />
+                <div style="flex:1;">
+                  <strong>${r.title}</strong>
+                  <div style="display:flex;gap:6px;margin-top:4px;">
+                    <input type="number" step="0.5" value="${r.weight}" style="width:65px;padding:4px;border:1px solid var(--line);border-radius:6px;" onchange="updateModField('${target.id}',${i},'weight',+this.value)" /> kg
+                    <input type="number" value="${r.targetSets}" style="width:45px;padding:4px;border:1px solid var(--line);border-radius:6px;" onchange="updateModField('${target.id}',${i},'targetSets',+this.value)" /> ×
+                    <input type="number" value="${r.targetReps}" style="width:45px;padding:4px;border:1px solid var(--line);border-radius:6px;" onchange="updateModField('${target.id}',${i},'targetReps',+this.value)" />
                   </div>
-                  <input value="${r.videoUrl || ''}" placeholder="Direct MP4 URL" style="width:100%;margin-top:6px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);font-size:11px;" onchange="updateModField('${target.id}',${i},'videoUrl',this.value)" />
                 </div>
-                <div style="display:flex;flex-direction:column;gap:6px;">
-                  <label class="pill-btn" style="font-size:11px;padding:5px 9px;cursor:pointer;">
-                    Photo <input type="file" accept="image/*" style="display:none;" onchange="uploadModPhoto('${target.id}',${i},this)" />
-                  </label>
-                  <button class="pill-btn danger" style="font-size:11px;padding:5px 9px;" onclick="removeMod('${target.id}',${i})">Remove</button>
-                </div>
+                <label class="btn soft" style="padding:5px 8px;font-size:11px;cursor:pointer;">Img<input type="file" accept="image/*" style="display:none;" onchange="uploadModPhoto('${target.id}',${i},this)" /></label>
+                <button class="btn danger" style="padding:5px 8px;font-size:11px;" onclick="removeMod('${target.id}',${i})">✕</button>
               </div>
             `).join('')}
           </div>
         `;
       } else if (activeTab === 'users' && session.isAdmin) {
-        title.textContent = 'Admin: Create Users & Configure In-App Images';
         el.innerHTML = `
-          <div class="card" style="margin-bottom:18px;">
-            <h3 style="margin-bottom:12px;">+ Create New User</h3>
-            <div class="grid-4">
+          <div class="card" style="margin-bottom:16px;">
+            <h3 style="margin-bottom:10px;">+ Create New User</h3>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
               <input id="cu-name" class="inp" placeholder="Name" style="margin:0;" />
               <select id="cu-gender" class="inp" style="margin:0;"><option value="female">Female</option><option value="male">Male</option></select>
-              <input id="cu-pin" class="inp" value="1234" placeholder="Login PIN" style="margin:0;" />
-              <input id="cu-age" class="inp" type="number" value="25" placeholder="Age" style="margin:0;" />
-              <input id="cu-weight" class="inp" type="number" step="0.1" value="60" placeholder="Weight (kg)" style="margin:0;" />
-              <input id="cu-goal" class="inp" type="number" step="0.1" value="58" placeholder="Goal Weight" style="margin:0;" />
-              <input id="cu-height" class="inp" type="number" value="165" placeholder="Height (cm)" style="margin:0;" />
-              <input id="cu-phase" class="inp" value="Body Recomp" placeholder="Phase" style="margin:0;" />
+              <input id="cu-pin" class="inp" value="1234" placeholder="PIN" style="margin:0;" />
+              <input id="cu-weight" class="inp" type="number" step="0.1" value="60" placeholder="Weight" style="margin:0;" />
             </div>
-            <button class="pill-btn dark" style="margin-top:10px;" onclick="adminCreateUser()">Create User Account</button>
+            <button class="btn purple" style="margin-top:10px;" onclick="adminCreateUser()">Create User</button>
           </div>
-
           <div class="card">
-            <h3 style="margin-bottom:12px;">Registered Users (${users.length})</h3>
             <table>
-              <thead><tr><th>ID</th><th>Name</th><th>Gender</th><th>Weight</th><th>Goal</th><th>Actions</th></tr></thead>
+              <thead><tr><th>ID</th><th>Name</th><th>Gender</th><th>Weight</th><th>Actions</th></tr></thead>
               <tbody>
-                ${users.map(u => `
-                  <tr>
-                    <td><code>${u.id}</code></td>
-                    <td><strong>${u.name}</strong></td>
-                    <td>${u.gender}</td>
-                    <td>${u.weight} kg</td>
-                    <td>${u.goalWeightKg} kg</td>
-                    <td>
-                      <button class="pill-btn" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Configure Modules &amp; Images</button>
-                      <button class="pill-btn danger" onclick="adminDeleteUser('${u.id}')">Delete</button>
-                    </td>
-                  </tr>
-                `).join('')}
+                ${users.map(u => `<tr><td><code>${u.id}</code></td><td><strong>${u.name}</strong></td><td>${u.gender}</td><td>${u.weight} kg</td><td><button class="btn soft" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Modules &amp; Images</button> <button class="btn danger" onclick="adminDeleteUser('${u.id}')">Delete</button></td></tr>`).join('')}
               </tbody>
             </table>
           </div>
@@ -536,12 +746,8 @@
       const msgs = data.messages || [];
       box.innerHTML = msgs.length ? msgs.map(m => {
         const isMe = m.senderId === fromId;
-        const media = m.mediaUrl
-          ? (m.mediaType === 'video'
-              ? `<video src="${m.mediaUrl}" controls style="max-width:240px;border-radius:10px;margin-top:6px;display:block;"></video>`
-              : `<img src="${m.mediaUrl}" style="max-width:240px;border-radius:10px;margin-top:6px;display:block;" />`)
-          : '';
-        return `<div style="align-self:${isMe?'flex-end':'flex-start'};max-width:75%;background:${isMe?'#171717':'#FFF'};color:${isMe?'#FFF':'#171717'};padding:10px 14px;border-radius:16px;border:1px solid var(--line);"><div style="font-size:10px;opacity:0.65;">${m.senderId} → ${m.receiverId}</div>${m.text ? `<div>${m.text}</div>` : ''}${media}</div>`;
+        const media = m.mediaUrl ? (m.mediaType === 'video' ? `<video src="${m.mediaUrl}" controls style="max-width:220px;border-radius:10px;margin-top:5px;"></video>` : `<img src="${m.mediaUrl}" style="max-width:220px;border-radius:10px;margin-top:5px;" />`) : '';
+        return `<div style="align-self:${isMe?'flex-end':'flex-start'};max-width:75%;background:${isMe?'var(--purple)':'#FFF'};color:${isMe?'#FFF':'var(--ink)'};padding:10px 14px;border-radius:14px;">${m.text||''}${media}</div>`;
       }).join('') : '<div class="sub">No messages yet.</div>';
       box.scrollTop = box.scrollHeight;
     }
@@ -554,106 +760,54 @@
       if (!text && !f) return;
       let mediaBase64 = '', mediaName = '', mediaType = '';
       if (f) {
-        mediaName = f.name;
-        mediaType = f.type.startsWith('video/') ? 'video' : 'image';
+        mediaName = f.name; mediaType = f.type.startsWith('video/') ? 'video' : 'image';
         mediaBase64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); });
       }
-      await fetch('/api/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ senderId, receiverId, text, mediaBase64, mediaName, mediaType })
-      });
-      document.getElementById('d-inb-text').value = '';
-      document.getElementById('d-inb-file').value = '';
+      await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ senderId, receiverId, text, mediaBase64, mediaName, mediaType }) });
+      document.getElementById('d-inb-text').value = ''; document.getElementById('d-inb-file').value = '';
       loadDeskInbox();
     }
 
-    function updateModField(uid, idx, key, val) {
-      const u = overview.users.find(x => x.id === uid);
-      if (u && u.routines[idx]) u.routines[idx][key] = val;
-    }
-
-    function removeMod(uid, idx) {
-      const u = overview.users.find(x => x.id === uid);
-      if (u) { u.routines.splice(idx, 1); renderTab(); }
-    }
+    function updateModField(uid, idx, key, val) { const u = overview.users.find(x => x.id === uid); if (u && u.routines[idx]) u.routines[idx][key] = val; }
+    function removeMod(uid, idx) { const u = overview.users.find(x => x.id === uid); if (u) { u.routines.splice(idx, 1); renderTab(); } }
 
     async function uploadModPhoto(uid, idx, input) {
-      const f = input.files?.[0];
-      if (!f) return;
+      const f = input.files?.[0]; if (!f) return;
       const b64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); });
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaBase64: b64, mediaName: f.name })
-      });
+      const res = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mediaBase64: b64, mediaName: f.name }) });
       const data = await res.json();
-      if (data.url) {
-        updateModField(uid, idx, 'defaultPhoto', data.url);
-        await saveAdminUserModules(uid);
-      }
+      if (data.url) { updateModField(uid, idx, 'defaultPhoto', data.url); await saveAdminUserModules(uid); }
     }
 
     async function createDynamicModule(uid) {
-      const u = overview.users.find(x => x.id === uid);
-      if (!u) return;
-      const title = document.getElementById('nm-title').value.trim();
-      if (!title) return alert('Enter exercise title');
+      const u = overview.users.find(x => x.id === uid); if (!u) return;
+      const title = document.getElementById('nm-title').value.trim(); if (!title) return;
       let defaultPhoto = 'assets/model-smith-press.png';
       const f = document.getElementById('nm-photo-file').files?.[0];
       if (f) {
         const b64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); });
         const up = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mediaBase64: b64, mediaName: f.name }) });
-        const upData = await up.json();
-        if (upData.url) defaultPhoto = upData.url;
+        const upData = await up.json(); if (upData.url) defaultPhoto = upData.url;
       }
-      u.routines.unshift({
-        id: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        split: document.getElementById('nm-split').value,
-        badge: 'Custom • Dynamic',
-        duration: '20:00 min',
-        title,
-        defaultPhoto,
-        mode: document.getElementById('nm-mode').value || 'Machine',
-        modes: ['Machine', 'Dumbbell', 'Barbell', 'Bodyweight'],
-        weight: +document.getElementById('nm-weight').value || 10,
-        targetSets: +document.getElementById('nm-sets').value || 4,
-        targetReps: +document.getElementById('nm-reps').value || 12,
-        videoUrl: document.getElementById('nm-video').value.trim()
-      });
+      u.routines.unshift({ id: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), split: document.getElementById('nm-split').value, badge: 'Custom • Dynamic', duration: '20:00 min', title, defaultPhoto, mode: 'Machine', modes: ['Machine', 'Dumbbell', 'Bodyweight'], weight: +document.getElementById('nm-weight').value || 10, targetSets: 4, targetReps: 12, videoUrl: document.getElementById('nm-video').value.trim() });
       await saveAdminUserModules(uid);
     }
 
     async function saveAdminUserModules(uid) {
-      const u = overview.users.find(x => x.id === uid);
-      if (!u) return;
-      await fetch(`/api/users/${uid}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ routines: u.routines })
-      });
+      const u = overview.users.find(x => x.id === uid); if (!u) return;
+      await fetch(`/api/users/${uid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ routines: u.routines }) });
       await loadOverview();
       alert('Saved modules for ' + u.name);
     }
 
     async function adminCreateUser() {
-      const payload = {
-        name: document.getElementById('cu-name').value.trim(),
-        gender: document.getElementById('cu-gender').value,
-        pin: document.getElementById('cu-pin').value.trim() || '1234',
-        age: +document.getElementById('cu-age').value,
-        weight: +document.getElementById('cu-weight').value,
-        goalWeightKg: +document.getElementById('cu-goal').value,
-        height: +document.getElementById('cu-height').value,
-        phase: document.getElementById('cu-phase').value.trim()
-      };
+      const payload = { name: document.getElementById('cu-name').value.trim(), gender: document.getElementById('cu-gender').value, pin: document.getElementById('cu-pin').value.trim() || '1234', weight: +document.getElementById('cu-weight').value };
       const res = await fetch('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (res.ok) await loadOverview();
-      else alert('Could not create user');
     }
 
     async function adminDeleteUser(uid) {
-      if (!confirm('Delete user ' + uid + '?')) return;
+      if (!confirm('Delete ' + uid + '?')) return;
       await fetch(`/api/users/${uid}`, { method: 'DELETE' });
       await loadOverview();
     }
@@ -664,11 +818,7 @@
       setTimeout(() => boot.classList.add('done'), 1800);
       const saved = localStorage.getItem('mybod_desk_session');
       if (saved) {
-        try {
-          session = JSON.parse(saved);
-          enterDesktopWorkspace();
-          return;
-        } catch {}
+        try { session = JSON.parse(saved); enterDesktopWorkspace(); return; } catch {}
       }
       document.getElementById('login-stage').classList.add('active');
     });
