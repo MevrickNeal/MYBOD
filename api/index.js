@@ -367,13 +367,97 @@ module.exports = async (req, res) => {
       const db = await readDB();
       const body = await parseBody(req);
       const idOrName = String(body.identity || '').trim().toLowerCase();
-      const pin = String(body.pin || '').trim();
+      const pin = String(body.pin || body.password || '').trim();
+      if (idOrName === 'admin') {
+        if (pin !== 'admin321') return sendJSON(res, 401, { error: 'Invalid admin password' });
+        return sendJSON(res, 200, { isAdmin: true, role: 'admin', appConfig: db.appConfig });
+      }
       const user = Object.values(db.users).find(
         u => u.id.toLowerCase() === idOrName || u.profile.name.toLowerCase() === idOrName
       );
       if (!user) return sendJSON(res, 404, { error: 'User identity not found' });
       if (user.pin && pin !== user.pin) return sendJSON(res, 401, { error: 'Invalid PIN' });
-      return sendJSON(res, 200, { user, appConfig: db.appConfig });
+      return sendJSON(res, 200, { isAdmin: false, user, appConfig: db.appConfig });
+    }
+
+    if (pathname === '/api/overview' && req.method === 'GET') {
+      const db = await readDB();
+      const today = todayISO();
+      const users = Object.values(db.users).map(u => {
+        const dlogs = u.dailyLogs || {};
+        const todayLog = dlogs[today] || {};
+        const recent7 = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const iso = d.toISOString().slice(0, 10);
+          const dl = dlogs[iso] || {};
+          recent7.push({
+            date: iso,
+            day: d.toLocaleDateString('en-US', { weekday: 'short' }),
+            sleepHrs: Number(dl.sleepHrs || 0),
+            calories: Number(dl.calories || 0),
+            proteinG: Number(dl.proteinG || 0),
+            waterMl: Number(dl.waterMl || 0),
+            cheatMeals: Number(dl.cheatMeals || 0),
+            badHabits: Number(dl.badHabits || 0)
+          });
+        }
+        const loggedSleep = recent7.filter(x => x.sleepHrs > 0);
+        const avgSleep = loggedSleep.length
+          ? +(loggedSleep.reduce((a, b) => a + b.sleepHrs, 0) / loggedSleep.length).toFixed(1)
+          : 0;
+        const wLogs = u.workoutLogs || [];
+        const todaySets = wLogs.filter(l => l.date === today).length;
+        const activeDays = new Set(wLogs.map(l => l.date)).size;
+        return {
+          id: u.id,
+          name: u.profile.name,
+          gender: u.gender,
+          age: u.profile.age,
+          phase: u.profile.phase,
+          planWeek: u.profile.planWeek || 1,
+          weight: u.measurements.weight,
+          goalWeightKg: u.profile.goalWeightKg,
+          height: u.measurements.height,
+          dailyCalorieTarget: u.profile.dailyCalorieTarget,
+          dailyWaterTargetMl: u.profile.dailyWaterTargetMl,
+          sleepTargetHrs: u.profile.sleepTargetHrs || 8,
+          todayLog: {
+            sleepHrs: Number(todayLog.sleepHrs || 0),
+            calories: Number(todayLog.calories || 0),
+            proteinG: Number(todayLog.proteinG || 0),
+            waterMl: Number(todayLog.waterMl || 0),
+            cheatMeals: Number(todayLog.cheatMeals || 0),
+            badHabits: Number(todayLog.badHabits || 0),
+            steps: Number(todayLog.steps || 0)
+          },
+          avgSleep7d: avgSleep,
+          recent7,
+          totalSets: wLogs.length,
+          todaySets,
+          activeDays,
+          schedule: u.schedule || [],
+          routines: u.routines || [],
+          updatedAt: u.updatedAt
+        };
+      });
+      return sendJSON(res, 200, { users, appConfig: db.appConfig });
+    }
+
+    if (pathname === '/api/upload' && req.method === 'POST') {
+      const body = await parseBody(req);
+      if (!body.mediaBase64) return sendJSON(res, 400, { error: 'mediaBase64 required' });
+      const cleanB64 = String(body.mediaBase64).replace(/^data:[^;]+;base64,/, '');
+      const safeName = String(body.mediaName || 'custom.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const fileName = `${Date.now()}_${safeName}`;
+      if (KV_URL && KV_TOKEN) {
+        await kvSet(`mybod_media:${fileName}`, cleanB64);
+      } else {
+        if (!fs.existsSync(TMP_UPLOADS_DIR)) fs.mkdirSync(TMP_UPLOADS_DIR, { recursive: true });
+        fs.writeFileSync(path.join(TMP_UPLOADS_DIR, fileName), Buffer.from(cleanB64, 'base64'));
+      }
+      return sendJSON(res, 201, { url: `/uploads/${fileName}` });
     }
 
     if (pathname === '/api/users' && req.method === 'GET') {

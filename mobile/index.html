@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PERSONAL ATHLETE — MYBOD Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div class="app-frame">
+    <div class="dynamic-island"></div>
+    <div class="toast" id="app-toast">Saved</div>
+
+    <!-- =========================================================
+         0. ANIMATED LOGO BOOT INTRO (Dark -> White Bubble Reveal)
+         ========================================================= -->
+    <div id="boot-intro" class="boot-intro">
+      <div class="boot-bubble"></div>
+      <div class="boot-logo-wrap">
+        <span class="boot-logo-text">MYBOD<span class="boot-logo-dot"></span></span>
+        <span class="boot-logo-sub">PERSONAL ATHLETE SYSTEM</span>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         0B. IDENTITY LOGIN SCREEN (Lian / Momo / Admin-Created)
+         ========================================================= -->
+    <section id="login-screen" class="screen">
+      <div class="ob-shell" style="justify-content:center;padding:28px 22px;">
+        <div class="ob-hero-block" style="margin-bottom:18px;">
+          <div class="ob-icon-tile">
+            <i class="fa-solid fa-fingerprint"></i>
+            <span class="ob-tile-dot"></span>
+          </div>
+          <h2 class="ob-title">Who Is</h2>
+          <span class="ob-title-lime">Training?</span>
+          <p class="ob-sub">Sign in with your MYBOD identity to load your personal plan, weights &amp; inbox.</p>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <button type="button" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('lian')">Lian (Male)</button>
+          <button type="button" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('momo')">Momo (Female)</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+          <input id="mob-login-id" type="text" placeholder="User ID (e.g. lian or momo)"
+                 style="padding:14px 16px;border-radius:16px;border:1px solid #E2E4DF;font-size:15px;font-family:inherit;background:#FFF;" />
+          <input id="mob-login-pin" type="password" inputmode="numeric" placeholder="PIN (default 1234)" value="1234"
+                 style="padding:14px 16px;border-radius:16px;border:1px solid #E2E4DF;font-size:15px;font-family:inherit;background:#FFF;" />
+        </div>
+        <div id="mob-login-err" style="color:#DC2626;font-size:12px;margin-bottom:10px;display:none;"></div>
+        <button class="ob-next-btn" style="width:100%;" onclick="submitMobileLogin()">Enter Studio →</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         1. SPLASH SCREEN — YOUR BODY, YOUR STANDARD
+         ========================================================= -->
+    <section id="splash-screen" class="screen">
+      <div class="splash-poster-stage">
+        <img id="splash-hero-img"
+             class="splash-poster-img"
+             src="/Your%20Body%2C%20Your%20Standard_SPLASHSCREEN.png"
+             alt="MYBOD — Your Body. Your Standard." />
+
+        <div class="splash-cta-overlay">
+          <button class="splash-cta-btn" onclick="startOnboardingOrSetup()" aria-label="Build My Profile"></button>
+        </div>
+      </div>
+
+      <button class="splash-workspace-link" onclick="enterWorkspace()">
+        Open Workspace
+      </button>
+    </section>
+
+    <!-- =========================================================
+         2. ONBOARDING WIZARD — MYBOD FITNESS PROFILE DESIGN
+         ========================================================= -->
+    <section id="onboarding-screen" class="screen">
+      <div class="ob-shell">
+        <div>
+          <div class="ob-top-bar">
+            <div class="ob-wordmark">MYBOD<span class="ob-wordmark-dot"></span></div>
+            <span class="ob-step-counter" id="ob-step-label">STEP 1 OF 7</span>
+          </div>
+
+          <div class="ob-progress-track">
+            <div class="ob-progress-fill" id="ob-progress-fill" style="width: 14%;"></div>
+          </div>
+
+          <div class="ob-skip-row">
+            <span></span>
+            <button class="ob-skip-btn" onclick="skipToApp()">Skip</button>
+          </div>
+
+          <div class="ob-hero-block">
+            <div class="ob-icon-tile" id="ob-icon-badge">
+              <i class="fa-regular fa-user"></i>
+              <span class="ob-tile-dot"></span>
+            </div>
+            <h2 class="ob-title" id="ob-title">Tell Us About</h2>
+            <span class="ob-title-lime" id="ob-title-lime">Yourself</span>
+            <p class="ob-sub" id="ob-sub">Let's set up your personal fitness profile to create the perfect plan for you.</p>
+          </div>
+        </div>
+
+        <div class="ob-body" id="ob-body"></div>
+
+        <div class="ob-footer">
+          <div class="ob-cta-row">
+            <button class="ob-back-btn" id="ob-back-btn" onclick="obStep(-1)" aria-label="Back">
+              <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <button class="ob-continue-btn" id="ob-next-btn" onclick="obStep(1)">
+              <span>Continue</span> <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+          <div class="ob-dots-row" id="ob-dots-row"></div>
+          <div class="ob-tagline-footer">YOUR JOURNEY. YOUR STANDARD.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. MAIN SHELL — MYBOD PERSONAL ATHLETE DASHBOARD
+         ========================================================= -->
+    <section id="main-shell" class="screen">
+      <div class="tab-scroll" id="tab-content-area"></div>
+
+      <!-- 5-Tab Bottom Navigation (Pin-Point Reference Match) -->
+      <nav class="bottom-tab-bar">
+        <button class="btab-item active" data-tab="home" onclick="switchTab('home', this)">
+          <span class="btab-pill"><i class="fa-solid fa-house"></i></span>
+          <span class="btab-lbl">Home</span>
+        </button>
+        <button class="btab-item" data-tab="progress" onclick="switchTab('progress', this)">
+          <span class="btab-pill"><i class="fa-solid fa-chart-column"></i></span>
+          <span class="btab-lbl">Progress</span>
+        </button>
+        <button class="btab-item" data-tab="workout" onclick="switchTab('workout', this)">
+          <span class="btab-pill"><i class="fa-solid fa-dumbbell"></i></span>
+          <span class="btab-lbl">Workout</span>
+        </button>
+        <button class="btab-item" data-tab="recovery" onclick="switchTab('recovery', this)">
+          <span class="btab-pill"><i class="fa-solid fa-moon"></i></span>
+          <span class="btab-lbl">Recovery</span>
+        </button>
+        <button class="btab-item" data-tab="settings" onclick="switchTab('settings', this)">
+          <span class="btab-pill"><i class="fa-solid fa-gear"></i></span>
+          <span class="btab-lbl">Settings</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- =========================================================
+         4. DEDICATED EXERCISE TRACKER PAGE (Matches Reference UIs)
+         ========================================================= -->
+    <section id="player-screen" class="screen ex-tracker-screen">
+      <div class="ex-page-wrap">
+        <!-- Top Nav -->
+        <div class="ex-top-nav">
+          <button class="ex-nav-icon" onclick="closePlayer()" aria-label="Back">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <div class="ex-top-center">
+            <span id="ex-split-label">Back Workout</span>
+            <span class="ex-progress-pill"><span class="ex-dot"></span> In Progress</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="ex-nav-icon" onclick="openSheet('ex_records')" title="Exercise Records">
+              <i class="fa-regular fa-bookmark"></i>
+            </button>
+            <button class="ex-nav-icon" onclick="toggleExperimentalCV()" id="cv-toggle-btn" title="CV Rep Lock (Beta)">
+              <i class="fa-solid fa-video"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Optional CV Camera Stage (only visible when CV Rep Lock is toggled on) -->
+        <div id="cv-stage-box" style="display:none;position:relative;border-radius:18px;overflow:hidden;height:210px;background:#111;margin-bottom:12px;">
+          <video id="cv-video" playsinline autoplay muted style="width:100%;height:100%;object-fit:cover;"></video>
+          <canvas id="cv-canvas" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+          <div class="cv-hud-pill visible" id="cv-hud-pill" style="bottom:10px;left:10px;">
+            <span id="cv-lock-status">LOCKING POSTURE...</span> • <strong id="cv-rep-count">0 reps</strong>
+          </div>
+        </div>
+
+        <!-- Dynamic Exercise Page Body rendered by JS -->
+        <div class="ex-scroll-body" id="ex-page-body"></div>
+
+        <!-- Sticky Bottom Bar -->
+        <div class="ex-bottom-bar">
+          <button class="ex-btn-secondary" id="ex-bottom-left-btn" onclick="addDynamicSetOnPage()">
+            <i class="fa-solid fa-plus"></i> <span>Add Set</span>
+          </button>
+          <button class="ex-btn-primary" onclick="completeExercisePage()">
+            <span class="ex-check-circle"><i class="fa-solid fa-check"></i></span>
+            <span>Complete Exercise</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         5. BOTTOM SHEET (Settings, Card Images, Exercise Config, Records, AI Coach)
+         ========================================================= -->
+    <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheet(event)">
+      <div class="bottom-sheet" onclick="event.stopPropagation()">
+        <div class="sheet-handle"></div>
+        <div id="sheet-content"></div>
+      </div>
+    </div>
+
+    <input type="file" id="pic-uploader" accept="image/*" onchange="handlePhotoUpload(event)">
+    <input type="file" id="import-uploader" accept=".json" onchange="handleImportJSON(event)">
+  </div>
+
+  <!-- Optional MediaPipe Pose for enhanced CV skeleton when online -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous" defer></script>
+  <script src="app.js"></script>
+</body>
+</html>

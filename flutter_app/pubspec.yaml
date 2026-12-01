@@ -1,5 +1,5 @@
 name: mybod_athlete
-description: MYBOD Personal Athlete Management System (Synced with Web Admin)
+description: MYBOD Personal Athlete Management System
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -9,10 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.1
-  shared_preferences: ^2.2.3
-  video_player: ^2.8.6
-  image_picker: ^1.1.2
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -21,5 +18,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/

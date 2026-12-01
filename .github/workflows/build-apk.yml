@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -34,9 +37,17 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Build Release APK
         working-directory: flutter_app
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/mybod-release.apk
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: MYBOD-release-apk
-          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
+          path: flutter_app/build/app/outputs/flutter-apk/mybod-release.apk
+      - name: Publish Direct Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: MYBOD Latest Android APK
+          files: flutter_app/build/app/outputs/flutter-apk/mybod-release.apk
