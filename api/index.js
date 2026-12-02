@@ -129,9 +129,17 @@ const VIDEO_CATALOG = {
 
 function applyGenderVideos(routines, gender = 'male') {
   const cat = VIDEO_CATALOG[gender === 'female' ? 'female' : 'male'];
+  const femalePhotos = {
+    'bicep-curls': 'assets/momo-bicep-curl.jpg',
+    'shoulder-press': 'assets/momo-shoulder-press.jpg',
+    'lateral-raise': 'assets/momo-side-raise.jpg'
+  };
   return (routines || []).map(r => {
     const entry = cat[r.id];
     const next = { ...r };
+    if (gender === 'female' && femalePhotos[r.id] && (!next.defaultPhoto || next.defaultPhoto.startsWith('assets/model-'))) {
+      next.defaultPhoto = femalePhotos[r.id];
+    }
     if (r.id === 'bicep-curls' && Array.isArray(next.modes) && !next.modes.includes('Reverse')) {
       next.modes = ['Dumbbell', 'Barbell', 'Reverse', 'Cable', 'Bodyweight'];
     }
