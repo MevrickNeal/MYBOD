@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 void main() {
@@ -31,15 +33,29 @@ class MyBodMobileShell extends StatefulWidget {
 }
 
 class _MyBodMobileShellState extends State<MyBodMobileShell> {
+  static const _notifyChannel = MethodChannel('com.mybod.athlete/notify');
   late final WebViewController _controller;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    _notifyChannel.invokeMethod('requestPermission').catchError((_) {});
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFF6F7F5))
+      ..addJavaScriptChannel(
+        'MYBODNativeNotify',
+        onMessageReceived: (JavaScriptMessage message) {
+          try {
+            final data = jsonDecode(message.message) as Map<String, dynamic>;
+            _notifyChannel.invokeMethod('showNotification', {
+              'title': (data['title'] ?? 'MYBOD').toString(),
+              'body': (data['body'] ?? '').toString(),
+            });
+          } catch (_) {}
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageFinished: (_) {

@@ -63,6 +63,8 @@ body.theme-momo .wb-bar.today {
 .mm-muscle.is-selected { fill: #DFF553; stroke: #171717; stroke-width: 4; }
 body.theme-momo .mm-muscle.is-hover { fill: #DDD6FE; stroke: #6D28D9; }
 body.theme-momo .mm-muscle.is-selected { fill: #6D28D9; stroke: #3B0764; }
+.btab-item { min-width: 0; padding: 4px 2px !important; }
+.btab-lbl { font-size: 9.5px !important; }
 
 * {
   box-sizing: border-box;

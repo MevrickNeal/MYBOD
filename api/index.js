@@ -599,7 +599,9 @@ module.exports = async (req, res) => {
       const targetUsers = auth.isAdmin
         ? Object.values(db.users)
         : Object.values(db.users).filter(u => u.id === auth.userId);
-      const peers = Object.values(db.users).map(u => ({ id: u.id, name: u.profile.name, gender: u.gender }));
+      const peers = Object.values(db.users).map(u => ({
+        id: u.id, name: u.profile.name, gender: u.gender, avatarUrl: u.profile.avatarUrl || ''
+      }));
       const users = targetUsers.map(u => {
         const dlogs = u.dailyLogs || {};
         const todayLog = dlogs[today] || {};
@@ -630,6 +632,7 @@ module.exports = async (req, res) => {
         return {
           id: u.id,
           name: u.profile.name,
+          avatarUrl: u.profile.avatarUrl || '',
           gender: u.gender,
           age: u.profile.age,
           phase: u.profile.phase,
@@ -933,6 +936,264 @@ module.exports = async (req, res) => {
         res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
         return res.end(fs.readFileSync(fpath));
       }
+    }
+
+    // ── HIS-HER (DATE PLANNER, GIFTS, PRIVATE VAULT, HYDRATION/MEAL CARE & CYCLE TRACKER) ──
+    function ensureHisHer(db) {
+      if (!db.hisHer) db.hisHer = {};
+      if (!Array.isArray(db.hisHer.dates)) db.hisHer.dates = [];
+      if (!db.hisHer.privateNotes) db.hisHer.privateNotes = {};
+      if (!db.hisHer.meals) db.hisHer.meals = {};
+      if (!db.hisHer.cycle) {
+        db.hisHer.cycle = {
+          lastPeriodStart: todayISO(),
+          cycleLength: 28,
+          periodLength: 5,
+          currentMood: 'Calm',
+          moodHistory: []
+        };
+      }
+      return db.hisHer;
+    }
+
+    if (pathname === '/api/his-her' && req.method === 'GET') {
+      const db = await readDB();
+      const hh = ensureHisHer(db);
+      const today = todayISO();
+      const uid = auth.isAdmin ? (parsedUrl.query.userId || 'lian').toLowerCase() : auth.userId;
+      const partnerId = uid === 'momo' ? 'lian' : 'momo';
+      const partner = db.users[partnerId] || null;
+      const partnerToday = (partner && partner.dailyLogs && partner.dailyLogs[today]) || {};
+      const visibleDates = hh.dates.map(d => {
+        if (d.type === 'surprise' && !d.revealed && d.creatorId !== uid && !auth.isAdmin) {
+          return {
+            id: d.id,
+            creatorId: d.creatorId,
+            partnerId: d.partnerId,
+            type: 'surprise',
+            revealed: false,
+            title: 'Surprise Date Planned 🎁',
+            dateStr: d.dateStr,
+            timeStr: d.timeStr,
+            attireOrBring: d.attireOrBring || '',
+            status: d.status || 'proposed',
+            createdAt: d.createdAt
+          };
+        }
+        return d;
+      });
+      return sendJSON(res, 200, {
+        dates: visibleDates,
+        privateNotes: (hh.privateNotes && hh.privateNotes[uid]) || [],
+        cycle: hh.cycle,
+        myMeals: (hh.meals[uid] && hh.meals[uid][today]) || { lunch: false, dinner: false },
+        partnerStatus: partner ? {
+          id: partner.id,
+          name: partner.profile.name,
+          gender: partner.gender,
+          avatarUrl: partner.profile.avatarUrl || '',
+          waterMl: Number(partnerToday.waterMl || 0),
+          dailyWaterTargetMl: Number(partner.profile.dailyWaterTargetMl || 2500),
+          calories: Number(partnerToday.calories || 0),
+          meals: (hh.meals[partnerId] && hh.meals[partnerId][today]) || { lunch: false, dinner: false }
+        } : null
+      });
+    }
+
+    if (pathname === '/api/his-her/dates' && req.method === 'POST') {
+      const db = await readDB();
+      const hh = ensureHisHer(db);
+      const body = await parseBody(req);
+      const creatorId = auth.isAdmin ? String(body.creatorId || 'lian').toLowerCase() : auth.userId;
+      const partnerId = creatorId === 'momo' ? 'lian' : 'momo';
+      const isSurprise = body.type === 'surprise';
+      const item = {
+        id: 'date_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        creatorId,
+        partnerId,
+        type: isSurprise ? 'surprise' : 'planned',
+        revealed: !isSurprise,
+        title: String(body.title || (isSurprise ? 'Surprise Date' : 'Date Plan')).trim(),
+        dateStr: String(body.dateStr || todayISO()),
+        timeStr: String(body.timeStr || '19:00'),
+        place: String(body.place || '').trim(),
+        plans: String(body.plans || '').trim(),
+        food: String(body.food || '').trim(),
+        attireOrBring: String(body.attireOrBring || '').trim(),
+        notes: String(body.notes || '').trim(),
+        gifts: Array.isArray(body.gifts) ? body.gifts : [],
+        status: 'proposed',
+        createdAt: new Date().toISOString()
+      };
+      hh.dates.unshift(item);
+
+      // Auto-push date proposal notification to partner
+      const creatorName = (db.users[creatorId] && db.users[creatorId].profile.name) || creatorId;
+      const notifText = isSurprise
+        ? `🎁 ${creatorName} planned a Surprise Date for you on ${item.dateStr} at ${item.timeStr}!`
+          + (item.attireOrBring ? ` What to bring/wear: ${item.attireOrBring}` : '')
+        : `💌 Date Proposal from ${creatorName}: "${item.title}" (${item.dateStr} ${item.timeStr})`
+          + (item.place ? ` • Place: ${item.place}` : '')
+          + (item.food ? ` • Food: ${item.food}` : '')
+          + (item.plans ? ` • Plan: ${item.plans}` : '')
+          + (item.attireOrBring ? ` • Bring: ${item.attireOrBring}` : '');
+      if (!Array.isArray(db.messages)) db.messages = [];
+      db.messages.push({
+        id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        senderId: creatorId,
+        receiverId: partnerId,
+        category: 'notification',
+        encrypted: false,
+        text: notifText,
+        mediaType: '', mediaUrl: '', mediaName: '', mediaSize: '', voiceDuration: '',
+        replyTo: null, reactions: {}, edited: false, status: 'sent',
+        createdAt: new Date().toISOString()
+      });
+      await writeDB(db);
+      return sendJSON(res, 201, { date: item });
+    }
+
+    const hhDateMatch = pathname.match(/^\/api\/his-her\/dates\/([a-z0-9_-]+)$/i);
+    if (hhDateMatch) {
+      const db = await readDB();
+      const hh = ensureHisHer(db);
+      const item = hh.dates.find(d => d.id === hhDateMatch[1]);
+      if (!item) return sendJSON(res, 404, { error: 'Date plan not found' });
+      if (req.method === 'PUT') {
+        const body = await parseBody(req);
+        if (body.revealed !== undefined && (auth.isAdmin || auth.userId === item.creatorId)) {
+          item.revealed = Boolean(body.revealed);
+        }
+        if (body.gifts !== undefined && (auth.isAdmin || auth.userId === item.creatorId)) {
+          item.gifts = body.gifts;
+        }
+        if (body.status) {
+          item.status = body.status;
+          const actorName = (db.users[auth.userId] && db.users[auth.userId].profile.name) || auth.userId;
+          const targetId = auth.userId === item.creatorId ? item.partnerId : item.creatorId;
+          if (!Array.isArray(db.messages)) db.messages = [];
+          db.messages.push({
+            id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            senderId: auth.userId, receiverId: targetId, category: 'notification',
+            encrypted: false,
+            text: `💕 ${actorName} marked date "${item.title}" as ${item.status}!`,
+            mediaType: '', mediaUrl: '', mediaName: '', mediaSize: '', voiceDuration: '',
+            replyTo: null, reactions: {}, edited: false, status: 'sent', createdAt: new Date().toISOString()
+          });
+        }
+        await writeDB(db);
+        return sendJSON(res, 200, { date: item });
+      }
+      if (req.method === 'DELETE') {
+        if (!auth.isAdmin && item.creatorId !== auth.userId) return sendJSON(res, 403, { error: 'Forbidden' });
+        hh.dates = hh.dates.filter(d => d.id !== item.id);
+        await writeDB(db);
+        return sendJSON(res, 200, { ok: true });
+      }
+    }
+
+    if (pathname === '/api/his-her/private' && req.method === 'POST') {
+      const db = await readDB();
+      const hh = ensureHisHer(db);
+      const body = await parseBody(req);
+      const uid = auth.userId;
+      if (!Array.isArray(hh.privateNotes[uid])) hh.privateNotes[uid] = [];
+      let imageUrl = '';
+      if (body.mediaBase64) {
+        const cleanB64 = String(body.mediaBase64).replace(/^data:[^;]+;base64,/, '');
+        const safeName = String(body.mediaName || 'private.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const fname = `${Date.now()}_priv_${safeName}`;
+        const ext = path.extname(fname).toLowerCase();
+        imageUrl = await saveMediaFile(db, fname, Buffer.from(cleanB64, 'base64'), MIME[ext] || 'image/jpeg');
+      }
+      const entry = {
+        id: 'priv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        dateStr: String(body.dateStr || todayISO()),
+        title: String(body.title || 'Private Note').trim(),
+        note: String(body.note || '').trim(),
+        imageUrl,
+        createdAt: new Date().toISOString()
+      };
+      hh.privateNotes[uid].unshift(entry);
+      await writeDB(db);
+      return sendJSON(res, 201, { entry });
+    }
+
+    const hhPrivMatch = pathname.match(/^\/api\/his-her\/private\/([a-z0-9_-]+)$/i);
+    if (hhPrivMatch && req.method === 'DELETE') {
+      const db = await readDB();
+      const hh = ensureHisHer(db);
+      const uid = auth.userId;
+      hh.privateNotes[uid] = (hh.privateNotes[uid] || []).filter(p => p.id !== hhPrivMatch[1]);
+      await writeDB(db);
+      return sendJSON(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/his-her/cycle' && req.method === 'PUT') {
+      const db = await readDB();
+      const hh = ensureHisHer(db);
+      const caller = db.users[auth.userId];
+      if (!auth.isAdmin && (!caller || caller.gender !== 'female')) {
+        return sendJSON(res, 403, { error: 'Cycle tracker is updated by Momo or Admin' });
+      }
+      const body = await parseBody(req);
+      if (body.lastPeriodStart) hh.cycle.lastPeriodStart = String(body.lastPeriodStart);
+      if (body.cycleLength) hh.cycle.cycleLength = Math.max(20, Math.min(45, Number(body.cycleLength)));
+      if (body.periodLength) hh.cycle.periodLength = Math.max(2, Math.min(10, Number(body.periodLength)));
+      if (body.currentMood) hh.cycle.currentMood = String(body.currentMood);
+      if (body.logEntry) {
+        const entry = {
+          date: String(body.logEntry.date || todayISO()),
+          mood: String(body.logEntry.mood || hh.cycle.currentMood || 'Calm'),
+          flow: String(body.logEntry.flow || 'None'),
+          pain: Number(body.logEntry.pain || 0),
+          note: String(body.logEntry.note || '').trim()
+        };
+        if (!Array.isArray(hh.cycle.moodHistory)) hh.cycle.moodHistory = [];
+        hh.cycle.moodHistory = [entry, ...hh.cycle.moodHistory.filter(x => x.date !== entry.date)].slice(0, 60);
+        hh.cycle.currentMood = entry.mood;
+      }
+      await writeDB(db);
+      return sendJSON(res, 200, { cycle: hh.cycle });
+    }
+
+    if (pathname === '/api/his-her/meals' && req.method === 'POST') {
+      const db = await readDB();
+      const hh = ensureHisHer(db);
+      const body = await parseBody(req);
+      const uid = auth.userId;
+      const today = todayISO();
+      if (!hh.meals[uid]) hh.meals[uid] = {};
+      if (!hh.meals[uid][today]) hh.meals[uid][today] = { lunch: false, dinner: false };
+      if (body.lunch !== undefined) hh.meals[uid][today].lunch = Boolean(body.lunch);
+      if (body.dinner !== undefined) hh.meals[uid][today].dinner = Boolean(body.dinner);
+      await writeDB(db);
+      return sendJSON(res, 200, { myMeals: hh.meals[uid][today] });
+    }
+
+    if (pathname === '/api/his-her/remind' && req.method === 'POST') {
+      const db = await readDB();
+      const body = await parseBody(req);
+      const senderId = auth.isAdmin ? String(body.senderId || 'lian').toLowerCase() : auth.userId;
+      const targetId = String(body.targetId || (senderId === 'momo' ? 'lian' : 'momo')).toLowerCase();
+      const kind = body.kind || 'water';
+      const senderName = (db.users[senderId] && db.users[senderId].profile.name) || senderId;
+      const presets = {
+        water: `💧 ${senderName} reminds you: Drink a glass of water right now!`,
+        lunch: `🥗 ${senderName} reminds you: Have you eaten lunch yet?`,
+        dinner: `🍽️ ${senderName} reminds you: Time for dinner — fuel up!`
+      };
+      const text = String(body.customText || presets[kind] || presets.water).trim();
+      if (!Array.isArray(db.messages)) db.messages = [];
+      const msg = {
+        id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        senderId, receiverId: targetId, category: 'notification', encrypted: false,
+        text, mediaType: '', mediaUrl: '', mediaName: '', mediaSize: '', voiceDuration: '',
+        replyTo: null, reactions: {}, edited: false, status: 'sent', createdAt: new Date().toISOString()
+      };
+      db.messages.push(msg);
+      await writeDB(db);
+      return sendJSON(res, 201, { message: msg });
     }
 
     const userMatch = pathname.match(/^\/api\/users\/([a-z0-9-]+)(\/sync)?$/i);

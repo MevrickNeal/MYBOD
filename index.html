@@ -475,6 +475,7 @@
           <button class="nav-item" onclick="setDeskTab('progress', this)"><i class="fa-solid fa-chart-line"></i> Progress</button>
           <button class="nav-item" onclick="setDeskTab('nutrition', this)"><i class="fa-solid fa-apple-whole"></i> Nutrition</button>
           <button class="nav-item" onclick="setDeskTab('couple', this)"><i class="fa-regular fa-calendar-check"></i> Plan Maker</button>
+          <button class="nav-item" onclick="setDeskTab('hisher', this)"><i class="fa-solid fa-heart"></i> His-Her</button>
           <button class="nav-item" onclick="setDeskTab('inbox', this)" style="justify-content:space-between;">
             <span><i class="fa-regular fa-comments" style="margin-right:10px;"></i>Messages</span>
             <span id="nav-msg-badge" class="msg-unread-dot" style="display:none;">0</span>
@@ -501,7 +502,8 @@
           <a href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="btn accent" style="padding:8px 14px;font-size:12.5px;border-radius:999px;">
             <i class="fa-solid fa-download"></i> Download APK
           </a>
-          <button class="btn" style="padding:8px 10px;border-radius:50%;" onclick="setDeskTab('inbox')" title="Notifications & Messages"><i class="fa-regular fa-bell"></i></button>
+          <button id="desk-notif-perm-btn" class="btn soft" style="padding:7px 11px;font-size:11.5px;border-radius:999px;" onclick="requestDeskNotifications()" title="Enable Push Notifications"><i class="fa-regular fa-bell"></i> Alerts</button>
+          <button class="btn" style="padding:8px 10px;border-radius:50%;" onclick="setDeskTab('inbox')" title="Notifications & Messages"><i class="fa-regular fa-comment-dots"></i></button>
           <div class="avatar-pill" style="cursor:pointer;" onclick="setDeskTab('settings')">
             <img id="top-avatar-img" src="/assets/model-bicep-curls.jpg" alt="Avatar" style="width:30px;height:30px;border-radius:50%;object-fit:cover;" />
             <span id="top-user-name">Lian</span>
@@ -812,7 +814,10 @@
       } catch { err.textContent = 'Connection error'; err.style.display = 'block'; }
     }
 
+    let _deskAlertTimer = null;
+
     function desktopLogout() {
+      clearInterval(_deskAlertTimer);
       localStorage.removeItem('mybod_desk_session');
       localStorage.removeItem('mybod_desk_cache');
       session = null;
@@ -826,6 +831,15 @@
       if (passInp) passInp.value = '';
     }
 
+    function applyDesktopAvatars() {
+      if (!session) return;
+      const isMomo = !session.isAdmin && (session.userId === 'momo' || session.gender === 'female');
+      const meObj = (overview && overview.users || []).find(u => u.id === session.userId);
+      const customAv = meObj && meObj.avatarUrl ? withAuthMedia(meObj.avatarUrl) : '';
+      const topAv = document.getElementById('top-avatar-img');
+      if (topAv) topAv.src = customAv || (isMomo ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png');
+    }
+
     async function enterDesktopWorkspace(forceNetwork = false) {
       if (!session || !session.token) { desktopLogout(); return; }
       const isMomo = !session.isAdmin && (session.userId === 'momo' || session.gender === 'female');
@@ -835,8 +849,7 @@
       document.getElementById('top-user-name').textContent = session.name;
       const brandEl = document.getElementById('side-brand-title');
       if (brandEl) brandEl.innerHTML = isMomo ? 'MOMO<span style="color:var(--accent);">.</span>' : 'MYBOD<span style="color:var(--accent);">.</span>';
-      const topAv = document.getElementById('top-avatar-img');
-      if (topAv) topAv.src = isMomo ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png';
+      applyDesktopAvatars();
       const sidePort = document.getElementById('side-portrait-img');
       if (sidePort) {
         sidePort.src = isMomo ? '/assets/Momo%20in%20Gym.png' : '/assets/Lian%20in%20Black%20Tank%20Top.png';
@@ -845,6 +858,8 @@
       document.getElementById('nav-admin-modules').style.display = session.isAdmin ? 'flex' : 'none';
       document.getElementById('nav-admin-users').style.display = session.isAdmin ? 'flex' : 'none';
       await loadOverview(forceNetwork);
+      applyDesktopAvatars();
+      startDeskNotifPoller();
     }
 
     async function loadOverview(forceNetwork = false) {
@@ -1282,8 +1297,20 @@
           </div>
         `;
       } else if (activeTab === 'settings') {
+        const curAv = me.avatarUrl ? withAuthMedia(me.avatarUrl) : (me.gender === 'female' ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png');
         el.innerHTML = `
           <h2 style="margin-bottom:14px;">${me.name}'s Profile &amp; Settings</h2>
+          <div class="card" style="max-width:680px;margin-bottom:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+            <img src="${curAv}" alt="${me.name}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);" />
+            <div style="flex:1;min-width:200px;">
+              <strong style="font-size:15px;">Profile Photo</strong>
+              <p class="sub" style="margin:2px 0 10px;">Updates your avatar across dashboard, messages, and mobile app.</p>
+              <label class="btn accent" style="cursor:pointer;">
+                <i class="fa-solid fa-camera"></i> Change Profile Photo
+                <input type="file" accept="image/*" style="display:none;" onchange="uploadDeskProfilePhoto('${me.id}', this)" />
+              </label>
+            </div>
+          </div>
           <div class="card" style="max-width:680px;">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
               <div><label class="sub">Name</label><input id="st-name" class="inp" value="${me.name}" /></div>
@@ -1298,6 +1325,8 @@
             <button class="btn accent" style="margin-top:8px;" onclick="saveDeskSettings('${me.id}')">Save Settings ✓</button>
           </div>
         `;
+      } else if (activeTab === 'hisher') {
+        renderDeskHisHer(el, me);
       } else if (activeTab === 'couple') {
         const days = ['MON','TUE','WED','THU','FRI','SAT','SUN'];
         el.innerHTML = `
@@ -1525,6 +1554,453 @@
       if (res.ok) { await loadOverview(true); alert('Couple plan saved to both Lian & Momo calendars'); }
     }
 
+    async function uploadDeskProfilePhoto(uid, input) {
+      const f = input.files?.[0];
+      if (!f) return;
+      const b64 = await compressImageDataUrl(f, 512, 0.85);
+      const up = await authFetch('/api/upload', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaBase64: b64, mediaName: `avatar_${uid}.jpg` })
+      });
+      const data = await up.json();
+      if (!data.url) return;
+      await authFetch(`/api/users/${uid}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile: { avatarUrl: data.url } })
+      });
+      await loadOverview(true);
+      applyDesktopAvatars();
+      alert('Profile photo updated!');
+    }
+
+    async function requestDeskNotifications() {
+      if (!('Notification' in window)) return alert('Desktop notifications are not supported in this browser.');
+      const perm = await Notification.requestPermission();
+      const btn = document.getElementById('desk-notif-perm-btn');
+      if (btn) btn.innerHTML = perm === 'granted' ? '<i class="fa-solid fa-bell"></i> Alerts On' : '<i class="fa-regular fa-bell-slash"></i> Blocked';
+      if (perm === 'granted') showDeskBrowserNotif('MYBOD Alerts Enabled', 'You will receive live chat, date plan, and hydration alerts.');
+    }
+
+    async function showDeskBrowserNotif(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          const reg = ('serviceWorker' in navigator) ? await navigator.serviceWorker.getRegistration() : null;
+          if (reg && reg.showNotification) {
+            await reg.showNotification(title, { body, icon: '/assets/AppLogo.jpeg', badge: '/assets/AppLogo.jpeg' });
+            return;
+          }
+          new Notification(title, { body, icon: '/assets/AppLogo.jpeg' });
+        } catch {}
+      }
+    }
+
+    function startDeskNotifPoller() {
+      clearInterval(_deskAlertTimer);
+      const poll = async () => {
+        if (!session || !session.token || session.isAdmin) return;
+        try {
+          const res = await authFetch(`/api/messages?userId=${encodeURIComponent(session.userId)}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const tot = (data.unreadChats || 0) + (data.unreadNotifications || 0);
+          const navBadge = document.getElementById('nav-msg-badge');
+          if (navBadge) { navBadge.textContent = tot; navBadge.style.display = tot > 0 ? 'inline-grid' : 'none'; }
+          const seenKey = `mybod_desk_notified_${session.userId}`;
+          const lastSeen = localStorage.getItem(seenKey) || '';
+          const incoming = (data.messages || []).filter(m => m.receiverId === session.userId && (m.createdAt || '') > lastSeen);
+          if (incoming.length) {
+            const latest = incoming[incoming.length - 1];
+            localStorage.setItem(seenKey, latest.createdAt || new Date().toISOString());
+            if (lastSeen) {
+              const txt = await e2eeDecryptText(latest.text || 'Sent an attachment');
+              const senderName = latest.senderId === 'momo' ? 'Momo' : (latest.senderId === 'lian' ? 'Lian' : latest.senderId);
+              const title = latest.category === 'notification' ? 'MYBOD • His-Her Alert' : `💬 ${senderName}`;
+              showDeskBrowserNotif(title, txt);
+            }
+          } else if (!lastSeen && (data.messages || []).length) {
+            const last = data.messages[data.messages.length - 1];
+            localStorage.setItem(seenKey, last.createdAt || new Date().toISOString());
+          }
+        } catch {}
+      };
+      poll();
+      _deskAlertTimer = setInterval(poll, 4500);
+    }
+
+    // ── HIS-HER (DATE PLANNER, GIFTS, PRIVATE VAULT, HYDRATION CARE & CYCLE TRACKER) ──
+    let hhState = null;
+    let hhSubTab = 'dates'; // 'dates' | 'cycle' | 'private'
+    let hhCalOffset = 0;
+    let hhStagedGifts = [];
+
+    function computeCycleSummary(cycle) {
+      const start = new Date((cycle?.lastPeriodStart || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
+      const len = Number(cycle?.cycleLength || 28);
+      const pLen = Number(cycle?.periodLength || 5);
+      const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00');
+      const diffDays = Math.floor((today - start) / 86400000);
+      const cycleDay = ((diffDays % len) + len) % len + 1;
+      const daysUntilNext = len - cycleDay + 1;
+      let phase = 'Follicular', tip = 'Energy rising — great time for strength sessions & dates.';
+      if (cycleDay <= pLen) {
+        phase = 'Menstrual'; tip = 'Period days — extra hydration, warmth, rest & gentle care.';
+      } else if (cycleDay >= len - 16 && cycleDay <= len - 12) {
+        phase = 'Ovulation'; tip = 'Peak energy & mood — ideal for energetic workouts & active dates.';
+      } else if (cycleDay > len - 12) {
+        phase = 'Luteal'; tip = 'PMS / luteal care — magnesium, sweet treats, calm evening walk.';
+      }
+      return { start, len, pLen, cycleDay, daysUntilNext, phase, tip };
+    }
+
+    function buildWellbeingCalendarHTML(cycle, dates, monthOffset = 0) {
+      const now = new Date();
+      const viewDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      const y = viewDate.getFullYear(), m = viewDate.getMonth();
+      const firstDow = (viewDate.getDay() + 6) % 7; // Mon=0..Sun=6
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const monthName = viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const info = computeCycleSummary(cycle);
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const moodMap = new Map((cycle?.moodHistory || []).map(x => [x.date, x]));
+      const dateMap = new Map();
+      (dates || []).forEach(d => { if (d.dateStr) dateMap.set(d.dateStr, d); });
+
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push('<div></div>');
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const cur = new Date(iso + 'T00:00:00');
+        const diff = Math.floor((cur - info.start) / 86400000);
+        const cDay = ((diff % info.len) + info.len) % info.len + 1;
+        const isPeriod = cDay <= info.pLen;
+        const isFertile = cDay >= info.len - 16 && cDay <= info.len - 12;
+        const hasDate = dateMap.get(iso);
+        const moodLog = moodMap.get(iso);
+        let bg = 'var(--bg)', bd = 'var(--line)', col = 'var(--ink)';
+        if (isPeriod) { bg = '#FFE4E6'; bd = '#FDA4AF'; col = '#BE123C'; }
+        else if (isFertile) { bg = '#EDE9FE'; bd = '#C4B5FD'; col = '#5B21B6'; }
+        if (iso === todayIso) bd = 'var(--ink)';
+        cells.push(`
+          <div style="background:${bg};border:1.5px solid ${bd};border-radius:10px;padding:6px 4px;min-height:54px;text-align:center;color:${col};font-size:11.5px;position:relative;">
+            <div style="font-weight:${iso===todayIso?'800':'600'};">${day}</div>
+            <div style="font-size:9.5px;margin-top:2px;">
+              ${isPeriod ? '🩸' : (isFertile ? '✨' : '')}
+              ${hasDate ? (hasDate.type === 'surprise' ? '🎁' : '💌') : ''}
+            </div>
+            ${moodLog ? `<div style="font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(moodLog.mood)}</div>` : ''}
+          </div>
+        `);
+      }
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <button class="btn soft" style="padding:5px 10px;" onclick="hhCalOffset--;renderDeskHisHer(document.getElementById('desk-content'),null,false)">←</button>
+          <strong>${monthName} • Wellbeing &amp; Date Calendar</strong>
+          <button class="btn soft" style="padding:5px 10px;" onclick="hhCalOffset++;renderDeskHisHer(document.getElementById('desk-content'),null,false)">→</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:6px;">
+          <div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div><div>SUN</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">${cells.join('')}</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--muted);">
+          <span>🩸 Period Days</span><span>✨ Ovulation / Fertile</span><span>💌 Planned Date</span><span>🎁 Surprise Date</span>
+        </div>
+      `;
+    }
+
+    async function renderDeskHisHer(el, me, fetchFresh = true) {
+      if (!el) return;
+      const uid = session.isAdmin ? selectedAdminDashUserId : session.userId;
+      if (fetchFresh || !hhState) {
+        el.innerHTML = '<div class="card"><div class="sub">Loading His-Her workspace...</div></div>';
+        const res = await authFetch(`/api/his-her?userId=${encodeURIComponent(uid)}`);
+        hhState = await res.json();
+      }
+      const p = hhState.partnerStatus || { id: uid === 'momo' ? 'lian' : 'momo', name: uid === 'momo' ? 'Lian' : 'Momo', waterMl: 0, dailyWaterTargetMl: 2500, meals: {} };
+      const waterPct = Math.min(100, Math.round(((p.waterMl || 0) / Math.max(1, p.dailyWaterTargetMl || 2500)) * 100));
+      const myMeals = hhState.myMeals || { lunch: false, dinner: false };
+      const cycle = hhState.cycle || {};
+      const cycInfo = computeCycleSummary(cycle);
+      const isFemale = session.isAdmin || uid === 'momo' || (me && me.gender === 'female');
+
+      el.innerHTML = `
+        <div class="greet-row">
+          <div>
+            <h1 style="font-size:26px;font-weight:800;">His-Her 💕</h1>
+            <p class="sub">Date planner, gift links, hydration/meal care, shared cycle wellbeing, and private personal vault.</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn ${hhSubTab==='dates'?'accent':''}" onclick="hhSubTab='dates';renderDeskHisHer(document.getElementById('desk-content'),null,false)">Date Planner &amp; Gifts</button>
+            <button class="btn ${hhSubTab==='cycle'?'accent':''}" onclick="hhSubTab='cycle';renderDeskHisHer(document.getElementById('desk-content'),null,false)">Wellbeing &amp; Cycle</button>
+            <button class="btn ${hhSubTab==='private'?'accent':''}" onclick="hhSubTab='private';renderDeskHisHer(document.getElementById('desk-content'),null,false)"><i class="fa-solid fa-lock"></i> My Private Vault</button>
+          </div>
+        </div>
+
+        <!-- Partner Live Hydration & Meal Care Bar -->
+        <div class="card" style="margin-bottom:16px;display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:center;">
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+              <img src="${p.avatarUrl ? withAuthMedia(p.avatarUrl) : (p.id==='momo'?'/assets/momo-card.jpg':'/assets/Lian%20in%20Black%20Tank%20Top.png')}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid var(--line);" />
+              <div>
+                <strong>${p.name}'s Care Today</strong>
+                <div class="sub">Water: <strong>${p.waterMl} / ${p.dailyWaterTargetMl} ml</strong> (${waterPct}%) • Lunch ${p.meals?.lunch ? '✓' : 'Pending'} • Dinner ${p.meals?.dinner ? '✓' : 'Pending'}</div>
+              </div>
+            </div>
+            <div style="height:8px;background:var(--bg);border-radius:999px;overflow:hidden;border:1px solid var(--line);">
+              <div style="height:100%;width:${waterPct}%;background:var(--accent);transition:width .25s;"></div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+              <button class="btn soft" style="padding:6px 10px;font-size:11.5px;" onclick="sendPartnerReminder('${p.id}','water')">💧 Remind Water</button>
+              <button class="btn soft" style="padding:6px 10px;font-size:11.5px;" onclick="sendPartnerReminder('${p.id}','lunch')">🥗 Lunch Reminder</button>
+              <button class="btn soft" style="padding:6px 10px;font-size:11.5px;" onclick="sendPartnerReminder('${p.id}','dinner')">🍽️ Dinner Reminder</button>
+            </div>
+          </div>
+          <div style="border-left:1px solid var(--line);padding-left:16px;">
+            <strong style="font-size:13px;">My Meal Check-In &amp; Momo Cycle Status</strong>
+            <div style="display:flex;gap:8px;margin:8px 0;">
+              <button class="btn ${myMeals.lunch?'accent':''}" style="flex:1;padding:7px;" onclick="toggleMyMeal('lunch',${!myMeals.lunch})">${myMeals.lunch?'✓ Lunch Eaten':'Mark Lunch'}</button>
+              <button class="btn ${myMeals.dinner?'accent':''}" style="flex:1;padding:7px;" onclick="toggleMyMeal('dinner',${!myMeals.dinner})">${myMeals.dinner?'✓ Dinner Eaten':'Mark Dinner'}</button>
+            </div>
+            <div style="background:var(--accent-soft);padding:8px 10px;border-radius:10px;font-size:12px;">
+              🩸 <strong>Momo's Cycle Day ${cycInfo.cycleDay}:</strong> ${cycInfo.phase} • Mood: <strong>${escHtml(cycle.currentMood||'Calm')}</strong> (${cycInfo.daysUntilNext}d to next)
+            </div>
+          </div>
+        </div>
+
+        ${hhSubTab === 'dates' ? `
+          <div style="display:grid;grid-template-columns:1fr 1.15fr;gap:16px;">
+            <div class="card">
+              <h3 style="margin-bottom:10px;">Plan a Date &amp; Gift Ideas</h3>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                <select id="hh-d-type" class="inp" style="margin:0;">
+                  <option value="planned">💌 Planned Date (Sends Proposal Alert)</option>
+                  <option value="surprise">🎁 Surprise Date (Hides Spot &amp; Gifts!)</option>
+                </select>
+                <input id="hh-d-title" class="inp" placeholder="Date Title (e.g. Rooftop Dinner)" style="margin:0;" />
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <input id="hh-d-date" type="date" class="inp" value="${new Date().toISOString().slice(0,10)}" />
+                <input id="hh-d-time" type="time" class="inp" value="19:30" />
+              </div>
+              <input id="hh-d-place" class="inp" placeholder="Place / Location" />
+              <input id="hh-d-food" class="inp" placeholder="Food / Restaurant / Menu" />
+              <input id="hh-d-bring" class="inp" placeholder="Dress code / Things to bring" />
+              <textarea id="hh-d-plans" class="inp" rows="2" placeholder="Date plans &amp; timeline..."></textarea>
+              <textarea id="hh-d-notes" class="inp" rows="2" placeholder="Private/Date notes..."></textarea>
+
+              <div style="background:var(--bg);padding:10px;border-radius:12px;margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <strong style="font-size:12.5px;">🎁 Gift Ideas &amp; Links</strong>
+                  <button type="button" class="btn soft" style="padding:3px 9px;font-size:11px;" onclick="addStagedGift()">+ Add Gift</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <input id="hh-g-name" class="inp" style="margin:0;padding:7px;" placeholder="Gift name" />
+                  <input id="hh-g-url" class="inp" style="margin:0;padding:7px;" placeholder="https:// link to buy" />
+                </div>
+                <div id="hh-g-list" style="margin-top:6px;font-size:12px;">
+                  ${hhStagedGifts.map((g, idx) => `<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>• ${escHtml(g.title)}</span><button class="btn" style="padding:1px 6px;" onclick="hhStagedGifts.splice(${idx},1);renderDeskHisHer(document.getElementById('desk-content'),null,false)">✕</button></div>`).join('')}
+                </div>
+              </div>
+              <button class="btn accent" style="width:100%;" onclick="saveHisHerDate()">Save &amp; Notify Partner →</button>
+            </div>
+
+            <div class="card">
+              <h3 style="margin-bottom:10px;">Upcoming &amp; Surprise Dates (${(hhState.dates||[]).length})</h3>
+              <div style="display:flex;flex-direction:column;gap:10px;max-height:580px;overflow-y:auto;">
+                ${(hhState.dates||[]).length ? (hhState.dates||[]).map(d => {
+                  const isCreator = d.creatorId === uid || session.isAdmin;
+                  const hiddenSurprise = d.type === 'surprise' && !d.revealed && !isCreator;
+                  return `
+                    <div style="padding:12px;border-radius:14px;background:var(--bg);border:1px solid var(--line);">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <strong>${d.type==='surprise'?'🎁 ':'💌 '}${escHtml(d.title)}</strong>
+                        <span class="badge accent">${d.dateStr} • ${d.timeStr}</span>
+                      </div>
+                      <div class="sub" style="margin-top:4px;">By ${d.creatorId} • Status: <strong>${d.status}</strong></div>
+                      ${hiddenSurprise
+                        ? `<div class="sub" style="margin-top:6px;">🔒 Secret location, food &amp; gifts locked until reveal.${d.attireOrBring ? `<br><strong>Bring / Wear:</strong> ${escHtml(d.attireOrBring)}` : ''}</div>`
+                        : `<div style="font-size:12.5px;margin-top:6px;line-height:1.5;">
+                            ${d.place ? `<div>📍 <strong>Place:</strong> ${escHtml(d.place)}</div>` : ''}
+                            ${d.food ? `<div>🍽️ <strong>Food:</strong> ${escHtml(d.food)}</div>` : ''}
+                            ${d.attireOrBring ? `<div>🎒 <strong>Bring/Dress:</strong> ${escHtml(d.attireOrBring)}</div>` : ''}
+                            ${d.plans ? `<div>📝 <strong>Plans:</strong> ${escHtml(d.plans)}</div>` : ''}
+                            ${d.notes ? `<div class="sub">Note: ${escHtml(d.notes)}</div>` : ''}
+                            ${(d.gifts||[]).length ? `<div style="margin-top:6px;"><strong>Gifts:</strong> ${(d.gifts||[]).map(g => g.url ? `<a href="${escHtml(g.url)}" target="_blank" style="color:var(--ink);font-weight:700;margin-right:8px;">🎁 ${escHtml(g.title)} ↗</a>` : `<span style="margin-right:8px;">🎁 ${escHtml(g.title)}</span>`).join('')}</div>` : ''}
+                           </div>`
+                      }
+                      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                        ${!isCreator && d.status === 'proposed' ? `<button class="btn accent" style="padding:4px 10px;font-size:11px;" onclick="hhDateAction('${d.id}',{status:'accepted'})">Accept 💕</button>` : ''}
+                        ${isCreator && d.type === 'surprise' && !d.revealed ? `<button class="btn soft" style="padding:4px 10px;font-size:11px;" onclick="hhDateAction('${d.id}',{revealed:true})">Reveal Surprise 🎁</button>` : ''}
+                        ${isCreator ? `<button class="btn danger" style="padding:4px 10px;font-size:11px;" onclick="deleteHisHerDate('${d.id}')">Delete</button>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('') : '<div class="sub">No dates planned yet. Create a Surprise or Planned date!</div>'}
+              </div>
+            </div>
+          </div>
+        ` : (hhSubTab === 'cycle' ? `
+          <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:16px;">
+            <div class="card">
+              ${buildWellbeingCalendarHTML(cycle, hhState.dates, hhCalOffset)}
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:8px;">Menstrual Cycle &amp; Period Mood Tracker</h3>
+              <div style="background:var(--accent-soft);padding:12px;border-radius:12px;margin-bottom:12px;">
+                <div style="font-weight:800;font-size:15px;">Cycle Day ${cycInfo.cycleDay} • ${cycInfo.phase} Phase</div>
+                <div class="sub" style="margin-top:3px;">Current Mood: <strong>${escHtml(cycle.currentMood||'Calm')}</strong> • Next period in <strong>${cycInfo.daysUntilNext} days</strong></div>
+                <div style="font-size:12px;margin-top:6px;">💡 ${cycInfo.tip}</div>
+              </div>
+              ${isFemale ? `
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+                  <div><label class="sub">Last Period Start</label><input id="cyc-start" type="date" class="inp" value="${cycle.lastPeriodStart||''}" /></div>
+                  <div><label class="sub">Cycle (days)</label><input id="cyc-len" type="number" class="inp" value="${cycle.cycleLength||28}" /></div>
+                  <div><label class="sub">Period (days)</label><input id="cyc-plen" type="number" class="inp" value="${cycle.periodLength||5}" /></div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                  <div>
+                    <label class="sub">Today's Mood</label>
+                    <select id="cyc-mood" class="inp">
+                      ${['Happy','Calm','Sensitive','Tired','Crampy','Bloated','Energetic','Need Hugs'].map(m => `<option ${cycle.currentMood===m?'selected':''}>${m}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="sub">Flow</label>
+                    <select id="cyc-flow" class="inp"><option>None</option><option>Light</option><option>Medium</option><option>Heavy</option></select>
+                  </div>
+                </div>
+                <input id="cyc-note" class="inp" placeholder="Symptoms / mood note for Lian &amp; wellbeing log..." />
+                <button class="btn accent" style="width:100%;" onclick="saveHisHerCycle()">Save Cycle &amp; Mood ✓</button>
+              ` : `<div class="sub">Live shared cycle &amp; mood view from Momo (updates automatically).</div>`}
+              <h4 style="margin:14px 0 6px;font-size:12.5px;">Recent Mood &amp; Cycle Logs</h4>
+              <div style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;">
+                ${(cycle.moodHistory||[]).length ? (cycle.moodHistory||[]).map(h => `
+                  <div style="padding:7px 10px;background:var(--bg);border-radius:8px;font-size:12px;">
+                    <strong>${h.date}</strong> • Mood: <strong>${escHtml(h.mood)}</strong> • Flow: ${escHtml(h.flow)} ${h.note ? `<div class="sub">${escHtml(h.note)}</div>` : ''}
+                  </div>
+                `).join('') : '<div class="sub">No daily mood logs yet.</div>'}
+              </div>
+            </div>
+          </div>
+        ` : `
+          <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:16px;">
+            <div class="card">
+              <h3><i class="fa-solid fa-lock"></i> My Private Calendar, Notes &amp; Images</h3>
+              <p class="sub" style="margin:4px 0 12px;">Visible ONLY to your account (${session.name}). Partner cannot see these notes or images.</p>
+              <input id="priv-date" type="date" class="inp" value="${new Date().toISOString().slice(0,10)}" />
+              <input id="priv-title" class="inp" placeholder="Note or calendar event title" />
+              <textarea id="priv-note" class="inp" rows="3" placeholder="Private personal notes..."></textarea>
+              <label class="sub" style="display:block;margin-bottom:6px;">Optional Private Photo:</label>
+              <input id="priv-img" type="file" accept="image/*" style="margin-bottom:12px;" />
+              <button class="btn accent" style="width:100%;" onclick="saveHisHerPrivate()">Save to My Private Vault 🔒</button>
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:10px;">My Private Entries (${(hhState.privateNotes||[]).length})</h3>
+              <div style="display:flex;flex-direction:column;gap:10px;max-height:460px;overflow-y:auto;">
+                ${(hhState.privateNotes||[]).length ? (hhState.privateNotes||[]).map(n => `
+                  <div style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong>${escHtml(n.title)}</strong>
+                      <span class="badge">${n.dateStr}</span>
+                    </div>
+                    ${n.note ? `<p style="font-size:12.5px;margin-top:5px;">${escHtml(n.note)}</p>` : ''}
+                    ${n.imageUrl ? `<img src="${withAuthMedia(n.imageUrl)}" style="max-width:200px;border-radius:10px;margin-top:8px;display:block;cursor:pointer;" onclick="openMsgPreview('${escHtml(n.title)}','${withAuthMedia(n.imageUrl)}','image')" />` : ''}
+                    <button class="btn danger" style="padding:4px 8px;font-size:11px;margin-top:8px;" onclick="delHisHerPrivate('${n.id}')">Delete</button>
+                  </div>
+                `).join('') : '<div class="sub">No private entries yet.</div>'}
+              </div>
+            </div>
+          </div>
+        `)}
+      `;
+    }
+
+    function addStagedGift() {
+      const t = document.getElementById('hh-g-name')?.value.trim();
+      const u = document.getElementById('hh-g-url')?.value.trim();
+      if (!t) return;
+      hhStagedGifts.push({ title: t, url: u || '', bought: false });
+      document.getElementById('hh-g-name').value = '';
+      document.getElementById('hh-g-url').value = '';
+      renderDeskHisHer(document.getElementById('desk-content'), null, false);
+    }
+
+    async function saveHisHerDate() {
+      const gName = document.getElementById('hh-g-name')?.value.trim();
+      const gUrl = document.getElementById('hh-g-url')?.value.trim();
+      if (gName) hhStagedGifts.push({ title: gName, url: gUrl || '', bought: false });
+      const payload = {
+        type: document.getElementById('hh-d-type').value,
+        title: document.getElementById('hh-d-title').value.trim(),
+        dateStr: document.getElementById('hh-d-date').value,
+        timeStr: document.getElementById('hh-d-time').value,
+        place: document.getElementById('hh-d-place').value.trim(),
+        food: document.getElementById('hh-d-food').value.trim(),
+        attireOrBring: document.getElementById('hh-d-bring').value.trim(),
+        plans: document.getElementById('hh-d-plans').value.trim(),
+        notes: document.getElementById('hh-d-notes').value.trim(),
+        gifts: hhStagedGifts
+      };
+      const res = await authFetch('/api/his-her/dates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (res.ok) { hhStagedGifts = []; await renderDeskHisHer(document.getElementById('desk-content'), null, true); alert('Date plan saved & partner notified!'); }
+    }
+
+    async function hhDateAction(id, patch) {
+      await authFetch(`/api/his-her/dates/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+      await renderDeskHisHer(document.getElementById('desk-content'), null, true);
+    }
+
+    async function deleteHisHerDate(id) {
+      if (!confirm('Delete this date plan?')) return;
+      await authFetch(`/api/his-her/dates/${id}`, { method: 'DELETE' });
+      await renderDeskHisHer(document.getElementById('desk-content'), null, true);
+    }
+
+    async function saveHisHerPrivate() {
+      const f = document.getElementById('priv-img')?.files?.[0];
+      const b64 = f ? await compressImageDataUrl(f, 1280, 0.8) : '';
+      const payload = {
+        dateStr: document.getElementById('priv-date').value,
+        title: document.getElementById('priv-title').value.trim() || 'Private Note',
+        note: document.getElementById('priv-note').value.trim(),
+        mediaBase64: b64,
+        mediaName: f ? f.name : ''
+      };
+      const res = await authFetch('/api/his-her/private', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (res.ok) await renderDeskHisHer(document.getElementById('desk-content'), null, true);
+    }
+
+    async function delHisHerPrivate(id) {
+      await authFetch(`/api/his-her/private/${id}`, { method: 'DELETE' });
+      await renderDeskHisHer(document.getElementById('desk-content'), null, true);
+    }
+
+    async function saveHisHerCycle() {
+      const payload = {
+        lastPeriodStart: document.getElementById('cyc-start').value,
+        cycleLength: +document.getElementById('cyc-len').value || 28,
+        periodLength: +document.getElementById('cyc-plen').value || 5,
+        currentMood: document.getElementById('cyc-mood').value,
+        logEntry: {
+          date: new Date().toISOString().slice(0, 10),
+          mood: document.getElementById('cyc-mood').value,
+          flow: document.getElementById('cyc-flow').value,
+          note: document.getElementById('cyc-note').value.trim()
+        }
+      };
+      const res = await authFetch('/api/his-her/cycle', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (res.ok) { await renderDeskHisHer(document.getElementById('desk-content'), null, true); alert('Cycle & mood updated!'); }
+    }
+
+    async function toggleMyMeal(meal, done) {
+      await authFetch('/api/his-her/meals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [meal]: done }) });
+      await renderDeskHisHer(document.getElementById('desk-content'), null, true);
+    }
+
+    async function sendPartnerReminder(targetId, kind) {
+      const res = await authFetch('/api/his-her/remind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targetId, kind }) });
+      if (res.ok) alert(`Sent ${kind} reminder push notification to ${targetId}!`);
+    }
+
     let msgTabFilter = 'all'; // 'all' | 'chats' | 'notifications'
     let msgPeerId = null;
     let msgQuery = '';
@@ -1537,7 +2013,11 @@
     let msgRecStart = 0;
 
     function getMsgAvatars() {
-      return { lian: '/assets/Lian%20in%20Black%20Tank%20Top.png', momo: '/assets/momo-card.jpg', admin: '/assets/AppLogo.jpeg' };
+      const map = { lian: '/assets/Lian%20in%20Black%20Tank%20Top.png', momo: '/assets/momo-card.jpg', admin: '/assets/AppLogo.jpeg' };
+      (overview && overview.peers || []).forEach(p => {
+        if (p.avatarUrl) map[p.id] = withAuthMedia(p.avatarUrl);
+      });
+      return map;
     }
 
     function fmtBytes(b) {

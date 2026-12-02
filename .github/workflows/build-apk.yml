@@ -27,13 +27,7 @@ jobs:
           rm -rf android
           flutter create --platforms=android --org com.mybod.athlete --project-name mybod_athlete .
           rm -f test/widget_test.dart
-          python3 -c '
-          p = "android/app/src/main/AndroidManifest.xml"
-          s = open(p).read()
-          s = s.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1)
-          s = s.replace("android:label=\"mybod_athlete\"", "android:label=\"MYBOD\" android:usesCleartextTraffic=\"true\"", 1)
-          open(p, "w").write(s)
-          '
+          python3 ../.github/scripts/patch_android.py
           pip3 install --quiet Pillow
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           python3 -c '
