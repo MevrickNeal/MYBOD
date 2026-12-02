@@ -975,10 +975,10 @@ function renderHomeTab(area) {
 
     <!-- Hero Greeting + Portrait -->
     ${(_latestServerInfo && _latestServerInfo.version && _latestServerInfo.version !== (localStorage.getItem('mybod_installed_ver') || MYBOD_CLIENT_VERSION))
-      ? `<div onclick="checkAndUpdateApp()" style="background:#171717;color:#DFF553;padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>🚀 New Version v${_latestServerInfo.version} Available — Tap to Update</span><i class="fa-solid fa-cloud-arrow-down"></i></div>`
+      ? `<div onclick="checkAndUpdateApp()" style="background:var(--accent-lime);color:var(--accent-ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>🚀 New Version v${_latestServerInfo.version} Available — Tap to Update</span><i class="fa-solid fa-cloud-arrow-down"></i></div>`
       : ''}
     ${(/iPhone|iPad|iPod/i.test(navigator.userAgent) && !(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone))
-      ? `<div onclick="openSheet('ios_install')" style="background:var(--accent-lime);color:var(--ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>📱 Add MYBOD to iPhone 15 Home Screen for App Mode &amp; Push</span><i class="fa-solid fa-chevron-right"></i></div>`
+      ? `<div onclick="openSheet('ios_install')" style="background:var(--accent-soft);color:var(--accent-soft-ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>📱 Add MYBOD to iPhone 15 Home Screen for App Mode &amp; Push</span><i class="fa-solid fa-chevron-right"></i></div>`
       : ''}
     <div class="home-hero-block">
       <div class="home-hero-copy">
@@ -1033,7 +1033,7 @@ function renderHomeTab(area) {
           <div style="position:relative;width:76px;height:76px;display:flex;align-items:center;justify-content:center;">
             <svg width="76" height="76" viewBox="0 0 76 76" style="transform:rotate(-90deg);">
               <circle cx="38" cy="38" r="34" fill="none" stroke="#ECECE8" stroke-width="7" />
-              <circle cx="38" cy="38" r="34" fill="none" stroke="#C7EE30" stroke-width="7" stroke-linecap="round"
+              <circle cx="38" cy="38" r="34" fill="none" stroke="var(--accent-strong)" stroke-width="7" stroke-linecap="round"
                       stroke-dasharray="${ringCirc}" stroke-dashoffset="${ringOffset}" />
             </svg>
             <strong style="position:absolute;font-size:16px;">${goalPct}%</strong>
@@ -1116,11 +1116,11 @@ function renderHomeTab(area) {
           <span style="font-size:11px;font-weight:600;color:#16A34A;">${weightDelta >= 0 ? '↑' : '↓'} ${Math.abs(weightDelta)} kg</span>
         </div>
         <svg viewBox="0 0 140 42" style="width:100%;height:42px;margin-top:4px;">
-          <polyline fill="none" stroke="#C7EE30" stroke-width="2.5" stroke-linecap="round" points="${sparkPts}" />
+          <polyline fill="none" stroke="var(--accent-strong)" stroke-width="2.5" stroke-linecap="round" points="${sparkPts}" />
           ${wVals.map((v, i) => {
             const x = 10 + (i / Math.max(1, wVals.length - 1)) * 120;
             const y = 34 - ((v - wMin) / (wMax - wMin || 1)) * 24;
-            return `<circle cx="${x}" cy="${y}" r="3.5" fill="#FFFFFF" stroke="#9EC818" stroke-width="2" />`;
+            return `<circle cx="${x}" cy="${y}" r="3.5" fill="#FFFFFF" stroke="var(--accent-strong)" stroke-width="2" />`;
           }).join('')}
         </svg>
       </div>
@@ -1178,7 +1178,7 @@ function renderSettingsTab(area) {
       <div style="flex:1;">
         <div style="font-weight:700;font-size:14px;">${state.profile.name}</div>
         <div style="font-size:11.5px;color:#6E6E6A;margin:2px 0 8px;">Update profile photo for mobile &amp; desktop</div>
-        <label class="mini-pill-btn" style="background:var(--accent-lime);color:var(--ink);display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+        <label class="mini-pill-btn" style="background:var(--accent-lime);color:var(--accent-ink);padding:8px 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
           <i class="fa-solid fa-camera"></i> Change Photo
           <input type="file" accept="image/*" style="display:none;" onchange="uploadMobileProfilePhoto(this)" />
         </label>
@@ -1187,9 +1187,9 @@ function renderSettingsTab(area) {
 
     <span class="mybod-section-lbl">Personalization</span>
     <div class="mybod-row" onclick="checkAndUpdateApp()">
-      <div class="mybod-row-icon" style="background:#ECF8B4;color:#171717;"><i class="fa-solid fa-cloud-arrow-down"></i></div>
+      <div class="mybod-row-icon" style="background:var(--accent-soft);color:var(--accent-soft-ink);"><i class="fa-solid fa-cloud-arrow-down"></i></div>
       <div class="mybod-row-body">
-        <div class="mybod-row-title">Download Latest Version <span id="mob-upd-badge" style="font-size:10px;padding:2px 6px;border-radius:999px;background:var(--accent-lime);margin-left:4px;display:none;">NEW</span></div>
+        <div class="mybod-row-title">Download Latest Version <span id="mob-upd-badge" style="font-size:10px;padding:2px 6px;border-radius:999px;background:var(--accent-lime);color:var(--accent-ink);margin-left:4px;display:none;">NEW</span></div>
         <div class="mybod-row-sub" id="mob-ver-sub">Version ${MYBOD_CLIENT_VERSION} • Tap to update app or APK</div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
@@ -1454,7 +1454,7 @@ function renderProgressivePlanCard() {
           const isSel = schedIdx === selIdx;
           return `
             <button class="filter-pill ${isSel ? 'active' : ''}"
-                    style="padding:5px 10px;font-size:11px;${isSel ? 'background:#171717;color:#DFF553;' : ''}"
+                    style="padding:5px 10px;font-size:11px;${isSel ? 'background:var(--accent-lime);color:var(--accent-ink);' : ''}"
                     onclick="ui.selectedDayIdx=${schedIdx};ui.routinesView='date';renderActiveTab()">${sched.day} ${dateTxt} • ${sched.tag}</button>
           `;
         }).join('')}
@@ -1472,8 +1472,8 @@ function renderProgressivePlanCard() {
                 <div style="font-size:11px;color:var(--text-secondary);">${curTxt} • ${rec.note}</div>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                <span class="sc-badge" style="font-size:10px;${rec.canApply ? 'background:var(--accent-lime);color:#171717;font-weight:600;' : ''}">${rec.badge}</span>
-                ${rec.canApply ? `<button class="mini-pill-btn" style="padding:4px 9px;font-size:10px;background:#171717;color:#DFF553;" onclick="event.stopPropagation();applyProgressiveOverload('${ex.id}')">Apply</button>` : ''}
+                <span class="sc-badge" style="font-size:10px;${rec.canApply ? 'background:var(--accent-soft);color:var(--accent-soft-ink);font-weight:700;' : ''}">${rec.badge}</span>
+                ${rec.canApply ? `<button class="mini-pill-btn" style="padding:4px 9px;font-size:10px;background:var(--accent-lime);color:var(--accent-ink);" onclick="event.stopPropagation();applyProgressiveOverload('${ex.id}')">Apply</button>` : ''}
               </div>
             </div>
           `;
@@ -1696,7 +1696,7 @@ function renderSleepTrackerCard() {
   const avgSleep = logged.length ? +(logged.reduce((a, b) => a + b.hrs, 0) / logged.length).toFixed(1) : 0;
   const statusLbl = log.sleepHrs >= 7.5 ? 'Optimal' : (log.sleepHrs >= 6 ? 'Fair' : (log.sleepHrs > 0 ? 'Low' : 'Not Logged'));
   const statusStyle = log.sleepHrs >= 7.5
-    ? 'background:var(--accent-lime);color:#171717;font-weight:600;'
+    ? 'background:var(--accent-soft);color:var(--accent-soft-ink);font-weight:700;'
     : (log.sleepHrs >= 6 ? 'background:#FEF3C7;color:#92400E;' : '');
 
   return `
@@ -1715,7 +1715,7 @@ function renderSleepTrackerCard() {
         ${days.map(d => {
           const pct = Math.min(100, Math.round((d.hrs / 10) * 100));
           const barH = d.hrs > 0 ? Math.max(10, Math.round((pct / 100) * 44)) : 4;
-          const barBg = d.hrs >= 7.5 ? '#DFF553' : (d.hrs >= 6 ? '#171717' : (d.hrs > 0 ? '#F97316' : 'rgba(0,0,0,0.12)'));
+          const barBg = d.hrs >= 7.5 ? 'var(--accent-strong)' : (d.hrs >= 6 ? '#171717' : (d.hrs > 0 ? '#F97316' : 'rgba(0,0,0,0.12)'));
           const border = d.isToday ? '1.5px solid #171717' : 'none';
           return `
             <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
@@ -1730,7 +1730,7 @@ function renderSleepTrackerCard() {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
         <div class="pill-btn-row" style="gap:5px;">
           ${[6, 7, 7.5, 8, 9].map(h => `
-            <button class="mini-pill-btn" style="padding:5px 9px;font-size:11px;${Number(log.sleepHrs) === h ? 'background:#171717;color:#DFF553;' : ''}"
+            <button class="mini-pill-btn" style="padding:5px 9px;font-size:11px;${Number(log.sleepHrs) === h ? 'background:var(--accent-lime);color:var(--accent-ink);' : ''}"
                     onclick="setSleepHours(${h})">${h}h</button>
           `).join('')}
         </div>
@@ -1805,7 +1805,7 @@ function renderAnalyticsTab(area) {
     <div class="studio-card">
       <div class="sc-header" style="margin-bottom:8px;">
         <span class="sc-title">Measurement History</span>
-        <span class="sc-badge" style="cursor:pointer;background:var(--accent-lime);" onclick="logMeasurementSnapshot()">+ Snapshot</span>
+        <span class="sc-badge" style="cursor:pointer;background:var(--accent-lime);color:var(--accent-ink);" onclick="logMeasurementSnapshot()">+ Snapshot</span>
       </div>
       <div class="filter-row" style="padding:0 0 10px 0;">
         ${[
@@ -1814,7 +1814,7 @@ function renderAnalyticsTab(area) {
           ['thighs', 'Thighs'], ['calves', 'Calves'], ['muscleIndex', 'Muscle Sum']
         ].map(([k, lbl]) => `
           <button class="filter-pill ${(ui.chartMetric || 'weight') === k ? 'active' : ''}"
-                  style="padding:6px 12px;font-size:11px;${(ui.chartMetric || 'weight') === k ? 'background:#171717;color:#DFF553;' : ''}"
+                  style="padding:6px 12px;font-size:11px;${(ui.chartMetric || 'weight') === k ? 'background:var(--accent-lime);color:var(--accent-ink);' : ''}"
                   onclick="ui.chartMetric='${k}';renderActiveTab()">${lbl}</button>
         `).join('')}
       </div>
@@ -1912,17 +1912,17 @@ function renderMeasurementHistorySVG(metricKey) {
     <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:142px;overflow:visible;">
       <defs>
         <linearGradient id="mybodAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#C7EE30" stop-opacity="0.45" />
-          <stop offset="100%" stop-color="#C7EE30" stop-opacity="0.02" />
+          <stop offset="0%" stop-color="var(--accent-strong)" stop-opacity="0.42" />
+          <stop offset="100%" stop-color="var(--accent-strong)" stop-opacity="0.02" />
         </linearGradient>
       </defs>
       <line x1="${padX}" y1="${padTop}" x2="${w - padX}" y2="${padTop}" stroke="rgba(23,23,23,0.06)" stroke-dasharray="3 3" />
       <line x1="${padX}" y1="${(padTop + h - padBot) / 2}" x2="${w - padX}" y2="${(padTop + h - padBot) / 2}" stroke="rgba(23,23,23,0.06)" stroke-dasharray="3 3" />
       <line x1="${padX}" y1="${h - padBot}" x2="${w - padX}" y2="${h - padBot}" stroke="rgba(23,23,23,0.1)" />
       <polygon fill="url(#mybodAreaGrad)" points="${areaPts}" />
-      <polyline fill="none" stroke="#171717" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
+      <polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
       ${coords.map((c, idx) => `
-        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="#9EC818" stroke-width="2.5" />
+        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="var(--accent-strong)" stroke-width="2.5" />
         ${idx === 0 || idx === coords.length - 1 || coords.length <= 5 ? `
           <text x="${c.x.toFixed(1)}" y="${(c.y - 9).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="600" fill="#171717">${c.v}</text>
           <text x="${c.x.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="9" fill="#6E6E6A">${c.date}</text>
@@ -2051,7 +2051,7 @@ function syncPlayerUI() {
       <div class="ex-timer-left">
         <svg width="60" height="60" viewBox="0 0 60 60" style="transform:rotate(-90deg);flex-shrink:0;">
           <circle cx="30" cy="30" r="26" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="5" />
-          <circle id="ex-ring-arc" cx="30" cy="30" r="26" fill="none" stroke="#C7EE30" stroke-width="5" stroke-linecap="round"
+          <circle id="ex-ring-arc" cx="30" cy="30" r="26" fill="none" stroke="var(--accent-strong)" stroke-width="5" stroke-linecap="round"
                   stroke-dasharray="${ringCirc}" stroke-dashoffset="${ringOffset}" />
         </svg>
         <div>
@@ -2106,7 +2106,7 @@ function syncPlayerUI() {
     <div class="ex-set-card active" style="margin-bottom:10px;">
       <div class="ex-set-row-top">
         <strong>How To Do Full Body Stretch</strong>
-        <span class="sc-badge" style="background:var(--accent-lime);">Hold • Breathe</span>
+        <span class="sc-badge" style="background:var(--accent-soft);color:var(--accent-soft-ink);">Hold • Breathe</span>
       </div>
       <div style="font-size:12px;line-height:1.55;color:#171717;display:flex;flex-direction:column;gap:7px;">
         <div><strong>1. Kneeling Hip Flexor Lunge (45s / side):</strong> Place one foot forward at 90°, rest back knee on the floor, hands on hips, torso tall, and gently press hips forward.</div>
@@ -3287,7 +3287,7 @@ function openSheet(type) {
             ${st.done ? '✓ ' : ''}Set ${idx + 1}
           </button>
         `).join('')}
-        <button class="sel-chip" style="padding:7px 13px;font-size:12px;background:var(--accent-lime);border-color:var(--ink);" onclick="addDynamicSet()">
+        <button class="sel-chip" style="padding:7px 13px;font-size:12px;background:var(--accent-lime);color:var(--accent-ink);border-color:var(--accent-lime);" onclick="addDynamicSet()">
           + Add Set
         </button>
         ${setsPlan.length > 1 ? `<button class="sel-chip" style="padding:7px 11px;font-size:12px;color:#DC2626;" onclick="removeActiveSet()"><i class="fa-regular fa-trash-can"></i></button>` : ''}
@@ -3387,7 +3387,7 @@ function openSheet(type) {
               <div>
                 <strong>${wDisp}</strong> ×
                 <span class="rep-badge" style="background:${l.repColor || z.color};color:${l.repText || z.text};">${l.reps} reps</span>
-                ${l.tillFailure ? '<span class="sc-badge" style="background:var(--accent-lime);">FAILURE</span>' : ''}
+                ${l.tillFailure ? '<span class="sc-badge" style="background:var(--accent-soft);color:var(--accent-soft-ink);font-weight:700;">FAILURE</span>' : ''}
               </div>
               <span class="sc-badge">${l.intensityPct || z.intensityPct}% • ${formatSec(l.breakSec || z.breakSec)} rest</span>
             </div>
@@ -4135,7 +4135,7 @@ async function renderInboxBubbles(msgs, myId) {
       media = `<video src="${src}" controls playsinline style="max-width:210px;border-radius:12px;margin-top:6px;display:block;"></video>`;
     } else if (src && m.mediaType === 'voice') {
       const aid = 'maud_' + m.id;
-      media = `<div style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:6px 10px;border-radius:999px;margin-top:6px;"><audio id="${aid}" src="${src}"></audio><button onclick="toggleMobAudio('${aid}',this)" style="border:none;background:#171717;color:#DFF553;width:26px;height:26px;border-radius:50%;"><i class="fa-solid fa-play"></i></button><span style="font-size:11px;">${m.voiceDuration||'0:10'}</span><button onclick="cycleMobSpeed('${aid}',this)" style="border:1px solid #DDD;background:#FFF;border-radius:6px;font-size:10px;padding:2px 5px;">1x</button><a href="${src}" download="${mobEscHtml(dName)}" style="color:#171717;"><i class="fa-solid fa-download"></i></a></div>`;
+      media = `<div style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:6px 10px;border-radius:999px;margin-top:6px;"><audio id="${aid}" src="${src}"></audio><button onclick="toggleMobAudio('${aid}',this)" style="border:none;background:var(--accent-lime);color:var(--accent-ink);width:26px;height:26px;border-radius:50%;"><i class="fa-solid fa-play"></i></button><span style="font-size:11px;">${m.voiceDuration||'0:10'}</span><button onclick="cycleMobSpeed('${aid}',this)" style="border:1px solid #DDD;background:#FFF;border-radius:6px;font-size:10px;padding:2px 5px;">1x</button><a href="${src}" download="${mobEscHtml(dName)}" style="color:#171717;"><i class="fa-solid fa-download"></i></a></div>`;
     } else if (src && m.mediaType === 'file') {
       media = `<a href="${src}" target="_blank" download="${mobEscHtml(dName)}" style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:8px 10px;border-radius:10px;margin-top:6px;text-decoration:none;"><i class="fa-solid fa-file-pdf" style="color:#EF4444;font-size:18px;"></i><span style="font-size:12px;font-weight:600;">${mobEscHtml(dName)}</span><i class="fa-solid fa-download" style="margin-left:auto;"></i></a>`;
     }
@@ -4528,8 +4528,8 @@ async function renderMobHisHerTab(area, fetchFresh = true) {
         <button class="mini-pill-btn" onclick="sendMobPartnerReminder('${p.id}','dinner')">🍽️ Dinner</button>
       </div>
       <div style="display:flex;gap:6px;border-top:1px solid var(--border-subtle);padding-top:8px;">
-        <button class="mini-pill-btn" style="flex:1;background:${myMeals.lunch?'var(--accent-lime)':'var(--bg-warm)'};color:var(--ink);" onclick="toggleMobMeal('lunch',${!myMeals.lunch})">${myMeals.lunch?'✓ My Lunch':'Mark My Lunch'}</button>
-        <button class="mini-pill-btn" style="flex:1;background:${myMeals.dinner?'var(--accent-lime)':'var(--bg-warm)'};color:var(--ink);" onclick="toggleMobMeal('dinner',${!myMeals.dinner})">${myMeals.dinner?'✓ My Dinner':'Mark My Dinner'}</button>
+        <button class="mini-pill-btn" style="flex:1;background:${myMeals.lunch?'var(--accent-lime)':'var(--bg-warm)'};color:${myMeals.lunch?'var(--accent-ink)':'var(--ink)'};" onclick="toggleMobMeal('lunch',${!myMeals.lunch})">${myMeals.lunch?'✓ My Lunch':'Mark My Lunch'}</button>
+        <button class="mini-pill-btn" style="flex:1;background:${myMeals.dinner?'var(--accent-lime)':'var(--bg-warm)'};color:${myMeals.dinner?'var(--accent-ink)':'var(--ink)'};" onclick="toggleMobMeal('dinner',${!myMeals.dinner})">${myMeals.dinner?'✓ My Dinner':'Mark My Dinner'}</button>
       </div>
     </div>
 
@@ -4592,7 +4592,7 @@ async function renderMobHisHerTab(area, fetchFresh = true) {
                  </div>`
             }
             <div style="display:flex;gap:6px;margin-top:8px;">
-              ${!isCreator && d.status === 'proposed' ? `<button class="mini-pill-btn" style="background:var(--accent-lime);color:var(--ink);" onclick="mobHhDateAction('${d.id}',{status:'accepted'})">Accept 💕</button>` : ''}
+              ${!isCreator && d.status === 'proposed' ? `<button class="mini-pill-btn" style="background:var(--accent-lime);color:var(--accent-ink);" onclick="mobHhDateAction('${d.id}',{status:'accepted'})">Accept 💕</button>` : ''}
               ${isCreator && d.type === 'surprise' && !d.revealed ? `<button class="mini-pill-btn" onclick="mobHhDateAction('${d.id}',{revealed:true})">Reveal 🎁</button>` : ''}
               ${isCreator ? `<button class="mini-pill-btn" style="background:#FEE2E2;color:#DC2626;" onclick="delMobHhDate('${d.id}')">Delete</button>` : ''}
             </div>
@@ -4727,7 +4727,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.2.0';
+const MYBOD_CLIENT_VERSION = '2.3.0';
 let _latestServerInfo = null;
 
 async function checkLatestVersionQuiet() {

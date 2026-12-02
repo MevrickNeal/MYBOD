@@ -6,6 +6,10 @@
   --bg-card: #FFFFFF;
   --bg-pill-muted: #E4E4DF;
   --accent-lime: #DFF553;
+  --accent-strong: #C7EE30;
+  --accent-soft: #ECF8B4;
+  --accent-ink: #171717;
+  --accent-soft-ink: #171717;
   --accent-lime-glow: rgba(223, 245, 83, 0.25);
   --ink: #171717;
   --dark-ink: #171717;
@@ -26,23 +30,47 @@ body.theme-momo {
   --bg-warm: #F7F8FC;
   --bg-studio: #F7F8FC;
   --accent-lime: #6D28D9;
+  --accent-strong: #7C3AED;
+  --accent-soft: #EDE9FE;
+  --accent-ink: #FFFFFF;
+  --accent-soft-ink: #5B21B6;
   --accent-lime-glow: rgba(109, 40, 217, 0.22);
+}
+body.theme-momo .btab-item.active {
+  color: #6D28D9;
 }
 body.theme-momo .btab-item.active .btab-pill,
 body.theme-momo .inb-bubble.me,
 body.theme-momo .studio-card.lime,
-body.theme-momo .inb-send-btn {
+body.theme-momo .inb-send-btn,
+body.theme-momo .sel-chip.active,
+body.theme-momo .filter-pill.active {
+  background: #6D28D9;
+  color: #FFFFFF;
+  border-color: #6D28D9;
+}
+body.theme-momo .studio-card.lime .sc-badge {
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+}
+body.theme-momo .home-start-btn {
   background: #6D28D9;
   color: #FFFFFF;
 }
-body.theme-momo .home-start-play,
+body.theme-momo .home-start-play {
+  color: #EDE9FE;
+  background: transparent;
+}
 body.theme-momo .boot-logo-dot {
-  color: #A78BFA;
   background: #A78BFA;
 }
 body.theme-momo .wb-bar.done,
 body.theme-momo .wb-bar.today {
-  background: #6D28D9;
+  background: #7C3AED;
+  outline-color: rgba(124, 58, 237, 0.35);
+}
+body.theme-momo .home-hero-portrait-wrap {
+  background: linear-gradient(125deg, transparent 35%, rgba(139, 92, 246, 0.14) 36%, rgba(139, 92, 246, 0.14) 54%, transparent 55%, transparent 66%, rgba(167, 139, 250, 0.12) 67%, rgba(167, 139, 250, 0.12) 80%, transparent 81%);
 }
 
 .mob-mm-bodies {
@@ -718,7 +746,7 @@ body {
 .btn-studio:active { transform: scale(0.97); }
 .btn-studio.secondary { background: #DCDEDD; color: var(--dark-ink); flex: 0.42; }
 .btn-studio.primary { background: var(--dark-ink); color: #FFF; box-shadow: 0 8px 20px rgba(20,21,23,0.16); }
-.btn-studio.lime { background: var(--accent-lime); color: var(--dark-ink); box-shadow: 0 8px 20px var(--accent-lime-glow); }
+.btn-studio.lime { background: var(--accent-lime); color: var(--accent-ink); box-shadow: 0 8px 20px var(--accent-lime-glow); }
 
 /* Unified Studio Form Controls */
 .field-group { display: flex; flex-direction: column; gap: 6px; }
@@ -962,7 +990,7 @@ body {
   border: 1px solid var(--border-subtle);
 }
 .studio-card.dark { background: var(--dark-pill); color: #FFF; border-color: transparent; }
-.studio-card.lime { background: var(--accent-lime); color: var(--dark-ink); border-color: transparent; }
+.studio-card.lime { background: var(--accent-lime); color: var(--accent-ink); border-color: transparent; }
 
 .sc-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .sc-title { font-size: 16px; font-weight: 600; }
@@ -1021,7 +1049,7 @@ body {
   cursor: pointer;
   transition: all 0.22s var(--ease-spring);
 }
-.f-nav-btn.active { background: var(--accent-lime); color: var(--dark-ink); transform: scale(1.05); }
+.f-nav-btn.active { background: var(--accent-lime); color: var(--accent-ink); transform: scale(1.05); }
 
 /* ============================================================
    4. LIVE WORKOUT PLAYER & EXPERIMENTAL CV MODE
@@ -1053,7 +1081,7 @@ body {
   color: var(--accent-lime); font-family: inherit; font-size: 11px; font-weight: 600;
   cursor: pointer; z-index: 25; display: flex; align-items: center; gap: 6px;
 }
-.cv-toggle-pill.active { background: var(--accent-lime); color: var(--dark-ink); }
+.cv-toggle-pill.active { background: var(--accent-lime); color: var(--accent-ink); }
 
 .cv-hud-pill {
   position: absolute; bottom: 46px; left: 16px;
@@ -1098,7 +1126,7 @@ body {
   background: transparent; color: rgba(255,255,255,0.72); font-family: inherit;
   font-size: 11px; font-weight: 500; cursor: pointer;
 }
-.eq-mini.active { background: var(--accent-lime); color: var(--dark-ink); font-weight: 600; }
+.eq-mini.active { background: var(--accent-lime); color: var(--accent-ink); font-weight: 600; }
 
 .weight-mini-ctrl { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
 .weight-mini-ctrl button { width: 24px; height: 24px; border-radius: 50%; border: none; background: rgba(255,255,255,0.2); color: #FFF; font-weight: 700; cursor: pointer; }
@@ -1112,7 +1140,7 @@ body {
 
 .log-set-btn {
   padding: 12px 16px; border-radius: var(--radius-pill); border: none;
-  background: var(--accent-lime); color: var(--dark-ink); font-family: inherit;
+  background: var(--accent-lime); color: var(--accent-ink); font-family: inherit;
   font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
 }
 
@@ -1451,12 +1479,12 @@ body {
 }
 
 .btab-item.active {
-  color: #171717;
+  color: var(--ink);
 }
 
 .btab-item.active .btab-pill {
-  background: #E5F970;
-  color: #171717;
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
 }
 
 /* Home Top Bar & Hero */
@@ -1517,7 +1545,7 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #C7EE30;
+  background: var(--accent-strong);
 }
 
 .home-avatar-img {
@@ -1580,7 +1608,7 @@ body {
 }
 
 .home-start-play {
-  color: #C7EE30;
+  color: var(--accent-strong);
   font-size: 11px;
 }
 
@@ -1654,7 +1682,7 @@ body {
 
 .stat-mini-bar > div {
   height: 100%;
-  background: #C7EE30;
+  background: var(--accent-strong);
   border-radius: 99px;
 }
 
@@ -1718,11 +1746,11 @@ body {
 }
 
 .wb-bar.done {
-  background: #C7EE30;
+  background: var(--accent-strong);
 }
 
 .wb-bar.today {
-  outline: 2px solid rgba(199, 238, 48, 0.55);
+  outline: 2px solid var(--accent-lime-glow);
 }
 
 .wb-lbl {
@@ -1899,8 +1927,8 @@ body {
   height: 38px;
   border-radius: 50%;
   border: none;
-  background: #171717;
-  color: #DFF553;
+  background: var(--dark-ink);
+  color: var(--accent-lime);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -1995,8 +2023,9 @@ body {
   cursor: pointer;
 }
 .ex-nav-icon.active {
-  background: #DFF553;
-  border-color: #171717;
+  background: var(--accent-lime);
+  color: var(--accent-ink);
+  border-color: var(--accent-lime);
 }
 
 .ex-top-center {
@@ -2008,8 +2037,8 @@ body {
 }
 
 .ex-progress-pill {
-  background: #EAF3C8;
-  color: #171717;
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
@@ -2023,7 +2052,7 @@ body {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #65A30D;
+  background: var(--accent-strong);
 }
 
 .ex-scroll-body {
@@ -2048,8 +2077,8 @@ body {
 
 .ex-badge-lime {
   display: inline-block;
-  background: #E8F5B3;
-  color: #171717;
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
@@ -2107,9 +2136,9 @@ body {
 }
 
 .ex-equip-pill.active {
-  background: #ECF8B4;
-  color: #171717;
-  border: 1px solid #C8E94A;
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+  border: 1px solid var(--accent-strong);
 }
 
 .ex-equip-pill i {
@@ -2225,12 +2254,12 @@ body {
 }
 
 .ex-tip-pill {
-  background: #EFF5D8;
-  border: 1px solid rgba(183, 236, 26, 0.45);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-lime-glow);
   border-radius: 14px;
   padding: 9px 12px;
   font-size: 12px;
-  color: #171717;
+  color: var(--accent-soft-ink);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2305,12 +2334,12 @@ body {
 }
 
 .ex-set-card.active {
-  background: #F8FCEB;
-  border: 1.5px solid #B7EC1A;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent-strong);
 }
 
 .ex-set-card.done {
-  background: #F4F9E3;
+  background: var(--accent-soft);
 }
 
 .ex-set-row-top {
@@ -2333,9 +2362,9 @@ body {
 }
 
 .ex-set-card.done .ex-set-circle {
-  background: #65A30D;
-  border-color: #65A30D;
-  color: #FFFFFF;
+  background: var(--accent-lime);
+  border-color: var(--accent-lime);
+  color: var(--accent-ink);
 }
 
 .ex-set-card.active .ex-set-circle {
@@ -2406,8 +2435,9 @@ body {
 }
 
 .ex-q-pill.active {
-  background: #DFF553;
-  border-color: #171717;
+  background: var(--accent-lime);
+  color: var(--accent-ink);
+  border-color: var(--accent-lime);
 }
 
 .ex-bottom-bar {
@@ -2457,8 +2487,8 @@ body {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #DFF553;
-  color: #141517;
+  background: var(--accent-lime);
+  color: var(--accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
