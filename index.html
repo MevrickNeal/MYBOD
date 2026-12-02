@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="/assets/muscle-map.js"></script>
   <style>
     :root {
       --bg: #F6F7F5;
@@ -223,7 +224,35 @@
     .spot-img { position: absolute; left: -6px; bottom: 0; height: 80%; max-width: 54%; object-fit: contain; pointer-events: none; }
     .spot-right { position: relative; z-index: 2; margin-left: auto; width: 54%; display: flex; flex-direction: column; gap: 10px; }
 
-    .bot-grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .bot-grid { display: grid; grid-template-columns: 1fr 1.65fr 0.9fr; gap: 16px; margin-bottom: 16px; }
+    .mm-wrap { display: grid; grid-template-columns: 195px 1fr; gap: 14px; align-items: start; }
+    .mm-bodies {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px;
+      background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+    }
+    .mm-svg { width: 100%; height: 196px; display: block; overflow: visible; }
+    .mm-muscle {
+      fill: #E4E6E0; stroke: #858980; stroke-width: 3; stroke-linejoin: round;
+      cursor: pointer; transition: fill .14s ease, stroke .14s ease, filter .14s ease;
+    }
+    .mm-muscle.is-hover { fill: #ECF8B4; stroke: #4D7C0F; filter: drop-shadow(0 0 6px rgba(132,204,22,0.45)); }
+    .mm-muscle.is-selected { fill: #DFF553; stroke: #171717; stroke-width: 4; filter: drop-shadow(0 0 8px rgba(223,245,83,0.65)); }
+    body.theme-momo .mm-muscle.is-hover, .mm-momo .mm-muscle.is-hover {
+      fill: #DDD6FE; stroke: #6D28D9; filter: drop-shadow(0 0 6px rgba(109,40,217,0.35));
+    }
+    body.theme-momo .mm-muscle.is-selected, .mm-momo .mm-muscle.is-selected {
+      fill: #6D28D9; stroke: #3B0764; stroke-width: 4; filter: drop-shadow(0 0 8px rgba(109,40,217,0.45));
+    }
+    .mm-ex-list { display: flex; flex-direction: column; gap: 7px; max-height: 215px; overflow-y: auto; }
+    .mm-ex-row {
+      display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 11px;
+      background: var(--bg); border: 1px solid var(--line); cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .mm-ex-row:hover { border-color: var(--ink); background: #FFF; }
+    @media (max-width: 1220px) {
+      .bot-grid { grid-template-columns: 1fr 1fr; }
+      .bot-grid .mm-card-span { grid-column: 1 / -1; }
+    }
     .recent-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
     .recent-row:last-child { border-bottom: none; }
     .recent-thumb { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: var(--bg); }
@@ -991,20 +1020,8 @@
             `).join('')}
           </div>
 
-          <div class="card">
-            <div class="card-head">
-              <span class="card-title">Body Stats</span>
-              <button class="btn soft" style="padding:4px 10px;font-size:11px;" onclick="setDeskTab('progress')">Details →</button>
-            </div>
-            <div style="display:flex;align-items:center;gap:14px;">
-              <div>${isFemale ? femalePhysiqueSVG(68, 102) : malePhysiqueSVG(68, 102)}</div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;">
-                <div><div class="sub">Weight</div><strong style="font-size:16px;">${u.weight} kg</strong></div>
-                <div><div class="sub">Goal</div><strong style="font-size:16px;">${u.goalWeightKg} kg</strong></div>
-                <div><div class="sub">BMI</div><strong style="font-size:16px;">${bmi}</strong></div>
-                <div><div class="sub">Height</div><strong style="font-size:16px;">${u.height} cm</strong></div>
-              </div>
-            </div>
+          <div class="card mm-card-span ${(muscleGenderOverride || (isFemale ? 'female' : 'male')) === 'female' ? 'mm-momo' : ''}" id="mm-card-${u.id}">
+            ${renderMuscleGroupCard(u)}
           </div>
 
           <div class="card">
@@ -1023,20 +1040,99 @@
       `;
     }
 
+    let selectedMuscleGroup = 'chest';
+    let muscleGenderOverride = null;
+    let selectedAdminDashUserId = 'lian';
+
+    function deskHoverMuscle(slug, label) {
+      document.querySelectorAll('.mm-muscle.is-hover').forEach(p => p.classList.remove('is-hover'));
+      if (slug) {
+        document.querySelectorAll(`.mm-muscle[data-muscle="${slug}"]`).forEach(p => p.classList.add('is-hover'));
+      }
+      document.querySelectorAll('.mm-hover-lbl').forEach(el => {
+        const curSlug = selectedMuscleGroup || 'chest';
+        const curLbl = (window.MYBOD_MUSCLE_META && window.MYBOD_MUSCLE_META[curSlug]?.label) || curSlug;
+        el.textContent = label || curLbl;
+      });
+    }
+
+    function deskSelectMuscle(slug) {
+      if (!slug) return;
+      selectedMuscleGroup = slug;
+      renderTab();
+    }
+
+    function toggleMuscleGender(g) {
+      muscleGenderOverride = g;
+      renderTab();
+    }
+
+    function renderMuscleGroupCard(u) {
+      const gender = muscleGenderOverride || (u.gender === 'female' ? 'female' : 'male');
+      const metaMap = window.MYBOD_MUSCLE_META || {};
+      const activeMeta = metaMap[selectedMuscleGroup] || metaMap.chest || { label: 'Chest', exIds: ['chest-press'] };
+      const routines = u.routines || [];
+      const matched = activeMeta.exIds.map(id => routines.find(r => r.id === id)).filter(Boolean);
+      const list = matched.length ? matched : routines.slice(0, 3);
+      const frontSvg = window.MYBOD_renderSingleBodySide ? window.MYBOD_renderSingleBodySide(gender, 'front', selectedMuscleGroup, 'deskHoverMuscle', 'deskSelectMuscle') : '';
+      const backSvg = window.MYBOD_renderSingleBodySide ? window.MYBOD_renderSingleBodySide(gender, 'back', selectedMuscleGroup, 'deskHoverMuscle', 'deskSelectMuscle') : '';
+
+      return `
+        <div class="card-head" style="flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="card-title"><i class="fa-solid fa-child-reaching"></i> Muscle Group Plans</span>
+            <span class="badge accent mm-hover-lbl">${activeMeta.label}</span>
+          </div>
+          <div class="range-pills">
+            <button type="button" class="range-pill ${gender==='male'?'active':''}" onclick="toggleMuscleGender('male')">Male</button>
+            <button type="button" class="range-pill ${gender==='female'?'active':''}" onclick="toggleMuscleGender('female')">Female</button>
+          </div>
+        </div>
+        <div class="mm-wrap">
+          <div>
+            <div class="mm-bodies">
+              <div>${frontSvg}</div>
+              <div>${backSvg}</div>
+            </div>
+            <div class="sub" style="text-align:center;font-size:10.5px;margin-top:5px;">Hover &amp; tap a muscle (Front / Back)</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:13px;">${activeMeta.label} Exercises</strong>
+              <button type="button" class="btn soft" style="padding:3px 9px;font-size:11px;" onclick="setDeskTab('workouts')">All Plans →</button>
+            </div>
+            <div class="mm-ex-list">
+              ${list.map(r => `
+                <div class="mm-ex-row" onclick="openDeskLogModal('${u.id}','${r.id}')">
+                  <img src="${r.defaultPhoto}" alt="${r.title}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;background:#FFF;" />
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
+                    <div class="sub" style="font-size:11px;">${r.targetSets} × ${r.targetReps} • ${r.weight} kg</div>
+                  </div>
+                  ${r.videoUrl ? `<button type="button" class="btn soft" style="padding:4px 7px;font-size:10.5px;" title="Form Video" onclick="event.stopPropagation();openMsgPreview('${r.title}','${r.videoUrl}','video')"><i class="fa-solid fa-play"></i></button>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderAdminOverview(users) {
+      const focused = users.find(u => u.id === selectedAdminDashUserId) || users[0];
       return `
         <div class="greet-row">
           <div>
             <h1 style="font-size:26px;font-weight:800;">Admin — All Users Activity</h1>
             <p class="sub">Sleep schedules, weight, food habits, and workout sets across all users.</p>
           </div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn soft" onclick="setDeskTab('users')">+ Create User</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn soft" onclick="setDeskTab('users')">Manage Users &amp; Passwords</button>
             <button class="btn accent" onclick="setDeskTab('modules')">Module Creator</button>
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:16px;">
+        <div class="card" style="margin-bottom:20px;overflow-x:auto;">
           <table>
             <thead><tr><th>User</th><th>Profile</th><th>Weight → Goal</th><th>Sleep (Today / 7d)</th><th>Food &amp; Water</th><th>Sets (Today / Total)</th><th>Actions</th></tr></thead>
             <tbody>
@@ -1048,16 +1144,31 @@
                   <td>${u.todayLog.sleepHrs}h / ${u.avgSleep7d}h</td>
                   <td>${u.todayLog.calories}/${u.dailyCalorieTarget} kcal • ${u.todayLog.waterMl}ml • ${u.todayLog.cheatMeals} cheat</td>
                   <td>${u.todaySets} / ${u.totalSets}</td>
-                  <td><button class="btn soft" style="padding:5px 10px;font-size:11px;" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Edit Modules</button></td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="btn ${focused && focused.id===u.id ? 'accent' : 'soft'}" style="padding:5px 10px;font-size:11px;" onclick="selectedAdminDashUserId='${u.id}';renderTab()">Inspect Dashboard</button>
+                    <button class="btn soft" style="padding:5px 10px;font-size:11px;" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Edit Modules</button>
+                  </td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;">
-          ${users.map(u => `<div class="card">${renderAthleteDashboard(u)}</div>`).join('')}
+        <div class="card-head" style="margin-bottom:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="card-title"><i class="fa-solid fa-gauge-high"></i> Athlete Full Dashboard View</span>
+            <span class="sub">Switch athlete below so panels never overlap</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${users.map(u => `
+              <button class="btn ${focused && focused.id === u.id ? 'accent' : ''}" style="padding:7px 14px;" onclick="selectedAdminDashUserId='${u.id}';renderTab()">
+                ${u.name} (${u.gender})
+              </button>
+            `).join('')}
+          </div>
         </div>
+
+        ${focused ? `<div class="card ${focused.gender === 'female' ? 'mm-momo' : ''}" style="padding:22px;">${renderAthleteDashboard(focused)}</div>` : ''}
       `;
     }
 
@@ -1603,9 +1714,13 @@
     function openMsgPreview(title, url, kind) {
       document.getElementById('msg-prev-title').textContent = title;
       const body = document.getElementById('msg-prev-body');
-      body.innerHTML = kind === 'image'
-        ? `<img src="${url}" style="max-width:100%;border-radius:12px;display:block;margin:0 auto;" />`
-        : `<iframe src="${url}" style="width:100%;height:70vh;border:none;border-radius:10px;"></iframe><div style="margin-top:10px;text-align:right;"><a href="${url}" download="${escHtml(title)}" class="btn accent">Download File</a></div>`;
+      if (kind === 'image') {
+        body.innerHTML = `<img src="${url}" style="max-width:100%;border-radius:12px;display:block;margin:0 auto;" />`;
+      } else if (kind === 'video') {
+        body.innerHTML = `<video src="${url}" controls autoplay loop playsinline style="width:100%;max-height:70vh;border-radius:12px;background:#141517;display:block;margin:0 auto;"></video>`;
+      } else {
+        body.innerHTML = `<iframe src="${url}" style="width:100%;height:70vh;border:none;border-radius:10px;"></iframe><div style="margin-top:10px;text-align:right;"><a href="${url}" download="${escHtml(title)}" class="btn accent">Download File</a></div>`;
+      }
       document.getElementById('msg-preview-modal').classList.add('open');
     }
 

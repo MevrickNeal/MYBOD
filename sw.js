@@ -4,6 +4,7 @@ const SHELL_URLS = [
   '/mobile/index.html',
   '/mobile/styles.css',
   '/mobile/app.js',
+  '/assets/muscle-map.js',
   '/assets/AppLogo.jpeg',
   '/assets/model-lat-pulldown.jpg',
   '/assets/model-bicep-curls.jpg'

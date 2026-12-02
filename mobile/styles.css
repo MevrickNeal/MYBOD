@@ -45,6 +45,25 @@ body.theme-momo .wb-bar.today {
   background: #6D28D9;
 }
 
+.mob-mm-bodies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--bg-warm);
+  border: 1px solid var(--border-subtle);
+}
+.mm-svg { width: 100%; height: 175px; display: block; overflow: visible; }
+.mm-muscle {
+  fill: #E4E4DF; stroke: #82867E; stroke-width: 3; stroke-linejoin: round;
+  cursor: pointer; transition: fill .14s ease, stroke .14s ease;
+}
+.mm-muscle.is-hover { fill: #ECF8B4; stroke: #4D7C0F; }
+.mm-muscle.is-selected { fill: #DFF553; stroke: #171717; stroke-width: 4; }
+body.theme-momo .mm-muscle.is-hover { fill: #DDD6FE; stroke: #6D28D9; }
+body.theme-momo .mm-muscle.is-selected { fill: #6D28D9; stroke: #3B0764; }
+
 * {
   box-sizing: border-box;
   margin: 0;

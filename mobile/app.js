@@ -846,6 +846,66 @@ function getGreetingTime() {
   return 'Good evening';
 }
 
+let _mobSelectedMuscle = 'chest';
+
+function mobHoverMuscle(slug, label) {
+  document.querySelectorAll('.mm-muscle.is-hover').forEach(p => p.classList.remove('is-hover'));
+  if (slug) {
+    document.querySelectorAll(`.mm-muscle[data-muscle="${slug}"]`).forEach(p => p.classList.add('is-hover'));
+  }
+  const el = document.getElementById('mob-mm-hover-lbl');
+  if (el) {
+    const curLbl = (window.MYBOD_MUSCLE_META && window.MYBOD_MUSCLE_META[_mobSelectedMuscle]?.label) || _mobSelectedMuscle;
+    el.textContent = label || curLbl;
+  }
+}
+
+function mobSelectMuscle(slug) {
+  if (!slug) return;
+  _mobSelectedMuscle = slug;
+  const host = document.getElementById('mob-muscle-plan-card');
+  if (host) host.outerHTML = renderMobMuscleGroupCard();
+}
+
+function renderMobMuscleGroupCard() {
+  if (!window.MYBOD_renderSingleBodySide || !window.MYBOD_MUSCLE_META) return '';
+  const uid = localStorage.getItem('mybod_user_id') || '';
+  const gender = (uid === 'momo' || state.profile.gender === 'female') ? 'female' : 'male';
+  const activeMeta = window.MYBOD_MUSCLE_META[_mobSelectedMuscle] || window.MYBOD_MUSCLE_META.chest;
+  const matched = activeMeta.exIds.map(id => state.routines.find(r => r.id === id)).filter(Boolean);
+  const list = matched.length ? matched : state.routines.slice(0, 3);
+  const frontSvg = window.MYBOD_renderSingleBodySide(gender, 'front', _mobSelectedMuscle, 'mobHoverMuscle', 'mobSelectMuscle');
+  const backSvg = window.MYBOD_renderSingleBodySide(gender, 'back', _mobSelectedMuscle, 'mobHoverMuscle', 'mobSelectMuscle');
+  return `
+    <div id="mob-muscle-plan-card" class="studio-card" style="padding:14px;">
+      <div class="sc-header" style="margin-bottom:8px;">
+        <span class="sc-title" style="font-size:13px;"><i class="fa-solid fa-child-reaching"></i> Muscle Group Plans</span>
+        <span id="mob-mm-hover-lbl" class="sc-badge">${activeMeta.label}</span>
+      </div>
+      <div class="mob-mm-bodies">
+        <div>${frontSvg}</div>
+        <div>${backSvg}</div>
+      </div>
+      <div style="font-size:11px;color:#6E6E6A;text-align:center;margin:6px 0 8px;">Tap any muscle group to load its plan</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${list.map(r => {
+          const idx = state.routines.indexOf(r);
+          return `
+            <div onclick="openPlayer(${idx})" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--bg-warm);border:1px solid var(--border-subtle);cursor:pointer;">
+              <img src="${getCardImage(r)}" alt="${r.title}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;background:#FFF;" />
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
+                <div style="font-size:11px;color:#6E6E6A;">${r.targetSets} × ${r.targetReps} • ${r.weight} kg</div>
+              </div>
+              <i class="fa-solid fa-play" style="font-size:11px;color:var(--ink);"></i>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderHomeTab(area) {
   const info = getTodayPlanInfo();
   const log = getTodayLog();
@@ -1030,6 +1090,9 @@ function renderHomeTab(area) {
       </div>
       <img class="tw-img" src="${todayImg}" alt="Today's Workout" />
     </div>
+
+    <!-- Interactive Muscle Group Selected Exercise Plans -->
+    ${renderMobMuscleGroupCard()}
 
     <!-- Recent Progress + AI Coach Insight -->
     <div class="bento-2-grid">
@@ -3804,7 +3867,7 @@ async function precacheUserAssetsOffline(routines) {
   try {
     if ('caches' in window) {
       const cache = await caches.open('mybod-offline-v1');
-      const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/styles.css', '/mobile/app.js', '/assets/AppLogo.jpeg']);
+      const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/AppLogo.jpeg']);
       (routines || []).forEach(r => {
         if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
         if (r.modePhotos) Object.values(r.modePhotos).forEach(p => urls.add(p.startsWith('/') ? p : '/' + p));
