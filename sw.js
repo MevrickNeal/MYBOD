@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mybod-offline-v7';
+const CACHE_NAME = 'mybod-offline-v8';
 const SHELL_URLS = [
   '/mobile/',
   '/mobile/index.html',
@@ -73,8 +73,10 @@ self.addEventListener('push', (e) => {
         body: payload.body || '',
         icon: '/assets/AppLogo.jpeg',
         badge: '/assets/AppLogo.jpeg',
-        vibrate: [200, 100, 200],
-        tag: payload.tag || 'mybod-push'
+        vibrate: [200, 80, 200],
+        renotify: true,
+        silent: false,
+        tag: payload.tag || ('mybod-push-' + Date.now())
       }),
       (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge(1) : Promise.resolve()
     ])

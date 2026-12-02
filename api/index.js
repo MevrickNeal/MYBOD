@@ -58,7 +58,12 @@ function getUserPerms(u) {
 
 function sanitizeUserForClient(u, includePin = false) {
   if (!u) return null;
-  const copy = { ...u, permissions: getUserPerms(u), wipedAt: u.wipedAt || '' };
+  const copy = {
+    ...u,
+    profile: { ...(u.profile || {}), avatarUrl: (u.profile && u.profile.avatarUrl) || '' },
+    permissions: getUserPerms(u),
+    wipedAt: u.wipedAt || ''
+  };
   if (!includePin) delete copy.pin;
   return copy;
 }
@@ -524,7 +529,7 @@ function createSeedDB() {
     users: {
       lian: {
         id: 'lian', pin: '1234', gender: 'male', role: 'athlete', updatedAt: new Date().toISOString(),
-        profile: { name: 'Lian', age: 26, phase: 'Bulking', experience: 'Intermediate', goalWeightKg: 78, dailyCalorieTarget: 2900, dailyWaterTargetMl: 3200, sleepTargetHrs: 8, planWeek: 1, measureUnit: 'cm' },
+        profile: { name: 'Lian', avatarUrl: '', age: 26, phase: 'Bulking', experience: 'Intermediate', goalWeightKg: 78, dailyCalorieTarget: 2900, dailyWaterTargetMl: 3200, sleepTargetHrs: 8, planWeek: 1, measureUnit: 'cm' },
         measurements: { weight: 72.0, height: 175, chest: 100, shoulders: 118, arms: 36.5, forearms: 29, waist: 78, thighs: 56, calves: 37 },
         measurementHistory: [{ date: todayISO(), weight: 72.0 }],
         routines: createDefaultRoutines('male'),
@@ -534,7 +539,7 @@ function createSeedDB() {
       },
       momo: {
         id: 'momo', pin: '1234', gender: 'female', role: 'athlete', updatedAt: new Date().toISOString(),
-        profile: { name: 'Momo', age: 24, phase: 'Body Recomp', experience: 'Beginner', goalWeightKg: 56, dailyCalorieTarget: 1950, dailyWaterTargetMl: 2500, sleepTargetHrs: 8, planWeek: 1, measureUnit: 'cm' },
+        profile: { name: 'Momo', avatarUrl: '', age: 24, phase: 'Body Recomp', experience: 'Beginner', goalWeightKg: 56, dailyCalorieTarget: 1950, dailyWaterTargetMl: 2500, sleepTargetHrs: 8, planWeek: 1, measureUnit: 'cm' },
         measurements: { weight: 58.0, height: 162, chest: 86, shoulders: 96, arms: 27.5, forearms: 22, waist: 68, thighs: 52, calves: 33 },
         measurementHistory: [{ date: todayISO(), weight: 58.0 }],
         routines: createDefaultRoutines('female'),
@@ -663,10 +668,10 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/version') {
       return sendJSON(res, 200, {
-        version: '2.6.0',
+        version: '2.7.0',
         apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
         webUrl: 'https://mybod.vercel.app/mobile/',
-        notes: 'Avatar lightbox, dynamic admin permissions, offline sync queue & login UI'
+        notes: 'Messenger sound & sender notifications, per-user avatar isolation, clean desktop login cards, and Let\'s Go welcome screen'
       });
     }
 
@@ -849,7 +854,7 @@ module.exports = async (req, res) => {
       db.users[id] = {
         id, pin: String(body.pin || '1234'), gender, role: 'athlete', updatedAt: new Date().toISOString(),
         profile: {
-          name, age: Number(body.age) || 25, phase: body.phase || 'Body Recomp', experience: body.experience || 'Beginner',
+          name, avatarUrl: '', age: Number(body.age) || 25, phase: body.phase || 'Body Recomp', experience: body.experience || 'Beginner',
           goalWeightKg: Number(body.goalWeightKg) || weight,
           dailyCalorieTarget: Number(body.dailyCalorieTarget) || (gender === 'female' ? 1950 : 2800),
           dailyWaterTargetMl: Number(body.dailyWaterTargetMl) || (gender === 'female' ? 2500 : 3200),

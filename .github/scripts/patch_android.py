@@ -38,6 +38,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.ActivityCompat
@@ -49,6 +51,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {{
     private val CHANNEL = "com.mybod.athlete/notify"
+    private var pendingPermResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
@@ -57,9 +60,16 @@ class MainActivity : FlutterActivity() {{
                 "requestPermission" -> {{
                     if (Build.VERSION.SDK_INT >= 33 &&
                         ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {{
+                        pendingPermResult = result
                         ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+                    }} else {{
+                        result.success(true)
                     }}
-                    result.success(true)
+                }}
+                "checkPermission" -> {{
+                    val granted = Build.VERSION.SDK_INT < 33 ||
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    result.success(granted)
                 }}
                 "showNotification" -> {{
                     val title = call.argument<String>("title") ?: "MYBOD"
@@ -80,15 +90,33 @@ class MainActivity : FlutterActivity() {{
         }}
     }}
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {{
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001) {{
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermResult?.success(granted)
+            pendingPermResult = null
+        }}
+    }}
+
     private fun showNativeNotification(title: String, body: String) {{
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val chanId = "mybod_alerts"
+        val chanId = "mybod_alerts_v2"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
-            val ch = NotificationChannel(chanId, "MYBOD Alerts", NotificationManager.IMPORTANCE_HIGH)
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val ch = NotificationChannel(chanId, "MYBOD Messages & Alerts", NotificationManager.IMPORTANCE_HIGH)
             ch.enableVibration(true)
+            ch.vibrationPattern = longArrayOf(0, 180, 70, 180)
+            ch.setSound(soundUri, attrs)
             nm.createNotificationChannel(ch)
         }}
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = Intent(this, MainActivity::class.java).apply {{
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }}
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_UPDATE_CURRENT
         val pi = PendingIntent.getActivity(this, 0, intent, flags)
         val n = NotificationCompat.Builder(this, chanId)
@@ -96,7 +124,9 @@ class MainActivity : FlutterActivity() {{
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()

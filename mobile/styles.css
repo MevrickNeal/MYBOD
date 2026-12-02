@@ -105,19 +105,21 @@ body.theme-momo #welcome-ready-screen {
   width: 100%;
   max-width: 520px;
   height: 100dvh;
-  padding: calc(34px + env(safe-area-inset-top, 0px)) 24px 0 24px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(22px + env(safe-area-inset-bottom, 0px)) 24px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
   text-align: center;
+  gap: 8px;
   overflow: hidden;
 }
 .wr-badge {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.4px;
   color: var(--ink);
+  flex-shrink: 0;
 }
 .wr-dot {
   display: inline-block;
@@ -127,33 +129,94 @@ body.theme-momo #welcome-ready-screen {
   background: var(--accent-lime);
   margin-left: 3px;
 }
-.wr-copy { margin-top: 10px; animation: wrFadeIn .55s var(--ease-spring) both; }
-.wr-hi { font-size: 16px; font-weight: 700; color: var(--accent-soft-ink); margin-bottom: 6px; }
-.wr-title { font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.8px; color: var(--ink); }
+.wr-copy { margin-top: 4px; flex-shrink: 0; animation: wrFadeIn .55s var(--ease-spring) both; }
+.wr-hi { font-size: 15px; font-weight: 700; color: var(--accent-soft-ink); margin-bottom: 4px; }
+.wr-title { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.8px; color: var(--ink); }
 .wr-split-pill {
   display: inline-block;
-  margin-top: 14px;
-  padding: 7px 16px;
+  margin-top: 10px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: var(--accent-lime);
-  color: var(--accent-ink);
+  background: rgba(255,255,255,0.75);
+  border: 1px solid rgba(23,23,23,0.1);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
 }
 .wr-img-wrap {
   width: 100%;
   flex: 1;
+  min-height: 160px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  min-height: 0;
+  overflow: hidden;
 }
 .wr-img {
-  max-height: 54vh;
+  max-height: 100%;
   max-width: 92%;
   object-fit: contain;
   object-position: bottom center;
   animation: wrSlideUp .65s var(--ease-spring) both;
+}
+.wr-actions {
+  width: 100%;
+  flex-shrink: 0;
+  padding-top: 6px;
+  display: flex;
+  justify-content: center;
+}
+.wr-lets-go-btn {
+  width: 100%;
+  max-width: 280px;
+  height: 50px;
+  border: none;
+  border-radius: 999px;
+  background: #171717;
+  color: #DFF553;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  cursor: pointer;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.2s ease;
+}
+.wr-lets-go-btn:active { transform: scale(0.97); }
+body.theme-momo .wr-lets-go-btn {
+  background: #6D28D9;
+  color: #FFFFFF;
+}
+.mob-msg-banner {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translate(-50%, -140%);
+  width: calc(100vw - 24px);
+  max-width: 480px;
+  z-index: 950;
+  background: #171717;
+  color: #FFFFFF;
+  border-radius: 18px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: transform 0.32s var(--ease-spring), opacity 0.24s ease;
+}
+body.theme-momo .mob-msg-banner {
+  background: #2E1065;
+  border-color: rgba(167, 139, 250, 0.45);
+}
+.mob-msg-banner.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
 }
 @keyframes wrFadeIn {
   from { opacity: 0; transform: translateY(14px); }
@@ -1501,10 +1564,10 @@ body {
 .empty-state { text-align: center; padding: 20px 12px; color: var(--text-secondary); font-size: 13px; }
 
 .toast {
-  position: absolute; top: 52px; left: 50%; transform: translate(-50%, -20px);
+  position: fixed; top: calc(18px + env(safe-area-inset-top, 0px)); left: 50%; transform: translate(-50%, -20px);
   background: var(--dark-pill); color: var(--accent-lime);
   padding: 9px 18px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 600;
-  opacity: 0; pointer-events: none; transition: all 0.25s; z-index: 400;
+  opacity: 0; pointer-events: none; transition: all 0.25s; z-index: 960;
   box-shadow: 0 10px 24px rgba(0,0,0,0.22);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }

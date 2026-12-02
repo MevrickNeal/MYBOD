@@ -369,8 +369,8 @@
 
     .desk-ready-overlay {
       position: fixed; inset: 0; z-index: 9998; display: none; flex-direction: column;
-      align-items: center; justify-content: space-between; text-align: center;
-      padding: 46px 24px 0; cursor: pointer;
+      align-items: center; justify-content: space-between; text-align: center; gap: 12px;
+      padding: 32px 24px 28px;
       background: linear-gradient(155deg, #FFFFFF 0%, #ECF8B4 58%, #DFF553 100%);
       transition: opacity .45s ease, transform .45s ease;
     }
@@ -379,6 +379,19 @@
     }
     .desk-ready-overlay.active { display: flex; }
     .desk-ready-overlay.leaving { opacity: 0; transform: translateY(-16px) scale(1.02); pointer-events: none; }
+    .dwr-img-wrap { flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+    .desk-msg-banner {
+      position: fixed; top: 18px; left: 50%; transform: translate(-50%, -140%);
+      z-index: 9999; width: min(440px, calc(100vw - 28px));
+      background: #171717; color: #FFFFFF; border-radius: 18px;
+      padding: 11px 14px; display: flex; align-items: center; gap: 11px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.28); cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.14);
+      transition: transform .32s cubic-bezier(0.22, 1, 0.36, 1), opacity .25s ease;
+      opacity: 0; pointer-events: none;
+    }
+    body.theme-momo .desk-msg-banner { background: #2E1065; border-color: rgba(167,139,250,0.45); }
+    .desk-msg-banner.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
     @media (max-width: 1100px) {
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .mid-grid, .bot-grid { grid-template-columns: 1fr; }
@@ -404,21 +417,26 @@
   </div>
 
   <!-- 1B. POST-SPLASH ATHLETE WELCOME SCREEN -->
-  <div id="desk-ready-overlay" class="desk-ready-overlay" onclick="finishDeskWelcomeReady()">
-    <div style="font-size:20px;font-weight:800;">MYBOD<span style="color:var(--accent);">.</span></div>
-    <div>
-      <div id="dwr-hi" style="font-size:18px;font-weight:700;color:var(--ink);opacity:0.8;margin-bottom:6px;">Hey Athlete,</div>
-      <h1 style="font-size:40px;font-weight:800;letter-spacing:-1px;color:var(--ink);">Excited for today's workout?</h1>
-      <div class="badge accent" style="margin-top:12px;font-size:13px;padding:6px 14px;">Preparing your workspace →</div>
+  <div id="desk-msg-banner" class="desk-msg-banner"></div>
+
+  <div id="desk-ready-overlay" class="desk-ready-overlay">
+    <div style="font-size:20px;font-weight:800;flex-shrink:0;">MYBOD<span style="color:var(--accent);">.</span></div>
+    <div style="flex-shrink:0;">
+      <div id="dwr-hi" style="font-size:17px;font-weight:700;color:var(--ink);opacity:0.8;margin-bottom:4px;">Hey Athlete,</div>
+      <h1 style="font-size:38px;font-weight:800;letter-spacing:-1px;color:var(--ink);">Excited for today's workout?</h1>
     </div>
-    <img id="dwr-portrait" src="/assets/lian-welcome.png" alt="Welcome" style="max-height:52vh;max-width:85%;object-fit:contain;object-position:bottom center;" />
+    <div class="dwr-img-wrap">
+      <img id="dwr-portrait" src="/assets/lian-welcome.png" alt="Welcome" style="max-height:100%;max-width:85%;object-fit:contain;object-position:bottom center;" />
+    </div>
+    <div style="flex-shrink:0;padding-top:6px;">
+      <button id="dwr-lets-go-btn" class="btn accent" style="padding:13px 44px;font-size:15px;border-radius:999px;box-shadow:0 12px 26px rgba(0,0,0,0.16);" onclick="finishDeskWelcomeReady()">Let's Go →</button>
+    </div>
   </div>
 
   <!-- 2. LOGIN STAGE (GLASSMORPHISM CARDS + THEME HOVER) -->
   <section id="login-stage" class="login-stage">
-    <div class="login-hero" style="overflow:hidden;">
-      <img id="desk-login-bg-portrait" src="" alt="" style="position:absolute;right:-10px;bottom:0;height:82%;max-width:60%;object-fit:contain;opacity:0;pointer-events:none;transition:opacity .24s ease, transform .28s ease;filter:drop-shadow(0 20px 40px rgba(0,0,0,0.45));" />
-      <div style="display:flex;align-items:center;gap:10px;position:relative;z-index:2;">
+    <div class="login-hero">
+      <div style="display:flex;align-items:center;gap:10px;">
         <img src="/assets/AppLogo.jpeg" alt="MYBOD" style="width:38px;height:38px;border-radius:10px;object-fit:cover;" />
         <span style="font-size:24px;font-weight:800;">MYBOD<span style="color:var(--accent);transition:color .18s;">.</span></span>
       </div>
@@ -614,25 +632,10 @@
     let selectedLoginRole = '';
     let isAdminLoginMode = false;
 
-    function updateLoginBgPortrait(role) {
-      const bgImg = document.getElementById('desk-login-bg-portrait');
-      if (!bgImg) return;
-      if (role === 'momo') {
-        bgImg.src = '/assets/Momo%20in%20Gym.png';
-        bgImg.style.opacity = '0.26';
-      } else if (role === 'lian') {
-        bgImg.src = '/assets/Lian%20in%20Black%20Tank%20Top.png';
-        bgImg.style.opacity = '0.24';
-      } else {
-        bgImg.style.opacity = '0';
-      }
-    }
-
     function hoverLoginTheme(role) {
-      if (isAdminLoginMode) { document.body.classList.remove('theme-momo'); updateLoginBgPortrait(''); return; }
+      if (isAdminLoginMode) { document.body.classList.remove('theme-momo'); return; }
       const effective = role === 'none' ? selectedLoginRole : role;
       document.body.classList.toggle('theme-momo', effective === 'momo');
-      updateLoginBgPortrait(effective);
     }
 
     function selectAthleteCard(uid) {
@@ -641,7 +644,6 @@
       document.getElementById('card-lian')?.classList.toggle('selected', uid === 'lian');
       document.getElementById('card-momo')?.classList.toggle('selected', uid === 'momo');
       document.body.classList.toggle('theme-momo', uid === 'momo');
-      updateLoginBgPortrait(uid);
       document.getElementById('login-id').value = uid;
       document.getElementById('login-id-wrap').style.display = 'none';
       document.getElementById('login-pass-wrap').style.display = 'block';
@@ -899,13 +901,13 @@
         document.getElementById('dwr-hi').textContent = `Hey ${name || (isMomo ? 'Momo' : 'Lian')},`;
         document.getElementById('dwr-portrait').src = isMomo ? '/assets/momo-welcome.png' : '/assets/lian-welcome.png';
         ov.classList.add('active');
-        _deskWrTimer = setTimeout(finishDeskWelcomeReady, 1900);
       };
       if (delayMs > 0) _deskWrTimer = setTimeout(run, delayMs);
       else run();
     }
     function finishDeskWelcomeReady() {
       clearTimeout(_deskWrTimer);
+      if (typeof unlockDeskAudio === 'function') unlockDeskAudio();
       const ov = document.getElementById('desk-ready-overlay');
       if (ov && ov.classList.contains('active')) {
         ov.classList.add('leaving');
@@ -1729,26 +1731,99 @@
       } catch {}
     }
 
+    let _deskAudioCtx = null;
+    function unlockDeskAudio() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!_deskAudioCtx) _deskAudioCtx = new Ctx();
+        if (_deskAudioCtx.state === 'suspended') _deskAudioCtx.resume().catch(() => {});
+        return _deskAudioCtx;
+      } catch { return null; }
+    }
+    window.addEventListener('pointerdown', unlockDeskAudio, { passive: true });
+
+    function playDeskMessengerChime() {
+      const ctx = unlockDeskAudio();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const playTone = (freq, start, dur, peak) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.04, start + dur * 0.4);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + dur + 0.02);
+        };
+        playTone(1046.5, now, 0.11, 0.22);
+        playTone(1567.98, now + 0.085, 0.22, 0.24);
+      } catch {}
+    }
+
+    let _deskBannerTimer = null;
+    function showDeskMessengerBar({ senderId, title, text, category }) {
+      const bar = document.getElementById('desk-msg-banner');
+      if (!bar) return;
+      const peerObj = (overview && overview.peers || []).find(p => p.id === senderId);
+      const av = (peerObj && peerObj.avatarUrl) ? withAuthMedia(peerObj.avatarUrl)
+        : (senderId === 'momo' ? '/assets/momo-card.jpg' : (senderId === 'lian' ? '/assets/Lian%20in%20Black%20Tank%20Top.png' : '/assets/AppLogo.jpeg'));
+      bar.innerHTML = `
+        <img src="${av}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);flex-shrink:0;" />
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:13px;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(title)}</strong>
+            <span style="font-size:10px;opacity:0.65;">now</span>
+          </div>
+          <div style="font-size:12.5px;color:#FFF;opacity:0.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escHtml(text)}</div>
+        </div>
+        <span style="font-size:11px;font-weight:700;color:var(--accent);flex-shrink:0;">Reply</span>
+      `;
+      bar.onclick = () => {
+        bar.classList.remove('show');
+        if (category === 'notification' && typeof setDeskTab === 'function') setDeskTab('hisher');
+        else if (typeof setDeskTab === 'function') setDeskTab('inbox');
+      };
+      bar.classList.add('show');
+      clearTimeout(_deskBannerTimer);
+      _deskBannerTimer = setTimeout(() => bar.classList.remove('show'), 5500);
+    }
+
     async function requestDeskNotifications() {
-      if (!('Notification' in window)) return alert('Desktop notifications are not supported in this browser.');
+      unlockDeskAudio();
+      playDeskMessengerChime();
+      if (!('Notification' in window)) {
+        showDeskMessengerBar({ senderId: 'admin', title: 'MYBOD • In-App Sound Active', text: 'Messenger banner & sound alerts are active while workspace is open.', category: 'chat' });
+        return;
+      }
       const perm = await Notification.requestPermission();
       const btn = document.getElementById('desk-notif-perm-btn');
       if (btn) btn.innerHTML = perm === 'granted' ? '<i class="fa-solid fa-bell"></i> Alerts On' : '<i class="fa-regular fa-bell-slash"></i> Blocked';
       if (perm === 'granted') {
         await subscribeDeskWebPush();
-        showDeskBrowserNotif('MYBOD Alerts Enabled', 'You will receive live chat, date plan, and hydration alerts.');
+        showDeskMessengerBar({ senderId: 'admin', title: 'MYBOD Alerts Enabled', text: 'You will hear Messenger chimes & see sender + message text here.', category: 'chat' });
+        showDeskBrowserNotif('MYBOD Alerts Enabled', 'You will receive live chat, date plan, and hydration alerts.', 'mybod-test');
+      } else {
+        alert('Notifications are blocked in your browser. Allow Notifications in site settings to see system alerts.');
       }
     }
 
-    async function showDeskBrowserNotif(title, body) {
+    async function showDeskBrowserNotif(title, body, tagId) {
       if ('Notification' in window && Notification.permission === 'granted') {
         try {
           const reg = ('serviceWorker' in navigator) ? await navigator.serviceWorker.getRegistration() : null;
+          const opts = { body, icon: '/assets/AppLogo.jpeg', badge: '/assets/AppLogo.jpeg', renotify: true, silent: false, tag: tagId || ('mybod-' + Date.now()) };
           if (reg && reg.showNotification) {
-            await reg.showNotification(title, { body, icon: '/assets/AppLogo.jpeg', badge: '/assets/AppLogo.jpeg' });
+            await reg.showNotification(title, opts);
             return;
           }
-          new Notification(title, { body, icon: '/assets/AppLogo.jpeg' });
+          new Notification(title, opts);
         } catch {}
       }
     }
@@ -1771,10 +1846,17 @@
             const latest = incoming[incoming.length - 1];
             localStorage.setItem(seenKey, latest.createdAt || new Date().toISOString());
             if (lastSeen) {
-              const txt = await e2eeDecryptText(latest.text || 'Sent an attachment');
+              const dec = await e2eeDecryptText(latest.text || '');
+              const mediaHint = latest.mediaType === 'image' ? '📷 Sent a photo'
+                : (latest.mediaType === 'voice' ? '🎤 Sent a voice message'
+                : (latest.mediaType === 'video' ? '🎥 Sent a video'
+                : (latest.mediaName ? `📎 ${latest.mediaName}` : 'Sent a message')));
+              const txt = (dec && dec.trim()) ? dec.trim() : mediaHint;
               const senderName = latest.senderId === 'momo' ? 'Momo' : (latest.senderId === 'lian' ? 'Lian' : latest.senderId);
-              const title = latest.category === 'notification' ? 'MYBOD • His-Her Alert' : `💬 ${senderName}`;
-              showDeskBrowserNotif(title, txt);
+              const title = latest.category === 'notification' ? `MYBOD • ${senderName}` : senderName;
+              playDeskMessengerChime();
+              showDeskMessengerBar({ senderId: latest.senderId, title, text: txt, category: latest.category });
+              showDeskBrowserNotif(title, txt, latest.id);
             }
           } else if (!lastSeen && (data.messages || []).length) {
             const last = data.messages[data.messages.length - 1];
@@ -1783,7 +1865,7 @@
         } catch {}
       };
       poll();
-      _deskAlertTimer = setInterval(poll, 4500);
+      _deskAlertTimer = setInterval(poll, 3200);
     }
 
     // ── HIS-HER (DATE PLANNER, GIFTS, PRIVATE VAULT, HYDRATION CARE & CYCLE TRACKER) ──

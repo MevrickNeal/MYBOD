@@ -73,16 +73,19 @@
     <!-- =========================================================
          0C. POST-SPLASH ATHLETE WELCOME SCREEN
          ========================================================= -->
-    <section id="welcome-ready-screen" class="screen" onclick="finishWelcomeReady()">
+    <section id="welcome-ready-screen" class="screen">
       <div class="wr-stage">
         <div class="wr-badge">MYBOD<span class="wr-dot"></span></div>
         <div class="wr-copy">
           <div id="wr-hi" class="wr-hi">Hey Athlete,</div>
           <h2 class="wr-title">Excited for today's workout?</h2>
-          <div id="wr-split-pill" class="wr-split-pill">Let's get to work →</div>
+          <div id="wr-split-pill" class="wr-split-pill">Today's Workout</div>
         </div>
         <div class="wr-img-wrap">
           <img id="wr-portrait" src="/assets/lian-welcome.png" alt="Ready" class="wr-img" />
+        </div>
+        <div class="wr-actions">
+          <button id="wr-lets-go-btn" type="button" class="wr-lets-go-btn" onclick="finishWelcomeReady()">Let's Go →</button>
         </div>
       </div>
     </section>
@@ -294,6 +297,8 @@
         </div>
       </div>
     </section>
+
+    <div id="mob-msg-banner" class="mob-msg-banner"></div>
 
     <!-- =========================================================
          5. BOTTOM SHEET (Settings, Card Images, Exercise Config, Records, AI Coach)

@@ -2,7 +2,19 @@
 // PERSONAL ATHLETE (MYBOD) — Unified Kettler Studio + CV Rep Lock (Beta)
 // ============================================================================
 
-const STORAGE_KEY = 'mybod_athlete_v3';
+const STORAGE_KEY_PREFIX = 'mybod_athlete_v3';
+
+function getMobStorageKey(uidOverride) {
+  const uid = (uidOverride || localStorage.getItem('mybod_user_id') || '').trim().toLowerCase();
+  return uid ? `${STORAGE_KEY_PREFIX}_${uid}` : `${STORAGE_KEY_PREFIX}_guest`;
+}
+
+function getMobProfileAvatarUrl() {
+  const uid = (localStorage.getItem('mybod_user_id') || '').trim().toLowerCase();
+  const av = state && state.profile && state.profile.avatarUrl ? state.profile.avatarUrl : '';
+  if (av) return mobAuthMediaUrl(av);
+  return uid === 'momo' ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png';
+}
 
 const DEFAULT_IMGS = [
   'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=900&q=80',
@@ -465,10 +477,10 @@ const ui = {
   cv: { active: false, stream: null, rafId: null, pose: null, reps: 0, phase: 'READY', locked: false, lastY: null, minY: null, maxY: null }
 };
 
-function loadState() {
+function loadState(uidOverride) {
   const base = createInitialState();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getMobStorageKey(uidOverride));
     if (!raw) return base;
     const parsed = JSON.parse(raw);
     const merged = { ...base, ...parsed };
@@ -527,7 +539,7 @@ function loadState() {
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(getMobStorageKey(), JSON.stringify(state));
   } catch {
     showToast('Storage full — clear unused photos in Settings');
   }
@@ -912,7 +924,7 @@ function renderHomeTab(area) {
   const log = getTodayLog();
   const m = state.measurements;
   const p = state.profile;
-  const avatarImg = (p.avatarUrl ? mobAuthMediaUrl(p.avatarUrl) : '') || state.cardImages.all || (state.photos[0] && state.photos[0].dataUrl) || (localStorage.getItem('mybod_user_id') === 'momo' ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png');
+  const avatarImg = getMobProfileAvatarUrl();
   const heroPortrait = 'assets/model-lat-pulldown.jpg';
   const waterL = (log.waterMl / 1000).toFixed(1);
   const waterTargetL = (p.dailyWaterTargetMl / 1000).toFixed(1);
@@ -1161,8 +1173,7 @@ function renderHomeTab(area) {
 }
 
 function renderSettingsTab(area) {
-  const uid = localStorage.getItem('mybod_user_id') || 'local';
-  const curAv = state.profile.avatarUrl ? mobAuthMediaUrl(state.profile.avatarUrl) : (uid === 'momo' ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png');
+  const curAv = getMobProfileAvatarUrl();
   area.innerHTML = `
     <div class="tab-head-bar">
       <h2 class="tab-head-title">Settings</h2>
@@ -3155,8 +3166,7 @@ function openSheet(type) {
       </div>
     `;
   } else if (type === 'view_avatar') {
-    const uid = localStorage.getItem('mybod_user_id') || '';
-    const curAv = state.profile.avatarUrl ? mobAuthMediaUrl(state.profile.avatarUrl) : (uid === 'momo' ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png');
+    const curAv = getMobProfileAvatarUrl();
     c.innerHTML = `
       <div class="sheet-title">${mobEscHtml(state.profile.name)}'s Profile Photo</div>
       <div style="text-align:center;margin:10px 0 14px;">
@@ -3415,6 +3425,14 @@ function openSheet(type) {
         </div>
         <span class="sc-badge">${state.profile.phase}</span>
       </div>
+      <div class="mybod-row" onclick="openSheet('app_notif')" style="margin-bottom:4px;">
+        <div class="mybod-row-icon" style="background:var(--accent-soft);color:var(--accent-soft-ink);"><i class="fa-solid fa-bell"></i></div>
+        <div class="mybod-row-body">
+          <div class="mybod-row-title">Push Alerts &amp; Messenger Sound</div>
+          <div class="mybod-row-sub">Enable notifications, chime sound &amp; test banner</div>
+        </div>
+        <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+      </div>
       <div class="studio-card lime">
         <strong>${state.profile.name}'s Daily Assessment</strong>
         <p style="font-size:13px;margin-top:6px;line-height:1.55;">
@@ -3443,16 +3461,19 @@ function openSheet(type) {
     localStorage.setItem('mybod_notif_prompted', '1');
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
     const isAndroidApk = Boolean(window.MYBODNativeNotify);
-    const permTxt = isAndroidApk ? 'Android Native Bridge Active' : (('Notification' in window) ? Notification.permission : 'Home Screen App Required on iOS');
+    const hasNotifApi = ('Notification' in window);
+    const permTxt = isAndroidApk ? 'Android Native Bridge Active' : (hasNotifApi ? `Web Push: ${Notification.permission}` : (isStandalone ? 'Home Screen App Ready' : 'Safari Tab (Add to Home Screen for iOS Lock-Screen Push)'));
+    const soundOn = localStorage.getItem('mybod_sound_off') !== '1';
     c.innerHTML = `
-      <div class="sheet-title" style="font-size:16px;font-weight:700;margin-bottom:6px;">🔔 App Notifications (Android / iPhone)</div>
-      <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">
-        Status: <strong>${permTxt}</strong>
+      <div class="sheet-title" style="font-size:16px;font-weight:700;margin-bottom:6px;">🔔 App Notifications &amp; Messenger Sound</div>
+      <div id="notif-sheet-status" style="font-size:12.5px;color:var(--text-secondary);background:var(--bg-warm);border:1px solid var(--border-subtle);border-radius:12px;padding:9px 12px;margin-bottom:10px;">
+        Status: <strong>${permTxt}</strong> • Messenger Sound: <strong>${soundOn ? 'ON' : 'OFF'}</strong>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+        <button class="mini-pill-btn" style="width:100%;padding:11px;background:var(--dark-pill);color:#FFFFFF;" onclick="testMobNotifWithSound()">🔔 Test Messenger Sound &amp; Notification Bar</button>
         <div style="padding:12px;border-radius:14px;background:var(--bg-warm);border:1px solid var(--border-subtle);">
-          <strong style="font-size:13px;"><i class="fa-brands fa-android"></i> Android App</strong>
-          <p style="font-size:12px;color:#6E6E6A;margin:4px 0 8px;">Prompts Android OS notification permission &amp; enables system tray alerts for texts, date plans, and water reminders.</p>
+          <strong style="font-size:13px;"><i class="fa-brands fa-android"></i> Android App / Browser</strong>
+          <p style="font-size:12px;color:#6E6E6A;margin:4px 0 8px;">Prompts Android OS notification permission &amp; activates system tray alerts with sender name and text.</p>
           <button class="mini-pill-btn" style="width:100%;padding:10px;background:var(--accent-lime);color:var(--accent-ink);" onclick="requestAndroidNotifications()">Allow Android Notifications</button>
         </div>
         <div style="padding:12px;border-radius:14px;background:var(--bg-warm);border:1px solid var(--border-subtle);">
@@ -3460,9 +3481,17 @@ function openSheet(type) {
           <p style="font-size:12px;color:#6E6E6A;margin:4px 0 8px;">
             ${isStandalone
               ? '✅ Running as iPhone Home Screen App. Tap below to allow lock-screen push notifications.'
-              : 'In Safari, tap <strong>Share (↑) → Add to Home Screen</strong> first, open MYBOD from your Home Screen, then tap below.'}
+              : 'In Safari, tap <strong>Share (↑) → Add to Home Screen</strong>, open MYBOD from your Home Screen icon, then tap below.'}
           </p>
           <button class="mini-pill-btn" style="width:100%;padding:10px;background:var(--accent-lime);color:var(--accent-ink);" onclick="requestMobNotifications()">Allow iPhone Push Alerts</button>
+        </div>
+        <div class="mybod-row" onclick="const off=localStorage.getItem('mybod_sound_off')==='1';localStorage.setItem('mybod_sound_off',off?'0':'1');if(off)playMobMessengerChime();openSheet('app_notif');" style="padding:10px 14px;">
+          <div class="mybod-row-icon"><i class="fa-solid fa-volume-high"></i></div>
+          <div class="mybod-row-body">
+            <div class="mybod-row-title">Messenger Chime Sound</div>
+            <div class="mybod-row-sub">${soundOn ? 'Enabled — plays pop chime on new text' : 'Muted — tap to enable chime'}</div>
+          </div>
+          <span class="sc-badge">${soundOn ? 'ON' : 'OFF'}</span>
         </div>
       </div>
     `;
@@ -3989,7 +4018,7 @@ function pickLoginIdentity(id) {
 async function precacheUserAssetsOffline(routines) {
   try {
     if ('caches' in window) {
-      const cache = await caches.open('mybod-offline-v7');
+      const cache = await caches.open('mybod-offline-v8');
       const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/lian-welcome.png', '/assets/momo-welcome.png', '/assets/AppLogo.jpeg']);
       (routines || []).forEach(r => {
         if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
@@ -4001,6 +4030,7 @@ async function precacheUserAssetsOffline(routines) {
 }
 
 async function submitMobileLogin() {
+  if (typeof unlockMobAudio === 'function') unlockMobAudio();
   const idEl = document.getElementById('mob-login-id');
   const pinEl = document.getElementById('mob-login-pin');
   const errEl = document.getElementById('mob-login-err');
@@ -4030,11 +4060,13 @@ async function submitMobileLogin() {
       return;
     }
     const u = data.user;
+    clearTimeout(_syncTimer);
     localStorage.setItem('mybod_token', data.token);
     localStorage.setItem('mybod_user_id', u.id);
     if (u.wipedAt) localStorage.setItem(`mybod_wiped_at_${u.id}`, u.wipedAt);
-    state.profile = { ...state.profile, ...u.profile };
-    state.measurements = { ...state.measurements, ...u.measurements };
+    state = loadState(u.id);
+    state.profile = { ...state.profile, ...(u.profile || {}), avatarUrl: (u.profile && u.profile.avatarUrl) || '' };
+    state.measurements = { ...state.measurements, ...(u.measurements || {}) };
     state.permissions = u.permissions || {};
     if (Array.isArray(u.routines) && u.routines.length) state.routines = u.routines;
     if (Array.isArray(u.schedule) && u.schedule.length) state.schedule = u.schedule;
@@ -4058,8 +4090,10 @@ async function submitMobileLogin() {
 
 function logoutMobileUser() {
   clearInterval(_mobAlertTimer);
+  clearTimeout(_syncTimer);
   localStorage.removeItem('mybod_user_id');
   localStorage.removeItem('mybod_token');
+  state = createInitialState();
   document.body.classList.remove('theme-momo');
   goScreen('login-screen');
   showToast('Logged out');
@@ -4085,6 +4119,10 @@ function openInboxScreen() {
   const myId = localStorage.getItem('mybod_user_id') || 'lian';
   const peerId = myId === 'lian' ? 'momo' : 'lian';
   document.getElementById('inb-peer-name').textContent = peerId === 'momo' ? 'Momo' : 'Lian';
+  const peerAv = document.getElementById('inb-peer-avatar');
+  if (peerAv) {
+    peerAv.src = peerId === 'momo' ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png';
+  }
   goScreen('inbox-screen');
   refreshMobileInbox();
   clearInterval(_inbPoll);
@@ -4417,12 +4455,110 @@ async function subscribeMobWebPush() {
   } catch { return false; }
 }
 
+let _mobAudioCtx = null;
+function unlockMobAudio() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!_mobAudioCtx) _mobAudioCtx = new Ctx();
+    if (_mobAudioCtx.state === 'suspended') _mobAudioCtx.resume().catch(() => {});
+    return _mobAudioCtx;
+  } catch { return null; }
+}
+window.addEventListener('pointerdown', unlockMobAudio, { passive: true });
+window.addEventListener('touchstart', unlockMobAudio, { passive: true });
+
+function playMobMessengerChime() {
+  if (localStorage.getItem('mybod_sound_off') === '1') return;
+  const ctx = unlockMobAudio();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const pop = (freq, start, dur, peak) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.045, start + dur * 0.45);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    };
+    // Crisp Messenger-style two-note pop chime
+    pop(1046.5, now, 0.11, 0.28);
+    pop(1567.98, now + 0.085, 0.23, 0.30);
+  } catch {}
+}
+
+let _mobBannerTimer = null;
+function showMobMessengerBar({ senderId, senderName, text, category }) {
+  const bar = document.getElementById('mob-msg-banner');
+  if (!bar) return;
+  const isMomoSender = senderId === 'momo';
+  const av = isMomoSender ? '/assets/momo-card.jpg' : (senderId === 'lian' ? '/assets/Lian%20in%20Black%20Tank%20Top.png' : '/assets/AppLogo.jpeg');
+  const head = category === 'notification' ? `MYBOD • ${senderName || 'His-Her'}` : (senderName || 'MYBOD');
+  bar.innerHTML = `
+    <img src="${av}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--accent-lime);flex-shrink:0;" />
+    <div style="flex:1;min-width:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong style="font-size:13px;color:var(--accent-lime);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mobEscHtml(head)}</strong>
+        <span style="font-size:10px;opacity:0.65;">now</span>
+      </div>
+      <div style="font-size:12.5px;color:#FFFFFF;opacity:0.96;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${mobEscHtml(text)}</div>
+    </div>
+    <span style="font-size:11px;font-weight:700;color:var(--accent-lime);flex-shrink:0;">Reply</span>
+  `;
+  bar.onclick = () => {
+    bar.classList.remove('show');
+    if (category === 'notification') switchTab('hisher');
+    else openInboxScreen();
+  };
+  bar.classList.add('show');
+  clearTimeout(_mobBannerTimer);
+  _mobBannerTimer = setTimeout(() => bar.classList.remove('show'), 5500);
+}
+
+function updateNotifSheetStatus(htmlText) {
+  const el = document.getElementById('notif-sheet-status');
+  if (el) el.innerHTML = htmlText;
+}
+
+window._onAndroidNotifPermissionResult = function (granted) {
+  if (granted) {
+    updateNotifSheetStatus('✅ <strong>Android Notifications Active</strong> — Chime &amp; system alerts ready!');
+    showMobPushNotif('MYBOD Alerts Active', 'You will hear chimes and see sender & message previews.');
+  } else {
+    updateNotifSheetStatus('⚠️ Android Notification permission denied — allow Notifications in Android App Info.');
+  }
+};
+
+function testMobNotifWithSound() {
+  unlockMobAudio();
+  playMobMessengerChime();
+  const uid = localStorage.getItem('mybod_user_id') || 'lian';
+  const senderId = uid === 'momo' ? 'lian' : 'momo';
+  const senderName = senderId === 'momo' ? 'Momo' : 'Lian';
+  const sample = 'Hey! Ready for today\'s workout?';
+  showMobMessengerBar({ senderId, senderName, text: sample, category: 'chat' });
+  showMobPushNotif(senderName, sample, 'mybod-test-' + Date.now());
+  updateNotifSheetStatus('🔔 <strong>Test Alert Fired!</strong> You should hear the Messenger chime &amp; see the top bar.');
+}
+
 function requestAndroidNotifications() {
+  unlockMobAudio();
+  playMobMessengerChime();
   if (window.MYBODNativeNotify) {
     try {
       window.MYBODNativeNotify.postMessage(JSON.stringify({ action: 'requestPermission' }));
-      setTimeout(() => showMobPushNotif('MYBOD Alerts Active', 'Android notifications enabled for texts, dates & water!'), 500);
-      showToast('Android notification permission requested ✓');
+      setTimeout(() => {
+        showMobPushNotif('MYBOD Alerts Active', 'Texts, date plans & hydration reminders will appear here!');
+        updateNotifSheetStatus('✅ <strong>Android Notifications Requested</strong> — Messenger sound &amp; tray alerts enabled.');
+      }, 450);
+      showToast('Android notification alerts enabled ✓');
       return;
     } catch {}
   }
@@ -4444,25 +4580,44 @@ async function autoAskNotificationPermission() {
 }
 
 async function requestMobNotifications() {
+  unlockMobAudio();
+  playMobMessengerChime();
   if (window.MYBODNativeNotify) {
     requestAndroidNotifications();
     return;
   }
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
   if ('Notification' in window) {
-    const perm = await Notification.requestPermission();
-    if (perm === 'granted') {
-      await subscribeMobWebPush();
-      showMobPushNotif('MYBOD Alerts Enabled', 'You will receive chat, date & hydration alerts on your phone.');
-      showToast('Push alerts enabled ✓');
-    } else {
-      showToast('Allow Notifications in iOS Settings / Safari after Add to Home Screen');
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        await subscribeMobWebPush();
+        const name = (state.profile && state.profile.name) || 'Athlete';
+        showMobMessengerBar({ senderId: localStorage.getItem('mybod_user_id') === 'momo' ? 'lian' : 'momo', senderName: 'MYBOD Alerts Enabled', text: `Live Messenger chime & lock-screen push active for ${name}.`, category: 'chat' });
+        showMobPushNotif('MYBOD Alerts Enabled', 'You will see who texted & what they sent with Messenger sound.');
+        updateNotifSheetStatus('✅ <strong>Push Alerts Granted!</strong> Lock-screen push + Messenger sound active.');
+        showToast('Push alerts enabled ✓');
+      } else {
+        updateNotifSheetStatus('⚠️ Permission was blocked. Enable <strong>Notifications → Allow</strong> in browser/phone Settings. In-app Messenger banner &amp; chime still work when open!');
+        showMobMessengerBar({ senderId: 'admin', senderName: 'MYBOD Alerts', text: 'In-app Messenger sound & banner active! Allow Notifications in OS settings for lock-screen push.', category: 'chat' });
+        showToast('Blocked by browser — check site/phone notification settings');
+      }
+    } catch {
+      updateNotifSheetStatus('⚠️ Could not prompt OS push here. In-app Messenger banner &amp; sound remain active.');
     }
-  } else {
-    openSheet('app_notif');
+    return;
   }
+  // Browser lacks Notification API (e.g. iPhone Safari tab before Add to Home Screen, or iOS Chrome)
+  const msg = isIOS && !isStandalone
+    ? 'Tap Safari Share (↑) → Add to Home Screen first, then open MYBOD from your Home Screen and tap Allow iPhone Push Alerts.'
+    : 'Your current browser tab disables Web Push. Open in Chrome/Safari Home Screen App for lock-screen alerts; in-app Messenger chime & banner are active!';
+  updateNotifSheetStatus(`📱 <strong>Setup Required:</strong> ${msg}`);
+  showMobMessengerBar({ senderId: 'admin', senderName: 'MYBOD Sound Active', text: msg, category: 'chat' });
+  showToast(isIOS && !isStandalone ? 'On iPhone: Share (↑) → Add to Home Screen first' : 'In-app Messenger sound enabled!');
 }
 
-async function showMobPushNotif(title, body) {
+async function showMobPushNotif(title, body, tagId) {
   if (window.MYBODNativeNotify) {
     try {
       window.MYBODNativeNotify.postMessage(JSON.stringify({ title, body }));
@@ -4472,11 +4627,12 @@ async function showMobPushNotif(title, body) {
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
       const reg = ('serviceWorker' in navigator) ? await navigator.serviceWorker.getRegistration() : null;
+      const opts = { body, icon: '/assets/AppLogo.jpeg', badge: '/assets/AppLogo.jpeg', vibrate: [200, 80, 200], renotify: true, silent: false, tag: tagId || ('mybod-' + Date.now()) };
       if (reg && reg.showNotification) {
-        await reg.showNotification(title, { body, icon: '/assets/AppLogo.jpeg', badge: '/assets/AppLogo.jpeg', vibrate: [200, 100, 200] });
+        await reg.showNotification(title, opts);
         return;
       }
-      new Notification(title, { body, icon: '/assets/AppLogo.jpeg' });
+      new Notification(title, opts);
     } catch {}
   }
 }
@@ -4504,11 +4660,17 @@ function startMobNotifPoller() {
         const latest = incoming[incoming.length - 1];
         localStorage.setItem(seenKey, latest.createdAt || new Date().toISOString());
         if (lastSeen) {
-          const txt = await mobE2eeDecryptText(latest.text || 'Sent an attachment');
+          const dec = await mobE2eeDecryptText(latest.text || '');
+          const mediaHint = latest.mediaType === 'image' ? '📷 Sent a photo'
+            : (latest.mediaType === 'voice' ? '🎤 Sent a voice message'
+            : (latest.mediaType === 'video' ? '🎥 Sent a video'
+            : (latest.mediaName ? `📎 ${latest.mediaName}` : 'Sent a message')));
+          const txt = (dec && dec.trim()) ? dec.trim() : mediaHint;
           const senderName = latest.senderId === 'momo' ? 'Momo' : (latest.senderId === 'lian' ? 'Lian' : latest.senderId);
-          const title = latest.category === 'notification' ? 'MYBOD • His-Her' : `💬 ${senderName}`;
-          showToast(`${title}: ${txt}`);
-          showMobPushNotif(title, txt);
+          const title = latest.category === 'notification' ? `MYBOD • ${senderName}` : senderName;
+          playMobMessengerChime();
+          showMobMessengerBar({ senderId: latest.senderId, senderName, text: txt, category: latest.category });
+          showMobPushNotif(title, txt, latest.id);
         }
       } else if (!lastSeen && (data.messages || []).length) {
         const last = data.messages[data.messages.length - 1];
@@ -4517,7 +4679,7 @@ function startMobNotifPoller() {
     } catch {}
   };
   poll();
-  _mobAlertTimer = setInterval(poll, 4500);
+  _mobAlertTimer = setInterval(poll, 3200);
 }
 
 function mobComputeCycleInfo(cycle) {
@@ -4823,7 +4985,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.6.0';
+const MYBOD_CLIENT_VERSION = '2.7.0';
 let _wrTimer = null;
 
 function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {
@@ -4839,10 +5001,9 @@ function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {
     const pill = document.getElementById('wr-split-pill');
     if (pill && typeof getTodayPlanInfo === 'function') {
       const info = getTodayPlanInfo();
-      pill.textContent = `Today: ${info.label} →`;
+      pill.textContent = `Today: ${info.label}`;
     }
     goScreen('welcome-ready-screen');
-    _wrTimer = setTimeout(finishWelcomeReady, 2000);
   };
   if (afterSplashMs > 0) _wrTimer = setTimeout(startWelcome, afterSplashMs);
   else startWelcome();
@@ -4850,6 +5011,7 @@ function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {
 
 function finishWelcomeReady() {
   clearTimeout(_wrTimer);
+  unlockMobAudio();
   const scr = document.getElementById('welcome-ready-screen');
   if (scr && scr.classList.contains('active')) {
     scr.classList.add('leaving');
@@ -4931,6 +5093,7 @@ window.addEventListener('DOMContentLoaded', () => {
     localStorage.removeItem('mybod_user_id');
     goScreen('login-screen');
   } else {
+    state = loadState(uid);
     startMobNotifPoller();
     const isMomo = uid === 'momo' || state.profile.gender === 'female';
     document.body.classList.toggle('theme-momo', isMomo);
@@ -4954,7 +5117,7 @@ window.addEventListener('DOMContentLoaded', () => {
         } else {
           await flushMobOfflineSync(false);
         }
-        state.profile = { ...state.profile, ...u.profile };
+        state.profile = { ...state.profile, ...(u.profile || {}), avatarUrl: (u.profile && u.profile.avatarUrl) || '' };
         state.measurements = { ...state.measurements, ...u.measurements };
         state.permissions = u.permissions || {};
         if (Array.isArray(u.routines) && u.routines.length) state.routines = u.routines;

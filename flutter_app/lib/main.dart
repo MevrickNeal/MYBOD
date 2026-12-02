@@ -46,14 +46,24 @@ class _MyBodMobileShellState extends State<MyBodMobileShell> {
       ..setBackgroundColor(const Color(0xFFF6F7F5))
       ..addJavaScriptChannel(
         'MYBODNativeNotify',
-        onMessageReceived: (JavaScriptMessage message) {
+        onMessageReceived: (JavaScriptMessage message) async {
           try {
             final data = jsonDecode(message.message) as Map<String, dynamic>;
             if (data['action'] == 'requestPermission') {
-              _notifyChannel.invokeMethod('requestPermission').catchError((_) {});
+              final granted = await _notifyChannel.invokeMethod<bool>('requestPermission') ?? false;
+              _controller.runJavaScript(
+                'window._onAndroidNotifPermissionResult && window._onAndroidNotifPermissionResult(${granted ? 'true' : 'false'});',
+              ).catchError((_) {});
               return;
             }
-            _notifyChannel.invokeMethod('showNotification', {
+            if (data['action'] == 'checkPermission') {
+              final granted = await _notifyChannel.invokeMethod<bool>('checkPermission') ?? false;
+              _controller.runJavaScript(
+                'window._onAndroidNotifPermissionResult && window._onAndroidNotifPermissionResult(${granted ? 'true' : 'false'});',
+              ).catchError((_) {});
+              return;
+            }
+            await _notifyChannel.invokeMethod('showNotification', {
               'title': (data['title'] ?? 'MYBOD').toString(),
               'body': (data['body'] ?? '').toString(),
             });
