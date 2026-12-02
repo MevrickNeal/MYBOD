@@ -3718,6 +3718,7 @@ async function submitMobileLogin() {
     if (Array.isArray(u.workoutLogs)) state.workoutLogs = u.workoutLogs;
     if (Array.isArray(u.measurementHistory)) state.measurementHistory = u.measurementHistory;
     state.onboarding.completed = true;
+    document.body.classList.toggle('theme-momo', u.id === 'momo' || u.gender === 'female');
     _origSaveState();
     precacheUserAssetsOffline(state.routines);
     goScreen('main-shell');
@@ -3731,12 +3732,25 @@ async function submitMobileLogin() {
 
 function logoutMobileUser() {
   localStorage.removeItem('mybod_user_id');
+  document.body.classList.remove('theme-momo');
   goScreen('login-screen');
   showToast('Logged out');
 }
 
 let _inbPoll = null;
 let _stagedMedia = null;
+let _mobInbFilter = 'all';
+let _mobReplyTo = null;
+let _mobRecorder = null;
+let _mobRecChunks = [];
+let _mobRecStart = 0;
+
+function setMobInbFilter(f, btn) {
+  _mobInbFilter = f;
+  document.querySelectorAll('#inbox-screen .filter-pill').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  refreshMobileInbox();
+}
 
 function openInboxScreen() {
   const myId = localStorage.getItem('mybod_user_id') || 'lian';
@@ -3754,14 +3768,21 @@ function closeInboxScreen() {
   goScreen('main-shell');
 }
 
-function stageInboxMedia(input, type) {
+function stageInboxMedia(input) {
   const f = input.files?.[0];
   if (!f) return;
+  document.getElementById('inb-att-pop').style.display = 'none';
+  let type = 'file';
+  if (f.type.startsWith('image/')) type = 'image';
+  else if (f.type.startsWith('video/')) type = 'video';
+  else if (f.type.startsWith('audio/')) type = 'voice';
+  const size = f.size < 1048576 ? Math.round(f.size / 1024) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB';
   const rd = new FileReader();
   rd.onload = () => {
-    _stagedMedia = { base64: rd.result, name: f.name, type };
+    _stagedMedia = { base64: rd.result, name: f.name, type, size };
     const bar = document.getElementById('inb-attach-bar');
-    bar.innerHTML = `<span><i class="fa-solid fa-${type === 'video' ? 'video' : 'image'}"></i> ${f.name}</span><button style="border:none;background:transparent;font-weight:700;cursor:pointer;" onclick="clearStagedMedia()">✕</button>`;
+    const thumb = type === 'image' ? `<img src="${rd.result}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;">` : `<i class="fa-solid fa-${type === 'video' ? 'video' : 'file-lines'}"></i>`;
+    bar.innerHTML = `<div style="display:flex;align-items:center;gap:8px;">${thumb}<span>${f.name} (${size})</span></div><button style="border:none;background:transparent;font-weight:700;cursor:pointer;" onclick="clearStagedMedia()">✕</button>`;
     bar.style.display = 'flex';
   };
   rd.readAsDataURL(f);
@@ -3771,25 +3792,135 @@ function clearStagedMedia() {
   _stagedMedia = null;
   const bar = document.getElementById('inb-attach-bar');
   if (bar) bar.style.display = 'none';
-  const p = document.getElementById('inb-photo-inp'); if (p) p.value = '';
-  const v = document.getElementById('inb-video-inp'); if (v) v.value = '';
+  ['inb-photo-inp', 'inb-cam-inp', 'inb-doc-inp'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+}
+
+async function toggleMobVoice() {
+  document.getElementById('inb-att-pop').style.display = 'none';
+  if (_mobRecorder && _mobRecorder.state === 'recording') { stopMobVoice(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    _mobRecChunks = [];
+    _mobRecStart = Date.now();
+    _mobRecorder = new MediaRecorder(stream);
+    _mobRecorder.ondataavailable = e => { if (e.data.size > 0) _mobRecChunks.push(e.data); };
+    _mobRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const sec = Math.max(1, Math.round((Date.now() - _mobRecStart) / 1000));
+      const dur = `0:${String(sec).padStart(2, '0')}`;
+      const blob = new Blob(_mobRecChunks, { type: 'audio/webm' });
+      const rd = new FileReader();
+      rd.onload = () => {
+        _stagedMedia = { base64: rd.result, name: `voice_${sec}s.webm`, type: 'voice', size: Math.round(blob.size/1024) + ' KB', voiceDuration: dur };
+        const bar = document.getElementById('inb-attach-bar');
+        bar.innerHTML = `<span><i class="fa-solid fa-microphone"></i> Voice (${dur})</span><button style="border:none;background:transparent;font-weight:700;" onclick="clearStagedMedia()">✕</button>`;
+        bar.style.display = 'flex';
+      };
+      rd.readAsDataURL(blob);
+    };
+    _mobRecorder.start();
+    document.getElementById('inb-rec-bar').style.display = 'flex';
+  } catch { showToast('Microphone permission required'); }
+}
+
+function stopMobVoice() {
+  if (_mobRecorder && _mobRecorder.state === 'recording') _mobRecorder.stop();
+  const rb = document.getElementById('inb-rec-bar');
+  if (rb) rb.style.display = 'none';
+}
+
+function toggleMobAudio(id, btn) {
+  const a = document.getElementById(id);
+  if (!a) return;
+  if (a.paused) { a.play(); btn.innerHTML = '<i class="fa-solid fa-pause"></i>'; a.onended = () => { btn.innerHTML = '<i class="fa-solid fa-play"></i>'; }; }
+  else { a.pause(); btn.innerHTML = '<i class="fa-solid fa-play"></i>'; }
+}
+
+function cycleMobSpeed(id, btn) {
+  const a = document.getElementById(id);
+  if (!a) return;
+  const s = [1, 1.5, 2];
+  const n = s[(s.indexOf(a.playbackRate) + 1) % s.length];
+  a.playbackRate = n;
+  btn.textContent = n + 'x';
 }
 
 function renderInboxBubbles(msgs, myId) {
   const box = document.getElementById('inb-thread');
   if (!box) return;
-  box.innerHTML = msgs.length ? msgs.map(m => {
+  const q = (document.getElementById('inb-search-inp')?.value || '').trim().toLowerCase();
+  let filtered = msgs;
+  if (_mobInbFilter === 'notifications') filtered = filtered.filter(m => m.category === 'notification');
+  else if (_mobInbFilter === 'chats') filtered = filtered.filter(m => m.category !== 'notification');
+  if (q) filtered = filtered.filter(m => (m.text || '').toLowerCase().includes(q) || (m.mediaName || '').toLowerCase().includes(q));
+
+  box.innerHTML = filtered.length ? filtered.map(m => {
     const isMe = m.senderId === myId;
     const src = m.localPreview || (m.mediaUrl ? `${API_BASE}${m.mediaUrl}` : '');
-    const media = src
-      ? (m.mediaType === 'video'
-          ? `<video src="${src}" controls playsinline style="max-width:210px;border-radius:12px;margin-top:6px;display:block;"></video>`
-          : `<img src="${src}" style="max-width:210px;border-radius:12px;margin-top:6px;display:block;" />`)
+    let media = '';
+    if (src && m.mediaType === 'image') {
+      media = `<img src="${src}" onclick="window.open('${src}','_blank')" style="max-width:210px;border-radius:12px;margin-top:6px;display:block;" />`;
+    } else if (src && m.mediaType === 'video') {
+      media = `<video src="${src}" controls playsinline style="max-width:210px;border-radius:12px;margin-top:6px;display:block;"></video>`;
+    } else if (src && m.mediaType === 'voice') {
+      const aid = 'maud_' + m.id;
+      media = `<div style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:6px 10px;border-radius:999px;margin-top:6px;"><audio id="${aid}" src="${src}"></audio><button onclick="toggleMobAudio('${aid}',this)" style="border:none;background:#171717;color:#DFF553;width:26px;height:26px;border-radius:50%;"><i class="fa-solid fa-play"></i></button><span style="font-size:11px;">${m.voiceDuration||'0:10'}</span><button onclick="cycleMobSpeed('${aid}',this)" style="border:1px solid #DDD;background:#FFF;border-radius:6px;font-size:10px;padding:2px 5px;">1x</button><a href="${src}" download="${m.mediaName||'voice.webm'}" style="color:#171717;"><i class="fa-solid fa-download"></i></a></div>`;
+    } else if (src && m.mediaType === 'file') {
+      media = `<a href="${src}" target="_blank" download="${m.mediaName||'doc.pdf'}" style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:8px 10px;border-radius:10px;margin-top:6px;text-decoration:none;"><i class="fa-solid fa-file-pdf" style="color:#EF4444;font-size:18px;"></i><span style="font-size:12px;font-weight:600;">${m.mediaName||'Document'}</span><i class="fa-solid fa-download" style="margin-left:auto;"></i></a>`;
+    }
+    const replyQuote = m.replyTo ? `<div style="font-size:11px;opacity:0.8;border-left:2px solid currentColor;padding-left:6px;margin-bottom:4px;">${m.replyTo.senderId}: ${(m.replyTo.text||'Media').slice(0,40)}</div>` : '';
+    const reacts = m.reactions && Object.keys(m.reactions).length
+      ? `<div style="display:flex;gap:4px;margin-top:4px;">${Object.entries(m.reactions).map(([em, l]) => `<button onclick="mobReactMsg('${m.id}','${em}')" style="border:1px solid rgba(0,0,0,0.1);background:#FFF;color:#171717;border-radius:999px;font-size:10px;padding:1px 6px;">${em} ${l.length}</button>`).join('')}</div>`
       : '';
+    const tick = isMe ? (m.status === 'read' ? '✓✓ Read' : (m.status === 'delivered' ? '✓✓' : (m.status === 'sending' ? '...' : '✓'))) : '';
     const tm = (m.createdAt || '').slice(11, 16);
-    return `<div class="inb-bubble ${isMe ? 'me' : 'peer'}">${m.text || ''}${media}<div class="inb-time">${tm}</div></div>`;
-  }).join('') : '<div style="text-align:center;color:#6E6E6A;font-size:13px;margin-top:40px;">No messages yet. Say hi!</div>';
+    return `
+      <div class="inb-bubble ${isMe ? 'me' : 'peer'}">
+        ${replyQuote}
+        ${m.text || ''}${media}${reacts}
+        <div class="inb-time" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="display:flex;gap:6px;">
+            <span onclick="mobReactMsg('${m.id}','❤️')" style="cursor:pointer;">❤️</span>
+            <span onclick="mobReply('${m.id}','${m.senderId}','${(m.text||'Media').replace(/'/g,'')}')" style="cursor:pointer;">↩</span>
+            ${isMe ? `<span onclick="mobEditMsg('${m.id}','${(m.text||'').replace(/'/g,'')}')" style="cursor:pointer;">✎</span><span onclick="mobDelMsg('${m.id}')" style="cursor:pointer;">✕</span>` : ''}
+          </span>
+          <span>${tm} ${m.edited ? '(edited)' : ''} ${tick}</span>
+        </div>
+      </div>`;
+  }).join('') : '<div style="text-align:center;color:#6E6E6A;font-size:13px;margin-top:40px;">No messages yet.</div>';
   box.scrollTop = box.scrollHeight;
+}
+
+function mobReply(id, senderId, text) {
+  _mobReplyTo = { id, senderId, text };
+  const bar = document.getElementById('inb-reply-bar');
+  if (bar) {
+    bar.innerHTML = `<span>Replying to ${senderId}: ${text.slice(0, 40)}</span><button style="border:none;background:transparent;font-weight:700;" onclick="_mobReplyTo=null;document.getElementById('inb-reply-bar').style.display='none'">✕</button>`;
+    bar.style.display = 'flex';
+  }
+}
+
+async function mobReactMsg(id, emoji) {
+  const myId = localStorage.getItem('mybod_user_id') || 'lian';
+  await fetch(`${API_BASE}/api/messages/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji, userId: myId }) }).catch(() => {});
+  refreshMobileInbox();
+}
+
+async function mobEditMsg(id, cur) {
+  const nxt = prompt('Edit message:', cur);
+  if (nxt === null || !nxt.trim()) return;
+  await fetch(`${API_BASE}/api/messages/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: nxt.trim() }) }).catch(() => {});
+  refreshMobileInbox();
+}
+
+async function mobDelMsg(id) {
+  const myId = localStorage.getItem('mybod_user_id') || 'lian';
+  const peerId = myId === 'lian' ? 'momo' : 'lian';
+  const cacheKey = `mybod_inbox_${myId}_${peerId}`;
+  const updated = JSON.parse(localStorage.getItem(cacheKey) || '[]').filter(m => m.id !== id);
+  localStorage.setItem(cacheKey, JSON.stringify(updated));
+  await fetch(`${API_BASE}/api/messages/${id}`, { method: 'DELETE' }).catch(() => {});
+  refreshMobileInbox();
 }
 
 async function refreshMobileInbox() {
@@ -3801,15 +3932,14 @@ async function refreshMobileInbox() {
   try {
     const [hRes, mRes] = await Promise.all([
       fetch(`${API_BASE}/api/health`),
-      fetch(`${API_BASE}/api/messages?userId=${encodeURIComponent(myId)}&peerId=${encodeURIComponent(peerId)}`)
+      fetch(`${API_BASE}/api/messages?userId=${encodeURIComponent(myId)}&peerId=${encodeURIComponent(peerId)}&markRead=1`)
     ]);
     const hData = await hRes.json();
     const mData = await mRes.json();
     if (warnEl) warnEl.style.display = hData.kvConfigured ? 'none' : 'block';
-    if (statusEl) statusEl.textContent = hData.kvConfigured ? 'Cloud DB Synced' : 'Temp DB (Connect KV for permanent sync)';
+    if (statusEl) statusEl.textContent = hData.kvConfigured ? 'Cloud DB Synced • Read receipts' : 'Temp DB (Connect Upstash/KV)';
     const remoteMsgs = mData.messages || [];
     const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-    // Merge remote with locally cached messages so temp serverless restarts don't wipe visible chat on this phone
     const byId = new Map();
     localMsgs.forEach(m => byId.set(m.id, m));
     remoteMsgs.forEach(m => byId.set(m.id, m));
@@ -3833,12 +3963,10 @@ async function sendMobileInboxMsg() {
   if (!text && !staged) return;
 
   const optMsg = {
-    id: 'local_' + Date.now(),
-    senderId: myId,
-    receiverId: peerId,
-    text,
-    mediaType: staged ? staged.type : '',
-    localPreview: staged ? staged.base64 : '',
+    id: 'local_' + Date.now(), senderId: myId, receiverId: peerId, category: 'chat', text,
+    mediaType: staged ? staged.type : '', mediaName: staged ? staged.name : '',
+    mediaSize: staged ? staged.size : '', voiceDuration: staged ? (staged.voiceDuration || '') : '',
+    localPreview: staged ? staged.base64 : '', replyTo: _mobReplyTo, status: 'sending',
     createdAt: new Date().toISOString()
   };
   const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
@@ -3847,6 +3975,8 @@ async function sendMobileInboxMsg() {
   renderInboxBubbles(localMsgs, myId);
 
   if (inp) inp.value = '';
+  _mobReplyTo = null;
+  const rb = document.getElementById('inb-reply-bar'); if (rb) rb.style.display = 'none';
   clearStagedMedia();
 
   try {
@@ -3854,12 +3984,13 @@ async function sendMobileInboxMsg() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        senderId: myId,
-        receiverId: peerId,
-        text,
+        senderId: myId, receiverId: peerId, text,
         mediaBase64: staged ? staged.base64 : '',
         mediaName: staged ? staged.name : '',
-        mediaType: staged ? staged.type : ''
+        mediaSize: staged ? staged.size : '',
+        mediaType: staged ? staged.type : '',
+        voiceDuration: staged ? (staged.voiceDuration || '') : '',
+        replyTo: optMsg.replyTo
       })
     });
     if (res.ok) {
@@ -3870,7 +4001,7 @@ async function sendMobileInboxMsg() {
       renderInboxBubbles(updated, myId);
     }
   } catch {
-    showToast('Saved locally — will appear when synced');
+    showToast('Saved locally — will sync when online');
   }
 }
 
@@ -3878,6 +4009,8 @@ window.addEventListener('DOMContentLoaded', () => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
+  const uid = localStorage.getItem('mybod_user_id');
+  document.body.classList.toggle('theme-momo', uid === 'momo');
   const boot = document.getElementById('boot-intro');
   if (boot) {
     setTimeout(() => boot.classList.add('white-phase'), 720);

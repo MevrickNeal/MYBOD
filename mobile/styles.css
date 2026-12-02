@@ -22,6 +22,29 @@
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+body.theme-momo {
+  --bg-warm: #F7F8FC;
+  --bg-studio: #F7F8FC;
+  --accent-lime: #6D28D9;
+  --accent-lime-glow: rgba(109, 40, 217, 0.22);
+}
+body.theme-momo .btab-item.active .btab-pill,
+body.theme-momo .inb-bubble.me,
+body.theme-momo .studio-card.lime,
+body.theme-momo .inb-send-btn {
+  background: #6D28D9;
+  color: #FFFFFF;
+}
+body.theme-momo .home-start-play,
+body.theme-momo .boot-logo-dot {
+  color: #A78BFA;
+  background: #A78BFA;
+}
+body.theme-momo .wb-bar.done,
+body.theme-momo .wb-bar.today {
+  background: #6D28D9;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

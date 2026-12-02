@@ -231,17 +231,35 @@
         <div id="inb-kv-warn" style="display:none;background:#FEF3C7;color:#92400E;font-size:11px;padding:7px 14px;border-bottom:1px solid #FDE68A;">
           Serverless temp DB active — connect Upstash Redis / Vercel KV for cross-device history.
         </div>
+        <div style="padding:8px 12px;background:#FFF;border-bottom:1px solid rgba(23,23,23,0.06);">
+          <input id="inb-search-inp" type="text" placeholder="Search messages..." oninput="refreshMobileInbox()"
+                 style="width:100%;padding:8px 12px;border-radius:999px;border:1px solid #E2E4DF;font-size:13px;background:#F8F9F7;outline:none;margin-bottom:8px;" />
+          <div style="display:flex;gap:6px;">
+            <button class="filter-pill active" id="mob-tab-all" onclick="setMobInbFilter('all',this)" style="padding:5px 12px;font-size:11px;">All</button>
+            <button class="filter-pill" id="mob-tab-chats" onclick="setMobInbFilter('chats',this)" style="padding:5px 12px;font-size:11px;">Chats</button>
+            <button class="filter-pill" id="mob-tab-notif" onclick="setMobInbFilter('notifications',this)" style="padding:5px 12px;font-size:11px;">Notifications</button>
+          </div>
+        </div>
         <div class="inb-thread" id="inb-thread"></div>
+        <div id="inb-reply-bar" style="display:none;padding:6px 14px;background:#ECF8B4;font-size:12px;justify-content:space-between;align-items:center;"></div>
+        <div id="inb-rec-bar" style="display:none;padding:8px 14px;background:#FEE2E2;color:#B91C1C;font-size:12px;justify-content:space-between;align-items:center;">
+          <span><i class="fa-solid fa-circle-dot fa-fade"></i> Recording voice note...</span>
+          <button style="border:none;background:#B91C1C;color:#FFF;padding:4px 10px;border-radius:999px;font-size:11px;" onclick="stopMobVoice()">Stop &amp; Attach</button>
+        </div>
         <div id="inb-attach-bar" class="inb-attach-bar" style="display:none;"></div>
+        <div id="inb-att-pop" style="display:none;gap:8px;padding:10px 14px;background:#FFF;border-top:1px solid #E5E7E1;justify-content:space-around;">
+          <label style="text-align:center;font-size:11px;cursor:pointer;"><div class="inb-tool-btn" style="margin:0 auto 4px;"><i class="fa-regular fa-image"></i></div>Gallery<input type="file" id="inb-photo-inp" accept="image/*,video/*" style="display:none;" onchange="stageInboxMedia(this)" /></label>
+          <label style="text-align:center;font-size:11px;cursor:pointer;"><div class="inb-tool-btn" style="margin:0 auto 4px;"><i class="fa-solid fa-camera"></i></div>Camera<input type="file" id="inb-cam-inp" accept="image/*" capture="environment" style="display:none;" onchange="stageInboxMedia(this)" /></label>
+          <div style="text-align:center;font-size:11px;cursor:pointer;" onclick="toggleMobVoice()"><div class="inb-tool-btn" style="margin:0 auto 4px;"><i class="fa-solid fa-microphone"></i></div>Voice</div>
+          <label style="text-align:center;font-size:11px;cursor:pointer;"><div class="inb-tool-btn" style="margin:0 auto 4px;"><i class="fa-regular fa-file-lines"></i></div>Document<input type="file" id="inb-doc-inp" accept=".pdf,.doc,.docx,.txt,application/pdf" style="display:none;" onchange="stageInboxMedia(this)" /></label>
+        </div>
         <div class="inb-composer">
-          <label class="inb-tool-btn" title="Send Photo">
-            <i class="fa-regular fa-image"></i>
-            <input type="file" id="inb-photo-inp" accept="image/*" style="display:none;" onchange="stageInboxMedia(this,'image')" />
-          </label>
-          <label class="inb-tool-btn" title="Send Video">
-            <i class="fa-solid fa-video"></i>
-            <input type="file" id="inb-video-inp" accept="video/*" style="display:none;" onchange="stageInboxMedia(this,'video')" />
-          </label>
+          <button type="button" class="inb-tool-btn" style="border:none;" onclick="const p=document.getElementById('inb-att-pop');p.style.display=p.style.display==='flex'?'none':'flex';" title="Attachments">
+            <i class="fa-solid fa-paperclip"></i>
+          </button>
+          <button type="button" class="inb-tool-btn" style="border:none;" onclick="toggleMobVoice()" title="Voice Note">
+            <i class="fa-solid fa-microphone"></i>
+          </button>
           <input id="inb-msg-input" class="inb-input" type="text" placeholder="Message..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendMobileInboxMsg();}" />
           <button class="inb-send-btn" onclick="sendMobileInboxMsg()" aria-label="Send">
             <i class="fa-solid fa-paper-plane"></i>

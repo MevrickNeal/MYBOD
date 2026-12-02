@@ -27,7 +27,15 @@ const MIME = {
   '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.mov': 'video/quicktime',
-  '.webm': 'video/webm'
+  '.webm': 'video/webm',
+  '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 };
 
 function todayISO() {
@@ -652,7 +660,42 @@ module.exports = async (req, res) => {
       const db = await readDB();
       const userId = (parsedUrl.query.userId || '').toLowerCase();
       const peerId = (parsedUrl.query.peerId || '').toLowerCase();
-      let list = db.messages || [];
+      const q = (parsedUrl.query.q || '').trim().toLowerCase();
+      const markRead = parsedUrl.query.markRead === '1';
+
+      let changed = false;
+      const allMsgs = db.messages || [];
+      if (userId) {
+        allMsgs.forEach(m => {
+          if (m.receiverId === userId) {
+            if (markRead && (!peerId || m.senderId === peerId) && m.status !== 'read') {
+              m.status = 'read';
+              changed = true;
+            } else if (!markRead && (!m.status || m.status === 'sent')) {
+              m.status = 'delivered';
+              changed = true;
+            }
+          }
+        });
+        if (changed) await writeDB(db);
+      }
+
+      const unreadByPeer = {};
+      let unreadChats = 0;
+      let unreadNotifications = 0;
+      if (userId) {
+        allMsgs.forEach(m => {
+          if (m.receiverId === userId && m.status !== 'read') {
+            if (m.category === 'notification') unreadNotifications++;
+            else {
+              unreadChats++;
+              unreadByPeer[m.senderId] = (unreadByPeer[m.senderId] || 0) + 1;
+            }
+          }
+        });
+      }
+
+      let list = allMsgs;
       if (userId && peerId) {
         list = list.filter(m =>
           (m.senderId === userId && m.receiverId === peerId) ||
@@ -661,7 +704,19 @@ module.exports = async (req, res) => {
       } else if (userId) {
         list = list.filter(m => m.senderId === userId || m.receiverId === userId);
       }
-      return sendJSON(res, 200, { messages: list });
+      if (q) {
+        list = list.filter(m =>
+          (m.text || '').toLowerCase().includes(q) ||
+          (m.mediaName || '').toLowerCase().includes(q)
+        );
+      }
+      return sendJSON(res, 200, {
+        messages: list,
+        unreadByPeer,
+        unreadChats,
+        unreadNotifications,
+        kvConfigured: Boolean(KV_URL && KV_TOKEN)
+      });
     }
 
     if (pathname === '/api/messages' && req.method === 'POST') {
@@ -674,9 +729,12 @@ module.exports = async (req, res) => {
 
       let mediaUrl = '';
       const mediaType = body.mediaType || '';
+      const mediaName = String(body.mediaName || '').trim();
+      const mediaSize = String(body.mediaSize || '').trim();
       if (body.mediaBase64) {
         const cleanB64 = String(body.mediaBase64).replace(/^data:[^;]+;base64,/, '');
-        const safeName = String(body.mediaName || (mediaType === 'video' ? 'clip.mp4' : 'photo.jpg')).replace(/[^a-zA-Z0-9._-]/g, '_');
+        const fallbackName = mediaType === 'video' ? 'clip.mp4' : (mediaType === 'voice' ? 'voice.webm' : (mediaType === 'file' ? 'document.pdf' : 'photo.jpg'));
+        const safeName = (mediaName || fallbackName).replace(/[^a-zA-Z0-9._-]/g, '_');
         const fileName = `${Date.now()}_${safeName}`;
         if (KV_URL && KV_TOKEN) {
           await kvSet(`mybod_media:${fileName}`, cleanB64);
@@ -688,11 +746,58 @@ module.exports = async (req, res) => {
       }
       const msg = {
         id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        senderId, receiverId, text, mediaType, mediaUrl, createdAt: new Date().toISOString()
+        senderId,
+        receiverId,
+        category: body.category || 'chat',
+        text,
+        mediaType,
+        mediaUrl,
+        mediaName,
+        mediaSize,
+        voiceDuration: body.voiceDuration || '',
+        replyTo: body.replyTo || null,
+        reactions: {},
+        edited: false,
+        status: 'sent',
+        createdAt: new Date().toISOString()
       };
       db.messages.push(msg);
       await writeDB(db);
-      return sendJSON(res, 201, { message: msg });
+      return sendJSON(res, 201, { message: msg, kvConfigured: Boolean(KV_URL && KV_TOKEN) });
+    }
+
+    const msgActionMatch = pathname.match(/^\/api\/messages\/([a-z0-9_-]+)$/i);
+    if (msgActionMatch) {
+      const msgId = msgActionMatch[1];
+      const db = await readDB();
+      const msg = (db.messages || []).find(m => m.id === msgId);
+      if (!msg) return sendJSON(res, 404, { error: 'Message not found' });
+
+      if (req.method === 'PUT') {
+        const body = await parseBody(req);
+        if (body.text !== undefined) {
+          msg.text = String(body.text).trim();
+          msg.edited = true;
+        }
+        if (body.emoji && body.userId) {
+          if (!msg.reactions) msg.reactions = {};
+          const uid = String(body.userId).toLowerCase();
+          const list = msg.reactions[body.emoji] || [];
+          const idx = list.indexOf(uid);
+          if (idx >= 0) list.splice(idx, 1);
+          else list.push(uid);
+          if (list.length === 0) delete msg.reactions[body.emoji];
+          else msg.reactions[body.emoji] = list;
+        }
+        await writeDB(db);
+        return sendJSON(res, 200, { message: msg });
+      }
+
+      if (req.method === 'DELETE') {
+        db.messages = (db.messages || []).filter(m => m.id !== msgId);
+        await writeDB(db);
+        return sendJSON(res, 200, { ok: true });
+      }
     }
 
     if (pathname.startsWith('/uploads/')) {
