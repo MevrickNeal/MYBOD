@@ -38,6 +38,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -64,6 +65,14 @@ class MainActivity : FlutterActivity() {{
                     val title = call.argument<String>("title") ?: "MYBOD"
                     val body = call.argument<String>("body") ?: ""
                     showNativeNotification(title, body)
+                    result.success(true)
+                }}
+                "openUrl" -> {{
+                    val url = call.argument<String>("url") ?: ""
+                    if (url.isNotEmpty()) {{
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        startActivity(intent)
+                    }}
                     result.success(true)
                 }}
                 else -> result.notImplemented()

@@ -646,6 +646,15 @@ module.exports = async (req, res) => {
       });
     }
 
+    if (pathname === '/api/version') {
+      return sendJSON(res, 200, {
+        version: '2.2.0',
+        apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
+        webUrl: 'https://mybod.vercel.app/mobile/',
+        notes: 'His-Her planner, iPhone 15 PWA + lock-screen push, cycle tracker & muscle map'
+      });
+    }
+
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const db = await readDB();
       const body = await parseBody(req);

@@ -56,8 +56,24 @@ class _MyBodMobileShellState extends State<MyBodMobileShell> {
           } catch (_) {}
         },
       )
+      ..addJavaScriptChannel(
+        'MYBODNativeOpenUrl',
+        onMessageReceived: (JavaScriptMessage message) {
+          final url = message.message.trim();
+          if (url.startsWith('http')) {
+            _notifyChannel.invokeMethod('openUrl', {'url': url}).catchError((_) {});
+          }
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: (NavigationRequest req) {
+            if (req.url.endsWith('.apk') || req.url.contains('/releases/download/')) {
+              _notifyChannel.invokeMethod('openUrl', {'url': req.url}).catchError((_) {});
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
+          },
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
           },

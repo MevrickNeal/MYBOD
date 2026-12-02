@@ -974,6 +974,9 @@ function renderHomeTab(area) {
     </div>
 
     <!-- Hero Greeting + Portrait -->
+    ${(_latestServerInfo && _latestServerInfo.version && _latestServerInfo.version !== (localStorage.getItem('mybod_installed_ver') || MYBOD_CLIENT_VERSION))
+      ? `<div onclick="checkAndUpdateApp()" style="background:#171717;color:#DFF553;padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>🚀 New Version v${_latestServerInfo.version} Available — Tap to Update</span><i class="fa-solid fa-cloud-arrow-down"></i></div>`
+      : ''}
     ${(/iPhone|iPad|iPod/i.test(navigator.userAgent) && !(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone))
       ? `<div onclick="openSheet('ios_install')" style="background:var(--accent-lime);color:var(--ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>📱 Add MYBOD to iPhone 15 Home Screen for App Mode &amp; Push</span><i class="fa-solid fa-chevron-right"></i></div>`
       : ''}
@@ -1183,6 +1186,14 @@ function renderSettingsTab(area) {
     </div>
 
     <span class="mybod-section-lbl">Personalization</span>
+    <div class="mybod-row" onclick="checkAndUpdateApp()">
+      <div class="mybod-row-icon" style="background:#ECF8B4;color:#171717;"><i class="fa-solid fa-cloud-arrow-down"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Download Latest Version <span id="mob-upd-badge" style="font-size:10px;padding:2px 6px;border-radius:999px;background:var(--accent-lime);margin-left:4px;display:none;">NEW</span></div>
+        <div class="mybod-row-sub" id="mob-ver-sub">Version ${MYBOD_CLIENT_VERSION} • Tap to update app or APK</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
     <div class="mybod-row" onclick="openSheet('ios_install')">
       <div class="mybod-row-icon"><i class="fa-brands fa-apple"></i></div>
       <div class="mybod-row-body">
@@ -4492,7 +4503,10 @@ async function renderMobHisHerTab(area, fetchFresh = true) {
 
   area.innerHTML = `
     <div class="tab-head-bar">
-      <h2 class="tab-head-title">His-Her 💕</h2>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="pill-action-btn" style="padding:6px 10px;" onclick="switchTab('home')"><i class="fa-solid fa-chevron-left"></i></button>
+        <h2 class="tab-head-title">His-Her 💕</h2>
+      </div>
       <button class="pill-action-btn" onclick="requestMobNotifications()"><i class="fa-solid fa-bell"></i> Alerts</button>
     </div>
 
@@ -4713,10 +4727,59 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
+const MYBOD_CLIENT_VERSION = '2.2.0';
+let _latestServerInfo = null;
+
+async function checkLatestVersionQuiet() {
+  try {
+    const res = await fetch(`${API_BASE}/api/version?t=${Date.now()}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    _latestServerInfo = data;
+    const seenVer = localStorage.getItem('mybod_installed_ver') || MYBOD_CLIENT_VERSION;
+    const hasNew = data.version && data.version !== seenVer;
+    const b = document.getElementById('mob-upd-badge');
+    if (b) b.style.display = hasNew ? 'inline-block' : 'none';
+    const sub = document.getElementById('mob-ver-sub');
+    if (sub && hasNew) sub.textContent = `Update v${data.version} ready — tap to download latest`;
+    return data;
+  } catch { return null; }
+}
+
+async function checkAndUpdateApp() {
+  showToast('Checking for latest version...');
+  const info = await checkLatestVersionQuiet();
+  const isAndroid = /Android/i.test(navigator.userAgent) || Boolean(window.MYBODNativeOpenUrl);
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) await reg.update();
+    }
+  } catch {}
+
+  if (info && info.version) localStorage.setItem('mybod_installed_ver', info.version);
+
+  if (isAndroid && info && info.apkUrl) {
+    if (window.MYBODNativeOpenUrl) {
+      showToast(`Downloading APK v${info.version}...`);
+      window.MYBODNativeOpenUrl.postMessage(info.apkUrl);
+      return;
+    }
+    window.open(info.apkUrl, '_blank');
+  }
+  showToast(`Updated to latest v${(info && info.version) || MYBOD_CLIENT_VERSION} — reloading`);
+  setTimeout(() => { window.location.href = `${window.location.pathname}?upd=${Date.now()}`; }, 700);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
+  checkLatestVersionQuiet();
   const uid = localStorage.getItem('mybod_user_id');
   const tok = localStorage.getItem('mybod_token');
   document.body.classList.toggle('theme-momo', uid === 'momo');

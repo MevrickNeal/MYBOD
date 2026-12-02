@@ -1400,7 +1400,7 @@ body {
   flex-shrink: 0;
 }
 
-/* 6-Tab Bottom Bar (iPhone 15 & Android Safe-Area Fit) */
+/* 5-Tab Bottom Bar (iPhone 15 & Android Safe-Area Fit) */
 .bottom-tab-bar {
   position: fixed;
   bottom: 0;
@@ -1412,9 +1412,9 @@ body {
   background: #FFFFFF;
   border-top: 1px solid rgba(23, 23, 23, 0.08);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  padding: 4px 6px calc(8px + env(safe-area-inset-bottom, 0px)) 6px;
+  padding: 4px 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px;
   z-index: 160;
 }
 
@@ -1436,9 +1436,9 @@ body {
 }
 
 .btab-pill {
-  padding: 5px 10px;
+  padding: 6px 14px;
   border-radius: 999px;
-  font-size: 15px;
+  font-size: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
