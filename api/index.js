@@ -34,9 +34,112 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+const VIDEO_CATALOG = {
+  male: {
+    'chest-press': {
+      default: 'https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4',
+      modes: {
+        Smith: 'https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4',
+        Machine: 'https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4',
+        Dumbbell: 'https://musclewiki.com/api-next/videos/male-dumbbell-bench-press-side_rqe1iTe.mp4'
+      }
+    },
+    'shoulder-press': { default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-overhead-press-front.mp4' },
+    'lateral-raise': { default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-lateral-raise-front.mp4' },
+    'front-raise': { default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-front-raise-side.mp4' },
+    'pec-deck': { default: 'https://musclewiki.com/api-next/videos/male-Machine-machine-pec-fly-side.mp4' },
+    'triceps-pulldown': { default: 'https://musclewiki.com/api-next/videos/male-Cables-cable-push-down-side.mp4' },
+    'lat-pulldown': { default: 'https://musclewiki.com/api-next/videos/male-machine-pulldown-side.mp4' },
+    'assisted-pullup': { default: 'https://musclewiki.com/api-next/videos/male-Machine-machine-assisted-pull-up-side.mp4' },
+    'cable-row': { default: 'https://musclewiki.com/api-next/videos/male-machine-seated-cable-row-side.mp4' },
+    'preacher-curl': { default: 'https://musclewiki.com/api-next/videos/male-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4' },
+    'bicep-curls': {
+      default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-curl-side.mp4',
+      modes: {
+        Dumbbell: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-curl-side.mp4',
+        Barbell: 'https://musclewiki.com/api-next/videos/male-Barbell-ez-bar-curl-side.mp4',
+        Reverse: 'https://musclewiki.com/api-next/videos/male-Barbell-ez-bar-reverse-curl-side.mp4'
+      }
+    },
+    'hammer-curls': { default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-hammer-curl-front.mp4' },
+    'deadlift': { default: 'https://musclewiki.com/api-next/videos/male-Smithmachine-staggered-deadlift-side.mp4' },
+    'smith-squat': {
+      default: 'https://musclewiki.com/api-next/videos/male-Smithmachine-squat-side.mp4',
+      modes: {
+        Smith: 'https://musclewiki.com/api-next/videos/male-Smithmachine-squat-side.mp4',
+        Dumbbell: 'https://musclewiki.com/api-next/videos/male-dumbbell-goblet-squat-front.mp4'
+      }
+    },
+    'leg-press': { default: 'https://musclewiki.com/api-next/videos/male-Machine-machine-leg-press-front.mp4' },
+    'leg-extension': { default: 'https://musclewiki.com/api-next/videos/male-machine-leg-extension-front.mp4' },
+    'hamstring-curl': { default: 'https://musclewiki.com/api-next/videos/male-machine-hamstring-curl-side.mp4' },
+    'jumping-jacks': { default: 'https://musclewiki.com/api-next/videos/male-Cardio-cardio-jumping-jacks-front.mp4' },
+    'spin-bike': { default: 'https://musclewiki.com/api-next/videos/male-Cardio-stationary-bike-side.mp4' }
+  },
+  female: {
+    'chest-press': {
+      default: 'https://musclewiki.com/api-next/videos/female-Smithmachine-bench-press-side.mp4',
+      modes: {
+        Smith: 'https://musclewiki.com/api-next/videos/female-Smithmachine-bench-press-side.mp4',
+        Machine: 'https://musclewiki.com/api-next/videos/female-Smithmachine-bench-press-side.mp4',
+        Dumbbell: 'https://musclewiki.com/api-next/videos/female-dumbbell-bench-press-side_5wGWrBA.mp4'
+      }
+    },
+    'shoulder-press': { default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-overhead-press-side.mp4' },
+    'lateral-raise': { default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-lateral-raise-front.mp4' },
+    'front-raise': { default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-front-raise-side.mp4' },
+    'pec-deck': { default: 'https://musclewiki.com/api-next/videos/female-Machine-machine-pec-fly-side.mp4' },
+    'triceps-pulldown': { default: 'https://musclewiki.com/api-next/videos/female-Cables-cable-push-down-front.mp4' },
+    'lat-pulldown': { default: 'https://musclewiki.com/api-next/videos/female-machine-pulldown-side.mp4' },
+    'assisted-pullup': { default: 'https://musclewiki.com/api-next/videos/female-Machine-machine-assisted-pull-up-front.mp4' },
+    'cable-row': { default: 'https://musclewiki.com/api-next/videos/female-machine-seated-cable-row-front.mp4' },
+    'preacher-curl': { default: 'https://musclewiki.com/api-next/videos/female-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4' },
+    'bicep-curls': {
+      default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-curl-side.mp4',
+      modes: {
+        Dumbbell: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-curl-side.mp4',
+        Barbell: 'https://musclewiki.com/api-next/videos/female-Barbell-ez-bar-curl-side.mp4',
+        Reverse: 'https://musclewiki.com/api-next/videos/female-Barbell-ez-bar-reverse-curl-side.mp4'
+      }
+    },
+    'hammer-curls': { default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-hammer-curl-side.mp4' },
+    'deadlift': { default: 'https://musclewiki.com/api-next/videos/female-Smithmachine-staggered-deadlift-side.mp4' },
+    'smith-squat': {
+      default: 'https://musclewiki.com/api-next/videos/female-Smithmachine-squat-side.mp4',
+      modes: {
+        Smith: 'https://musclewiki.com/api-next/videos/female-Smithmachine-squat-side.mp4',
+        Dumbbell: 'https://musclewiki.com/api-next/videos/female-dumbbell-goblet-squat-side.mp4'
+      }
+    },
+    'leg-press': { default: 'https://musclewiki.com/api-next/videos/female-Machine-machine-leg-press-front.mp4' },
+    'leg-extension': { default: 'https://musclewiki.com/api-next/videos/female-machine-leg-extension-side.mp4' },
+    'hamstring-curl': { default: 'https://musclewiki.com/api-next/videos/female-machine-hamstring-curl-front.mp4' },
+    'jumping-jacks': { default: 'https://musclewiki.com/api-next/videos/female-Cardio-cardio-jumping-jacks-front.mp4' },
+    'spin-bike': { default: 'https://musclewiki.com/api-next/videos/female-Cardio-stationary-bike-side.mp4' }
+  }
+};
+
+function applyGenderVideos(routines, gender = 'male') {
+  const cat = VIDEO_CATALOG[gender === 'female' ? 'female' : 'male'];
+  return (routines || []).map(r => {
+    const entry = cat[r.id];
+    const next = { ...r };
+    if (r.id === 'bicep-curls' && Array.isArray(next.modes) && !next.modes.includes('Reverse')) {
+      next.modes = ['Dumbbell', 'Barbell', 'Reverse', 'Cable', 'Bodyweight'];
+    }
+    if (entry) {
+      if (!next.videoUrl || next.videoUrl.includes('male-barbell-bench-press-side_KciuhbB')) {
+        next.videoUrl = entry.default;
+      }
+      if (entry.modes) next.modeVideos = { ...entry.modes, ...(next.modeVideos || {}) };
+    }
+    return next;
+  });
+}
+
 function createDefaultRoutines(gender = 'male') {
   const isFemale = gender === 'female';
-  return [
+  return applyGenderVideos([
     {
       id: 'chest-press', split: 'push', badge: 'Push • Compound', duration: '35:00 min',
       title: 'Smith Machine Bench Press', defaultPhoto: 'assets/model-smith-press.png',
@@ -212,7 +315,7 @@ function createDefaultRoutines(gender = 'male') {
       weight: 10, targetSets: 1, targetReps: 25, tillFailure: false,
       bwEquivalent: 'High-Knees / Mountain Climbers', videoUrl: ''
     }
-  ];
+  ]);
 }
 
 function createDefaultSchedule() {
@@ -282,6 +385,11 @@ async function readDB() {
     if (raw) {
       const db = typeof raw === 'string' ? JSON.parse(raw) : raw;
       if (!Array.isArray(db.messages)) db.messages = [];
+      if (db.users) {
+        Object.values(db.users).forEach(u => {
+          if (Array.isArray(u.routines)) u.routines = applyGenderVideos(u.routines, u.gender);
+        });
+      }
       return db;
     }
     const seed = createSeedDB();
@@ -295,6 +403,11 @@ async function readDB() {
   }
   const db = JSON.parse(fs.readFileSync(TMP_DB_PATH, 'utf8'));
   if (!Array.isArray(db.messages)) db.messages = [];
+  if (db.users) {
+    Object.values(db.users).forEach(u => {
+      if (Array.isArray(u.routines)) u.routines = applyGenderVideos(u.routines, u.gender);
+    });
+  }
   return db;
 }
 

@@ -2338,20 +2338,39 @@ async function ensureBlobLoadedForAngle(exId, angleIdx, remoteUrl) {
 
 // Direct MuscleWiki MP4 video links (per exercise & equipment mode)
 const DIRECT_TUTORIAL_VIDEOS = {
-  'chest-press:Smith': ['https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4'],
-  'chest-press:Barbell': ['https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4'],
-  'chest-press:Machine': ['https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4'],
-  'chest-press:Dumbbell': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-incline-bench-press-side.mp4'],
-  'chest-press': [
-    'https://musclewiki.com/api-next/videos/male-barbell-bench-press-side_KciuhbB.mp4',
-    'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-incline-bench-press-side.mp4'
-  ]
+  'chest-press:Smith': ['https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4'],
+  'chest-press:Machine': ['https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4'],
+  'chest-press:Dumbbell': ['https://musclewiki.com/api-next/videos/male-dumbbell-bench-press-side_rqe1iTe.mp4'],
+  'chest-press': ['https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4'],
+  'shoulder-press': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-overhead-press-front.mp4'],
+  'lateral-raise': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-lateral-raise-front.mp4'],
+  'front-raise': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-front-raise-side.mp4'],
+  'pec-deck': ['https://musclewiki.com/api-next/videos/male-Machine-machine-pec-fly-side.mp4'],
+  'triceps-pulldown': ['https://musclewiki.com/api-next/videos/male-Cables-cable-push-down-side.mp4'],
+  'lat-pulldown': ['https://musclewiki.com/api-next/videos/male-machine-pulldown-side.mp4'],
+  'assisted-pullup': ['https://musclewiki.com/api-next/videos/male-Machine-machine-assisted-pull-up-side.mp4'],
+  'cable-row': ['https://musclewiki.com/api-next/videos/male-machine-seated-cable-row-side.mp4'],
+  'preacher-curl': ['https://musclewiki.com/api-next/videos/male-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4'],
+  'bicep-curls': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-curl-side.mp4'],
+  'bicep-curls:Barbell': ['https://musclewiki.com/api-next/videos/male-Barbell-ez-bar-curl-side.mp4'],
+  'bicep-curls:Reverse': ['https://musclewiki.com/api-next/videos/male-Barbell-ez-bar-reverse-curl-side.mp4'],
+  'hammer-curls': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-hammer-curl-front.mp4'],
+  'deadlift': ['https://musclewiki.com/api-next/videos/male-Smithmachine-staggered-deadlift-side.mp4'],
+  'smith-squat': ['https://musclewiki.com/api-next/videos/male-Smithmachine-squat-side.mp4'],
+  'smith-squat:Dumbbell': ['https://musclewiki.com/api-next/videos/male-dumbbell-goblet-squat-front.mp4'],
+  'leg-press': ['https://musclewiki.com/api-next/videos/male-Machine-machine-leg-press-front.mp4'],
+  'leg-extension': ['https://musclewiki.com/api-next/videos/male-machine-leg-extension-front.mp4'],
+  'hamstring-curl': ['https://musclewiki.com/api-next/videos/male-machine-hamstring-curl-side.mp4'],
+  'jumping-jacks': ['https://musclewiki.com/api-next/videos/male-Cardio-cardio-jumping-jacks-front.mp4'],
+  'spin-bike': ['https://musclewiki.com/api-next/videos/male-Cardio-stationary-bike-side.mp4']
 };
 
 function getDirectVideosForExercise(ex) {
   const custom = state.videoUrls || {};
   if (custom[`${ex.id}:${ex.mode}`]) return [custom[`${ex.id}:${ex.mode}`]];
   if (custom[ex.id]) return [custom[ex.id]];
+  if (ex.modeVideos && ex.modeVideos[ex.mode]) return [ex.modeVideos[ex.mode]];
+  if (ex.videoUrl) return [ex.videoUrl];
   return DIRECT_TUTORIAL_VIDEOS[`${ex.id}:${ex.mode}`] || DIRECT_TUTORIAL_VIDEOS[ex.id] || null;
 }
 
