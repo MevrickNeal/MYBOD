@@ -49,6 +49,10 @@ class _MyBodMobileShellState extends State<MyBodMobileShell> {
         onMessageReceived: (JavaScriptMessage message) {
           try {
             final data = jsonDecode(message.message) as Map<String, dynamic>;
+            if (data['action'] == 'requestPermission') {
+              _notifyChannel.invokeMethod('requestPermission').catchError((_) {});
+              return;
+            }
             _notifyChannel.invokeMethod('showNotification', {
               'title': (data['title'] ?? 'MYBOD').toString(),
               'body': (data['body'] ?? '').toString(),

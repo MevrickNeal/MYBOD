@@ -1194,19 +1194,11 @@ function renderSettingsTab(area) {
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
-    <div class="mybod-row" onclick="openSheet('ios_install')">
-      <div class="mybod-row-icon"><i class="fa-brands fa-apple"></i></div>
-      <div class="mybod-row-body">
-        <div class="mybod-row-title">iPhone 15 App Install &amp; Alerts</div>
-        <div class="mybod-row-sub">Add to Home Screen for full-screen &amp; lock-screen push</div>
-      </div>
-      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
-    </div>
-    <div class="mybod-row" onclick="requestMobNotifications()">
+    <div class="mybod-row" onclick="openSheet('app_notif')">
       <div class="mybod-row-icon"><i class="fa-solid fa-bell"></i></div>
       <div class="mybod-row-body">
-        <div class="mybod-row-title">Phone &amp; Push Notifications</div>
-        <div class="mybod-row-sub">Enable instant chat, date &amp; water alerts on phone</div>
+        <div class="mybod-row-title">App Notifications (Android / iPhone)</div>
+        <div class="mybod-row-sub">Enable lock-screen push alerts &amp; test phone notifications</div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
@@ -1606,12 +1598,12 @@ function renderLifestyleTab(area) {
     <div class="studio-card ${state.profile.lowProteinMode ? 'lime' : ''}">
       <div class="sc-header" style="margin-bottom:6px;">
         <span class="sc-title">${state.profile.lowProteinMode ? 'Low-Protein Bulking' : 'Daily Nutrition'}</span>
-        <span class="sc-badge" style="background:rgba(0,0,0,0.08);">${log.calories} / ${state.profile.dailyCalorieTarget} kcal (${calPct}%)</span>
+        <span class="sc-badge">${log.calories} / ${state.profile.dailyCalorieTarget} kcal (${calPct}%)</span>
       </div>
-      <p style="font-size:12px;margin-bottom:10px;">Protein today: <strong>${log.proteinG}g</strong> • Focus on calorie-dense carbs & healthy fats.</p>
+      <p style="font-size:12px;margin-bottom:10px;opacity:0.9;">Protein today: <strong>${log.proteinG}g</strong> • Focus on calorie-dense carbs & healthy fats.</p>
       <div class="pill-btn-row">
-        <button class="mini-pill-btn" style="background:#FFF;" onclick="openSheet('meal')">+ Log Meal</button>
-        <button class="mini-pill-btn" style="background:rgba(0,0,0,0.12);" onclick="quickAddCalories(400)">+400 kcal Shake</button>
+        <button class="mini-pill-btn" style="background:#FFFFFF;color:#171717;border:1px solid rgba(0,0,0,0.08);" onclick="openSheet('meal')">+ Log Meal</button>
+        <button class="mini-pill-btn" style="background:#FFFFFF;color:#171717;border:1px solid rgba(0,0,0,0.08);" onclick="quickAddCalories(400)">+400 kcal Shake</button>
       </div>
     </div>
 
@@ -3436,16 +3428,32 @@ function openSheet(type) {
       </div>
       <button class="ob-continue-btn" onclick="saveMealLog()">Save Meal <i class="fa-solid fa-check"></i></button>
     `;
-  } else if (type === 'ios_install') {
+  } else if (type === 'app_notif' || type === 'ios_install') {
+    localStorage.setItem('mybod_notif_prompted', '1');
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    const isAndroidApk = Boolean(window.MYBODNativeNotify);
+    const permTxt = isAndroidApk ? 'Android Native Bridge Active' : (('Notification' in window) ? Notification.permission : 'Home Screen App Required on iOS');
     content.innerHTML = `
-      <div class="sheet-title">📱 MYBOD on iPhone 15</div>
-      <div style="font-size:13px;line-height:1.55;color:#4B4D49;margin-bottom:14px;">
-        ${isStandalone
-          ? '<strong>✅ Installed as iPhone Home Screen App!</strong><br>Tap the button below to enable iOS Lock-Screen Push Notifications so messages, date plans, and hydration reminders arrive even when MYBOD is closed.'
-          : '<strong>Install in 2 taps (No App Store needed):</strong><br>1. Open <code>mybod.vercel.app/mobile/</code> in <strong>Safari</strong>.<br>2. Tap the <strong>Share</strong> icon (square with ↑) → <strong>Add to Home Screen</strong>.<br>3. Open <strong>MYBOD</strong> from your iPhone Home Screen, then tap below to enable iPhone Lock-Screen Notifications.'}
+      <div class="sheet-title">🔔 App Notifications (Android / iPhone)</div>
+      <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">
+        Status: <strong>${permTxt}</strong>
       </div>
-      <button class="ob-continue-btn" style="width:100%;" onclick="requestMobNotifications()">🔔 Enable iPhone Lock-Screen Alerts</button>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+        <div style="padding:12px;border-radius:14px;background:var(--bg-warm);border:1px solid var(--border-subtle);">
+          <strong style="font-size:13px;"><i class="fa-brands fa-android"></i> Android App</strong>
+          <p style="font-size:12px;color:#6E6E6A;margin:4px 0 8px;">Prompts Android OS notification permission &amp; enables system tray alerts for texts, date plans, and water reminders.</p>
+          <button class="mini-pill-btn" style="width:100%;padding:10px;background:var(--accent-lime);color:var(--accent-ink);" onclick="requestAndroidNotifications()">Allow Android Notifications</button>
+        </div>
+        <div style="padding:12px;border-radius:14px;background:var(--bg-warm);border:1px solid var(--border-subtle);">
+          <strong style="font-size:13px;"><i class="fa-brands fa-apple"></i> iPhone 15 (iOS Safari)</strong>
+          <p style="font-size:12px;color:#6E6E6A;margin:4px 0 8px;">
+            ${isStandalone
+              ? '✅ Running as iPhone Home Screen App. Tap below to allow lock-screen push notifications.'
+              : 'In Safari, tap <strong>Share (↑) → Add to Home Screen</strong> first, open MYBOD from your Home Screen, then tap below.'}
+          </p>
+          <button class="mini-pill-btn" style="width:100%;padding:10px;background:var(--accent-lime);color:var(--accent-ink);" onclick="requestMobNotifications()">Allow iPhone Push Alerts</button>
+        </div>
+      </div>
     `;
   } else if (type === 'report') {
     const thisMonth = todayISO().slice(0, 7);
@@ -3979,6 +3987,7 @@ async function submitMobileLogin() {
     goScreen('main-shell');
     renderActiveTab();
     showToast(`Signed in: ${state.profile.name} (Offline ready)`);
+    autoAskNotificationPermission();
   } catch {
     errEl.textContent = 'Network error — check connection';
     errEl.style.display = 'block';
@@ -4346,10 +4355,35 @@ async function subscribeMobWebPush() {
   } catch { return false; }
 }
 
+function requestAndroidNotifications() {
+  if (window.MYBODNativeNotify) {
+    try {
+      window.MYBODNativeNotify.postMessage(JSON.stringify({ action: 'requestPermission' }));
+      setTimeout(() => showMobPushNotif('MYBOD Alerts Active', 'Android notifications enabled for texts, dates & water!'), 500);
+      showToast('Android notification permission requested ✓');
+      return;
+    } catch {}
+  }
+  requestMobNotifications();
+}
+
+async function autoAskNotificationPermission() {
+  localStorage.setItem('mybod_notif_prompted', '1');
+  if (window.MYBODNativeNotify) {
+    try { window.MYBODNativeNotify.postMessage(JSON.stringify({ action: 'requestPermission' })); } catch {}
+    return;
+  }
+  if ('Notification' in window && Notification.permission === 'default') {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') await subscribeMobWebPush();
+    } catch {}
+  }
+}
+
 async function requestMobNotifications() {
   if (window.MYBODNativeNotify) {
-    showMobPushNotif('MYBOD Alerts Active', 'Phone push notifications are ready.');
-    showToast('Native phone notifications active');
+    requestAndroidNotifications();
     return;
   }
   if ('Notification' in window) {
@@ -4362,7 +4396,7 @@ async function requestMobNotifications() {
       showToast('Allow Notifications in iOS Settings / Safari after Add to Home Screen');
     }
   } else {
-    openSheet('ios_install');
+    openSheet('app_notif');
   }
 }
 
@@ -4727,7 +4761,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.3.0';
+const MYBOD_CLIENT_VERSION = '2.4.0';
 let _latestServerInfo = null;
 
 async function checkLatestVersionQuiet() {
@@ -4795,6 +4829,13 @@ window.addEventListener('DOMContentLoaded', () => {
     startMobNotifPoller();
     goScreen('main-shell');
     renderActiveTab();
+    if (localStorage.getItem('mybod_notif_prompted') !== '1') {
+      setTimeout(() => {
+        if (window.MYBODNativeNotify || ('Notification' in window && Notification.permission === 'default')) {
+          openSheet('app_notif');
+        }
+      }, 2200);
+    }
     fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}`, { headers: mobAuthHeaders() })
       .then(r => {
         if (r.status === 401) { logoutMobileUser(); return null; }
