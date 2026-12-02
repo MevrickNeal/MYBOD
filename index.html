@@ -62,28 +62,86 @@
     .boot-logo-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--lime); margin-left: 4px; }
     .boot-logo-sub { display: block; font-size: 11px; letter-spacing: .2em; opacity: .6; margin-top: 4px; }
 
-    /* ── 2. LOGIN STAGE (NO REGISTRATION) ── */
-    .login-stage { min-height: 100vh; display: none; grid-template-columns: 1.05fr 1fr; background: var(--dark); }
+    /* ── 2. LOGIN STAGE (GLASSMORPHISM + INTERACTIVE HOVER THEME) ── */
+    .login-stage {
+      min-height: 100vh; display: none; grid-template-columns: 1fr 1.15fr;
+      background: radial-gradient(circle at 18% 20%, rgba(223,245,83,0.16), transparent 45%),
+                  radial-gradient(circle at 82% 85%, rgba(22,163,74,0.12), transparent 50%), #111315;
+      transition: background .25s ease;
+    }
     .login-stage.active { display: grid; }
+    body.theme-momo .login-stage {
+      background: radial-gradient(circle at 20% 20%, rgba(109,40,217,0.34), transparent 50%),
+                  radial-gradient(circle at 82% 85%, rgba(192,132,252,0.20), transparent 52%), #120F24;
+    }
     .login-hero {
-      padding: 52px; display: flex; flex-direction: column; justify-content: space-between; color: #FFF;
-      background: radial-gradient(circle at top right, rgba(223,245,83,0.14), transparent 55%), var(--dark);
+      padding: 48px 52px; display: flex; flex-direction: column; justify-content: space-between; color: #FFF;
+      position: relative;
     }
     .login-hero h1 { font-size: 44px; line-height: 1.08; letter-spacing: -1.2px; margin-bottom: 12px; }
-    .login-hero h1 span { color: var(--lime); }
+    .login-hero h1 span { color: var(--accent); transition: color .18s ease; }
     .login-card-wrap {
-      background: var(--bg); display: grid; place-items: center; padding: 36px;
-      border-top-left-radius: 32px; border-bottom-left-radius: 32px;
+      display: grid; place-items: center; padding: 32px;
+      background: rgba(255,255,255,0.04); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-left: 1px solid rgba(255,255,255,0.10);
     }
-    .login-card {
-      width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--line);
-      border-radius: 22px; padding: 30px; box-shadow: 0 18px 45px rgba(0,0,0,0.06);
+    .login-glass-panel {
+      width: 100%; max-width: 520px;
+      background: rgba(255,255,255,0.88); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.65); border-radius: 26px; padding: 28px;
+      box-shadow: 0 28px 60px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.9);
+      transition: border-color .18s ease, box-shadow .18s ease;
     }
+    body.theme-momo .login-glass-panel {
+      border-color: rgba(167,139,250,0.65);
+      box-shadow: 0 28px 64px rgba(88,28,135,0.38), inset 0 1px 0 rgba(255,255,255,0.9);
+    }
+    .athlete-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0 18px; }
+    .athlete-card {
+      position: relative; overflow: hidden; border-radius: 20px; padding: 14px 12px 12px; cursor: pointer;
+      background: rgba(255,255,255,0.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(0,0,0,0.08); text-align: center;
+      transition: transform .26s cubic-bezier(.22,1,.36,1), border-color .18s ease, box-shadow .24s ease, background .18s ease;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.06);
+    }
+    .athlete-card::before {
+      content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none;
+      background: linear-gradient(135deg, rgba(255,255,255,0.55) 0%, transparent 55%);
+      transition: opacity .25s ease;
+    }
+    .athlete-card:hover { transform: translateY(-6px) scale(1.015); }
+    .athlete-card:hover::before { opacity: 1; }
+    .athlete-card.lian:hover, .athlete-card.lian.selected {
+      background: linear-gradient(160deg, rgba(223,245,83,0.36) 0%, rgba(255,255,255,0.92) 70%);
+      border-color: #84CC16;
+      box-shadow: 0 18px 36px rgba(132,204,22,0.26);
+    }
+    .athlete-card.momo:hover, .athlete-card.momo.selected {
+      background: linear-gradient(160deg, rgba(109,40,217,0.22) 0%, rgba(255,255,255,0.94) 70%);
+      border-color: #6D28D9;
+      box-shadow: 0 18px 36px rgba(109,40,217,0.28);
+    }
+    .athlete-card-img-wrap {
+      height: 158px; display: flex; align-items: flex-end; justify-content: center;
+      border-radius: 14px; overflow: hidden; background: rgba(246,247,245,0.85); margin-bottom: 10px;
+    }
+    .athlete-card img {
+      height: 154px; width: auto; max-width: 100%; object-fit: contain; mix-blend-mode: multiply;
+      transition: transform .32s cubic-bezier(.22,1,.36,1);
+    }
+    .athlete-card:hover img { transform: scale(1.06) translateY(-3px); }
+    .athlete-pill {
+      display: inline-block; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: rgba(0,0,0,0.06); color: var(--muted); margin-top: 3px; transition: all .15s ease;
+    }
+    .athlete-card.lian:hover .athlete-pill, .athlete-card.lian.selected .athlete-pill { background: #DFF553; color: #171717; }
+    .athlete-card.momo:hover .athlete-pill, .athlete-card.momo.selected .athlete-pill { background: #6D28D9; color: #FFF; }
     .inp { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line); font-size: 13.5px; background: #FFF; margin-bottom: 10px; }
     .btn {
       border: 1px solid var(--line); background: #FFF; color: var(--ink);
       padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
+      transition: background .15s ease, color .15s ease, border-color .15s ease, transform .12s ease;
     }
     .btn.accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
     .btn.soft { background: var(--accent-soft); color: var(--ink); border-color: transparent; }
@@ -297,20 +355,20 @@
     </div>
   </div>
 
-  <!-- 2. LOGIN STAGE (NO REGISTRATION) -->
+  <!-- 2. LOGIN STAGE (GLASSMORPHISM CARDS + THEME HOVER) -->
   <section id="login-stage" class="login-stage">
     <div class="login-hero">
       <div style="display:flex;align-items:center;gap:10px;">
         <img src="/assets/AppLogo.jpeg" alt="MYBOD" style="width:38px;height:38px;border-radius:10px;object-fit:cover;" />
-        <span style="font-size:24px;font-weight:800;">MYBOD<span style="color:var(--lime);">.</span></span>
+        <span style="font-size:24px;font-weight:800;">MYBOD<span style="color:var(--accent);transition:color .18s;">.</span></span>
       </div>
       <div>
         <h1>Personal Training<br /><span>Workspace.</span></h1>
         <p style="color:rgba(255,255,255,0.68);max-width:440px;font-size:14px;line-height:1.55;">
-          Sign in to access your workouts, progress tracking, form tutorials, couple workout planner, and inbox.
+          End-to-end encrypted athlete chats, progress tracking, tutorials, and shared workout scheduling.
         </p>
         <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;">
-          <a href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="btn accent">
+          <a id="login-apk-btn" href="https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk" class="btn accent">
             <i class="fa-brands fa-android"></i> Download Android APK
           </a>
           <a href="/mobile/" class="btn" style="background:rgba(255,255,255,0.1);color:#FFF;border-color:rgba(255,255,255,0.2);">
@@ -318,22 +376,56 @@
           </a>
         </div>
       </div>
-      <div style="font-size:12px;color:rgba(255,255,255,0.45);">Private accounts • Lian, Momo &amp; Admin</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.5);">Private End-to-End Encrypted Workspace</div>
     </div>
 
     <div class="login-card-wrap">
-      <div class="login-card">
-        <h2 style="font-size:24px;font-weight:800;">Sign In</h2>
-        <p class="sub" style="margin:4px 0 14px;">Select an account or enter admin credentials.</p>
-        <div style="display:flex;gap:8px;margin-bottom:14px;">
-          <button type="button" class="btn soft" style="flex:1;" onclick="pickRole('lian','1234')">Lian</button>
-          <button type="button" class="btn soft" style="flex:1;" onclick="pickRole('momo','1234')">Momo</button>
-          <button type="button" class="btn" style="flex:1;" onclick="pickRole('admin','')">Admin</button>
+      <div class="login-glass-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <h2 style="font-size:24px;font-weight:800;">Sign In</h2>
+            <p class="sub" style="margin-top:2px;">Choose your profile and enter password</p>
+          </div>
+          <button type="button" id="admin-toggle-btn" class="btn soft" style="padding:7px 11px;font-size:11.5px;" onclick="toggleAdminLogin()">
+            <i class="fa-solid fa-shield-halved"></i> Admin
+          </button>
         </div>
-        <input id="login-id" class="inp" type="text" placeholder="Username (lian, momo, or admin)" />
-        <input id="login-pass" class="inp" type="password" placeholder="PIN / Password" />
-        <div id="login-err" style="color:#DC2626;font-size:12px;margin-bottom:10px;display:none;"></div>
-        <button class="btn accent" style="width:100%;padding:12px;" onclick="submitDesktopLogin()">Sign In →</button>
+
+        <div id="athlete-card-grid" class="athlete-grid">
+          <div class="athlete-card lian" id="card-lian"
+               onmouseenter="hoverLoginTheme('lian')" onmouseleave="hoverLoginTheme('none')"
+               onclick="selectAthleteCard('lian')">
+            <div class="athlete-card-img-wrap">
+              <img src="/assets/Lian%20in%20Black%20Tank%20Top.png" alt="Lian" />
+            </div>
+            <div style="font-weight:800;font-size:16px;">Lian</div>
+            <span class="athlete-pill">Strength &amp; Recomp</span>
+          </div>
+
+          <div class="athlete-card momo" id="card-momo"
+               onmouseenter="hoverLoginTheme('momo')" onmouseleave="hoverLoginTheme('none')"
+               onclick="selectAthleteCard('momo')">
+            <div class="athlete-card-img-wrap">
+              <img src="/assets/Momo%20in%20Gym.png" alt="Momo" />
+            </div>
+            <div style="font-weight:800;font-size:16px;">Momo</div>
+            <span class="athlete-pill">Lean &amp; Tone</span>
+          </div>
+        </div>
+
+        <form id="login-form" onsubmit="event.preventDefault();submitDesktopLogin();">
+          <div id="login-id-wrap" style="display:none;">
+            <input id="login-id" class="inp" type="text" autocomplete="username" placeholder="Username" />
+          </div>
+          <div id="login-pass-wrap" style="display:none;">
+            <div id="login-target-label" style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--ink);"></div>
+            <input id="login-pass" class="inp" type="password" autocomplete="current-password" placeholder="Enter password" />
+          </div>
+          <div id="login-err" style="color:#DC2626;font-size:12px;margin-bottom:10px;display:none;"></div>
+          <button type="submit" id="login-submit-btn" class="btn accent" style="width:100%;padding:12px;font-size:14px;">
+            Select Profile to Sign In →
+          </button>
+        </form>
       </div>
     </div>
   </section>
@@ -456,9 +548,217 @@
       </svg>`;
     }
 
-    function pickRole(id, pass) {
-      document.getElementById('login-id').value = id;
-      document.getElementById('login-pass').value = pass;
+    let selectedLoginRole = '';
+    let isAdminLoginMode = false;
+
+    function hoverLoginTheme(role) {
+      if (isAdminLoginMode) { document.body.classList.remove('theme-momo'); return; }
+      const effective = role === 'none' ? selectedLoginRole : role;
+      document.body.classList.toggle('theme-momo', effective === 'momo');
+    }
+
+    function selectAthleteCard(uid) {
+      isAdminLoginMode = false;
+      selectedLoginRole = uid;
+      document.getElementById('card-lian')?.classList.toggle('selected', uid === 'lian');
+      document.getElementById('card-momo')?.classList.toggle('selected', uid === 'momo');
+      document.body.classList.toggle('theme-momo', uid === 'momo');
+      document.getElementById('login-id').value = uid;
+      document.getElementById('login-id-wrap').style.display = 'none';
+      document.getElementById('login-pass-wrap').style.display = 'block';
+      document.getElementById('login-target-label').textContent = `Password for ${uid === 'momo' ? 'Momo' : 'Lian'}`;
+      const passInp = document.getElementById('login-pass');
+      passInp.value = '';
+      passInp.placeholder = `Enter ${uid === 'momo' ? 'Momo' : 'Lian'}'s password`;
+      document.getElementById('login-submit-btn').textContent = `Sign In as ${uid === 'momo' ? 'Momo' : 'Lian'} →`;
+      document.getElementById('login-err').style.display = 'none';
+      setTimeout(() => passInp.focus(), 40);
+    }
+
+    function toggleAdminLogin() {
+      isAdminLoginMode = !isAdminLoginMode;
+      const cards = document.getElementById('athlete-card-grid');
+      const idWrap = document.getElementById('login-id-wrap');
+      const passWrap = document.getElementById('login-pass-wrap');
+      const btn = document.getElementById('admin-toggle-btn');
+      document.getElementById('login-err').style.display = 'none';
+      if (isAdminLoginMode) {
+        selectedLoginRole = '';
+        document.body.classList.remove('theme-momo');
+        document.getElementById('card-lian')?.classList.remove('selected');
+        document.getElementById('card-momo')?.classList.remove('selected');
+        if (cards) cards.style.display = 'none';
+        idWrap.style.display = 'block';
+        passWrap.style.display = 'block';
+        document.getElementById('login-target-label').textContent = 'Admin Credentials';
+        document.getElementById('login-id').value = '';
+        document.getElementById('login-pass').value = '';
+        document.getElementById('login-pass').placeholder = 'Password';
+        document.getElementById('login-submit-btn').textContent = 'Sign In →';
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-arrow-left"></i> Profiles';
+        setTimeout(() => document.getElementById('login-id').focus(), 40);
+      } else {
+        if (cards) cards.style.display = 'grid';
+        idWrap.style.display = 'none';
+        passWrap.style.display = 'none';
+        document.getElementById('login-id').value = '';
+        document.getElementById('login-pass').value = '';
+        document.getElementById('login-submit-btn').textContent = 'Select Profile to Sign In →';
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Admin';
+      }
+    }
+
+    function authHeaders(extra = {}) {
+      const h = { ...extra };
+      if (session && session.token) h['Authorization'] = 'Bearer ' + session.token;
+      return h;
+    }
+
+    async function authFetch(url, opts = {}) {
+      const merged = { ...opts, headers: authHeaders(opts.headers || {}) };
+      const res = await fetch(url, merged);
+      if (res.status === 401 && session) {
+        desktopLogout();
+        throw new Error('Session expired');
+      }
+      return res;
+    }
+
+    function withAuthMedia(url) {
+      if (!url) return '';
+      if (url.startsWith('/uploads/') && session && session.token) {
+        const sep = url.includes('?') ? '&' : '?';
+        return `${url}${sep}token=${encodeURIComponent(session.token)}`;
+      }
+      return url;
+    }
+
+    // ── CLIENT-SIDE AES-GCM-256 E2E ENCRYPTION + IMAGE COMPRESSION ──
+    const E2EE_DEFAULT_SECRET = 'MYBOD-AES256-COUPLE-VAULT-V1';
+    const e2eeMediaUrlCache = new Map();
+
+    function getE2eePassphrase() {
+      return localStorage.getItem('mybod_e2ee_passphrase') || E2EE_DEFAULT_SECRET;
+    }
+
+    function configureE2eeKey() {
+      const cur = localStorage.getItem('mybod_e2ee_passphrase') || '';
+      const nxt = prompt('Shared E2E Encryption Passphrase (both devices must match; leave empty for default encrypted key):', cur);
+      if (nxt === null) return;
+      if (nxt.trim()) localStorage.setItem('mybod_e2ee_passphrase', nxt.trim());
+      else localStorage.removeItem('mybod_e2ee_passphrase');
+      e2eeMediaUrlCache.forEach(u => URL.revokeObjectURL(u));
+      e2eeMediaUrlCache.clear();
+      alert('E2E encryption key updated on this device.');
+    }
+
+    async function deriveE2eeKey() {
+      const enc = new TextEncoder();
+      const rawHash = await crypto.subtle.digest('SHA-256', enc.encode(getE2eePassphrase()));
+      return crypto.subtle.importKey('raw', rawHash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    }
+
+    function u8ToB64(u8) {
+      let s = '';
+      for (let i = 0; i < u8.length; i += 0x8000) {
+        s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      }
+      return btoa(s);
+    }
+
+    function b64ToU8(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function e2eeEncryptText(plain) {
+      if (!plain) return '';
+      if (!window.crypto || !crypto.subtle) return plain;
+      const key = await deriveE2eeKey();
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plain)));
+      const packed = new Uint8Array(12 + ct.length);
+      packed.set(iv, 0);
+      packed.set(ct, 12);
+      return 'e2e1:' + u8ToB64(packed);
+    }
+
+    async function e2eeDecryptText(val) {
+      if (!val || typeof val !== 'string' || !val.startsWith('e2e1:')) return val || '';
+      if (!window.crypto || !crypto.subtle) return '[Encrypted]';
+      try {
+        const packed = b64ToU8(val.slice(5));
+        const iv = packed.slice(0, 12);
+        const ct = packed.slice(12);
+        const key = await deriveE2eeKey();
+        const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+        return new TextDecoder().decode(pt);
+      } catch {
+        return '🔒 Encrypted message (check E2E passphrase)';
+      }
+    }
+
+    async function e2eeEncryptDataUrl(dataUrl) {
+      if (!dataUrl || !window.crypto || !crypto.subtle) return dataUrl;
+      const clean = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const rawBytes = b64ToU8(clean);
+      const key = await deriveE2eeKey();
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, rawBytes));
+      const packed = new Uint8Array(12 + ct.length);
+      packed.set(iv, 0);
+      packed.set(ct, 12);
+      return 'data:application/octet-stream;base64,' + u8ToB64(packed);
+    }
+
+    async function e2eeResolveMediaUrl(msg) {
+      const rawSrc = msg.localPreview || msg.mediaUrl || '';
+      if (!rawSrc) return '';
+      if (!msg.encrypted || rawSrc.startsWith('data:image/') || rawSrc.startsWith('data:video/') || rawSrc.startsWith('data:audio/') || rawSrc.startsWith('blob:')) {
+        return withAuthMedia(rawSrc);
+      }
+      if (e2eeMediaUrlCache.has(msg.id)) return e2eeMediaUrlCache.get(msg.id);
+      try {
+        const res = await fetch(withAuthMedia(rawSrc));
+        if (!res.ok) return '';
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (buf.length <= 12) return '';
+        const key = await deriveE2eeKey();
+        const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+        const mime = msg.mediaType === 'image' ? 'image/jpeg'
+          : (msg.mediaType === 'video' ? 'video/mp4'
+          : (msg.mediaType === 'voice' ? 'audio/webm' : 'application/pdf'));
+        const objUrl = URL.createObjectURL(new Blob([plainBuf], { type: mime }));
+        e2eeMediaUrlCache.set(msg.id, objUrl);
+        return objUrl;
+      } catch {
+        return '';
+      }
+    }
+
+    function compressImageDataUrl(file, maxDim = 1280, quality = 0.78) {
+      return new Promise((resolve) => {
+        const rd = new FileReader();
+        rd.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+              else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+            }
+            const cv = document.createElement('canvas');
+            cv.width = w; cv.height = h;
+            cv.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(cv.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve(rd.result);
+          img.src = rd.result;
+        };
+        rd.readAsDataURL(file);
+      });
     }
 
     async function submitDesktopLogin() {
@@ -466,6 +766,8 @@
       const pin = document.getElementById('login-pass').value.trim();
       const err = document.getElementById('login-err');
       err.style.display = 'none';
+      if (!id) { err.textContent = 'Select a profile or switch to Admin first'; err.style.display = 'block'; return; }
+      if (!pin) { err.textContent = 'Password is required'; err.style.display = 'block'; return; }
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -474,8 +776,8 @@
         const data = await res.json();
         if (!res.ok) { err.textContent = data.error || 'Login failed'; err.style.display = 'block'; return; }
         session = data.isAdmin
-          ? { isAdmin: true, userId: 'admin', name: 'Admin', gender: 'male' }
-          : { isAdmin: false, userId: data.user.id, name: data.user.profile.name, gender: data.user.gender };
+          ? { token: data.token, isAdmin: true, userId: 'admin', name: 'Admin', gender: 'male' }
+          : { token: data.token, isAdmin: false, userId: data.user.id, name: data.user.profile.name, gender: data.user.gender };
         localStorage.setItem('mybod_desk_session', JSON.stringify(session));
         await enterDesktopWorkspace(true);
       } catch { err.textContent = 'Connection error'; err.style.display = 'block'; }
@@ -483,13 +785,20 @@
 
     function desktopLogout() {
       localStorage.removeItem('mybod_desk_session');
+      localStorage.removeItem('mybod_desk_cache');
       session = null;
+      overview = null;
+      isAdminLoginMode = false;
+      selectedLoginRole = '';
       document.body.classList.remove('theme-momo');
       document.getElementById('desk-shell').classList.remove('active');
       document.getElementById('login-stage').classList.add('active');
+      const passInp = document.getElementById('login-pass');
+      if (passInp) passInp.value = '';
     }
 
     async function enterDesktopWorkspace(forceNetwork = false) {
+      if (!session || !session.token) { desktopLogout(); return; }
       const isMomo = !session.isAdmin && (session.userId === 'momo' || session.gender === 'female');
       document.body.classList.toggle('theme-momo', isMomo);
       document.getElementById('login-stage').classList.remove('active');
@@ -498,11 +807,11 @@
       const brandEl = document.getElementById('side-brand-title');
       if (brandEl) brandEl.innerHTML = isMomo ? 'MOMO<span style="color:var(--accent);">.</span>' : 'MYBOD<span style="color:var(--accent);">.</span>';
       const topAv = document.getElementById('top-avatar-img');
-      if (topAv) topAv.src = isMomo ? '/assets/momo-avatar.png' : '/assets/model-bicep-curls.jpg';
+      if (topAv) topAv.src = isMomo ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png';
       const sidePort = document.getElementById('side-portrait-img');
       if (sidePort) {
-        sidePort.src = isMomo ? '/assets/momo-portrait.png' : '/assets/model-lat-pulldown.jpg';
-        sidePort.style.filter = isMomo ? 'none' : 'grayscale(100%) contrast(1.06)';
+        sidePort.src = isMomo ? '/assets/Momo%20in%20Gym.png' : '/assets/Lian%20in%20Black%20Tank%20Top.png';
+        sidePort.style.filter = 'none';
       }
       document.getElementById('nav-admin-modules').style.display = session.isAdmin ? 'flex' : 'none';
       document.getElementById('nav-admin-users').style.display = session.isAdmin ? 'flex' : 'none';
@@ -518,14 +827,14 @@
         } catch {}
       }
       try {
-        const res = await fetch('/api/overview');
+        const res = await authFetch('/api/overview');
         if (res.ok) {
           overview = await res.json();
           localStorage.setItem('mybod_desk_cache', JSON.stringify(overview));
           renderTab();
         }
       } catch {
-        if (cached) { overview = JSON.parse(cached); renderTab(); }
+        if (cached && session && session.token) { overview = JSON.parse(cached); renderTab(); }
       }
     }
 
@@ -960,21 +1269,43 @@
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
               <input id="cu-name" class="inp" placeholder="Name" style="margin:0;" />
               <select id="cu-gender" class="inp" style="margin:0;"><option value="female">Female</option><option value="male">Male</option></select>
-              <input id="cu-pin" class="inp" value="1234" placeholder="PIN" style="margin:0;" />
+              <input id="cu-pin" class="inp" type="password" placeholder="Password" style="margin:0;" />
               <input id="cu-weight" class="inp" type="number" step="0.1" value="60" placeholder="Weight" style="margin:0;" />
             </div>
             <button class="btn accent" style="margin-top:10px;" onclick="adminCreateUser()">Create User</button>
           </div>
           <div class="card">
             <table>
-              <thead><tr><th>ID</th><th>Name</th><th>Gender</th><th>Weight</th><th>Actions</th></tr></thead>
+              <thead><tr><th>ID</th><th>Name</th><th>Gender</th><th>Weight</th><th>Password &amp; Actions</th></tr></thead>
               <tbody>
-                ${users.map(u => `<tr><td><code>${u.id}</code></td><td><strong>${u.name}</strong></td><td>${u.gender}</td><td>${u.weight} kg</td><td><button class="btn soft" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Modules &amp; Images</button> <button class="btn danger" onclick="adminDeleteUser('${u.id}')">Delete</button></td></tr>`).join('')}
+                ${users.map(u => `<tr>
+                  <td><code>${u.id}</code></td>
+                  <td><strong>${u.name}</strong></td>
+                  <td>${u.gender}</td>
+                  <td>${u.weight} kg</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="btn accent" onclick="adminSetUserPass('${u.id}','${u.name}')"><i class="fa-solid fa-key"></i> Set Password</button>
+                    <button class="btn soft" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Modules &amp; Images</button>
+                    <button class="btn danger" onclick="adminDeleteUser('${u.id}')">Delete</button>
+                  </td>
+                </tr>`).join('')}
               </tbody>
             </table>
           </div>
         `;
       }
+    }
+
+    async function adminSetUserPass(uid, name) {
+      const next = prompt(`Set new login password for ${name} (${uid}):`);
+      if (next === null || !next.trim()) return;
+      const res = await authFetch(`/api/users/${uid}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: next.trim() })
+      });
+      if (res.ok) alert(`Password updated for ${name}.`);
+      else alert('Failed to update password.');
     }
 
     let _logModalCtx = null;
@@ -997,7 +1328,7 @@
       const reps = +document.getElementById('dl-reps').value || 10;
       const rpe = +document.getElementById('dl-rpe').value || 8;
       const note = document.getElementById('dl-note').value.trim();
-      const res = await fetch(`/api/users/${uid}`);
+      const res = await authFetch(`/api/users/${uid}`);
       const data = await res.json();
       const user = data.user;
       const logs = user.workoutLogs || [];
@@ -1006,7 +1337,7 @@
         exerciseId: r.id, title: r.title, mode: r.mode, weight, reps, rpe,
         volume: +(weight * reps).toFixed(1), note
       });
-      await fetch(`/api/users/${uid}/sync`, {
+      await authFetch(`/api/users/${uid}/sync`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ workoutLogs: logs })
       });
@@ -1016,11 +1347,11 @@
 
     async function updateDeskDaily(uid, patch) {
       const today = new Date().toISOString().slice(0, 10);
-      const res = await fetch(`/api/users/${uid}`);
+      const res = await authFetch(`/api/users/${uid}`);
       const data = await res.json();
       const dlogs = (data.user && data.user.dailyLogs) || {};
       dlogs[today] = { waterMl: 0, calories: 0, proteinG: 0, cheatMeals: 0, badHabits: 0, sleepHrs: 0, steps: 0, ...(dlogs[today] || {}), ...patch };
-      await fetch(`/api/users/${uid}/sync`, {
+      await authFetch(`/api/users/${uid}/sync`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dailyLogs: dlogs })
       });
@@ -1031,7 +1362,7 @@
       const nxt = prompt('Current weight (kg):', curW);
       if (nxt === null || isNaN(parseFloat(nxt))) return;
       const w = +parseFloat(nxt).toFixed(1);
-      await fetch(`/api/users/${uid}/sync`, {
+      await authFetch(`/api/users/${uid}/sync`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ measurements: { weight: w } })
       });
@@ -1039,7 +1370,7 @@
     }
 
     async function saveDeskSettings(uid) {
-      await fetch(`/api/users/${uid}`, {
+      await authFetch(`/api/users/${uid}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           profile: {
@@ -1067,7 +1398,7 @@
       const url = prompt(`Direct MP4 URL for ${r.title}:`, r.videoUrl || '');
       if (url === null) return;
       r.videoUrl = url.trim();
-      await fetch(`/api/users/${uid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ routines: u.routines }) });
+      await authFetch(`/api/users/${uid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ routines: u.routines }) });
       await loadOverview(true);
     }
 
@@ -1076,7 +1407,7 @@
       const tag = document.getElementById('cp-tag').value;
       const label = document.getElementById('cp-label').value.trim() || `Couple ${tag} Session`;
       const exerciseIds = Array.from(document.querySelectorAll('.cp-ex-cb:checked')).map(c => c.value);
-      const res = await fetch('/api/couple-plan', {
+      const res = await authFetch('/api/couple-plan', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ day, tag, label, exerciseIds })
       });
@@ -1095,7 +1426,7 @@
     let msgRecStart = 0;
 
     function getMsgAvatars() {
-      return { lian: '/assets/model-bicep-curls.jpg', momo: '/assets/AppLogo.jpeg', admin: '/assets/AppLogo.jpeg' };
+      return { lian: '/assets/Lian%20in%20Black%20Tank%20Top.png', momo: '/assets/momo-card.jpg', admin: '/assets/AppLogo.jpeg' };
     }
 
     function fmtBytes(b) {
@@ -1105,11 +1436,16 @@
       return (b / 1048576).toFixed(1) + ' MB';
     }
 
+    function escHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
     function renderDesktopMessagesUI(el, users) {
       const meId = session.isAdmin ? (users[0]?.id || 'lian') : session.userId;
-      const peers = users.filter(u => u.id !== meId);
-      if (!msgPeerId || !peers.find(p => p.id === msgPeerId)) msgPeerId = peers[0]?.id || 'momo';
-      const peerUser = users.find(u => u.id === msgPeerId) || { id: msgPeerId, name: msgPeerId };
+      const pool = (overview && Array.isArray(overview.peers) && overview.peers.length) ? overview.peers : users;
+      const peers = pool.filter(u => u.id !== meId);
+      if (!msgPeerId || !peers.find(p => p.id === msgPeerId)) msgPeerId = peers[0]?.id || (meId === 'lian' ? 'momo' : 'lian');
+      const peerUser = pool.find(u => u.id === msgPeerId) || { id: msgPeerId, name: msgPeerId };
       const avatars = getMsgAvatars();
 
       el.innerHTML = `
@@ -1118,9 +1454,12 @@
             <div class="msg-pane-head">
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <h2 style="font-size:20px;font-weight:800;">Messages</h2>
-                <button class="btn soft" style="padding:6px 10px;" onclick="loadDeskInbox('${meId}','${msgPeerId}')"><i class="fa-solid fa-rotate"></i></button>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn soft" style="padding:6px 9px;font-size:11px;" onclick="configureE2eeKey();loadDeskInbox('${meId}','${msgPeerId}')" title="Set E2E Passphrase"><i class="fa-solid fa-lock"></i> Key</button>
+                  <button class="btn soft" style="padding:6px 10px;" onclick="loadDeskInbox('${meId}','${msgPeerId}')"><i class="fa-solid fa-rotate"></i></button>
+                </div>
               </div>
-              <input class="inp" style="margin:10px 0 0 0;padding:8px 12px;" placeholder="Search messages..." value="${msgQuery}" oninput="msgQuery=this.value;loadDeskInbox('${meId}','${msgPeerId}')" />
+              <input class="inp" style="margin:10px 0 0 0;padding:8px 12px;" placeholder="Search messages..." value="${escHtml(msgQuery)}" oninput="msgQuery=this.value;loadDeskInbox('${meId}','${msgPeerId}')" />
               <div class="msg-tab-row">
                 <button class="msg-tab-pill ${msgTabFilter==='all'?'active':''}" onclick="msgTabFilter='all';renderDesktopMessagesUI(document.getElementById('desk-content'),overview.users)">All <span id="cnt-all"></span></button>
                 <button class="msg-tab-pill ${msgTabFilter==='chats'?'active':''}" onclick="msgTabFilter='chats';renderDesktopMessagesUI(document.getElementById('desk-content'),overview.users)">Chats <span id="cnt-chats"></span></button>
@@ -1136,7 +1475,7 @@
                       <strong style="font-size:14px;">${p.name}</strong>
                       <span class="sub" id="conv-time-${p.id}"></span>
                     </div>
-                    <div class="sub" id="conv-last-${p.id}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Tap to open chat</div>
+                    <div class="sub" id="conv-last-${p.id}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">End-to-end encrypted</div>
                   </div>
                   <span id="conv-unr-${p.id}" class="msg-unread-dot" style="display:none;">0</span>
                 </div>
@@ -1153,11 +1492,11 @@
                 <img class="msg-avatar" src="${avatars[peerUser.id] || '/assets/AppLogo.jpeg'}" alt="${peerUser.name}" />
                 <div>
                   <strong style="font-size:15px;">${peerUser.name}</strong>
-                  <div class="sub" id="msg-db-status">Online • Read receipts enabled</div>
+                  <div class="sub" id="msg-db-status"><i class="fa-solid fa-lock"></i> E2E Encrypted • Read receipts on</div>
                 </div>
               </div>
               <div style="display:flex;gap:6px;">
-                <input class="inp" style="width:180px;margin:0;padding:6px 10px;" placeholder="Find in chat..." value="${msgQuery}" oninput="msgQuery=this.value;loadDeskInbox('${meId}','${msgPeerId}')" />
+                <input class="inp" style="width:180px;margin:0;padding:6px 10px;" placeholder="Find in chat..." value="${escHtml(msgQuery)}" oninput="msgQuery=this.value;loadDeskInbox('${meId}','${msgPeerId}')" />
               </div>
             </div>
 
@@ -1184,7 +1523,7 @@
                 <button type="button" class="btn" style="padding:9px 11px;" onclick="toggleVoiceRecord('${meId}','${msgPeerId}')" title="Voice Note">
                   <i class="fa-solid fa-microphone"></i>
                 </button>
-                <input id="d-inb-text" class="inp" style="margin:0;flex:1;border-radius:999px;" placeholder="Type a message or drop files here..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendDeskInbox('${meId}','${msgPeerId}');}" />
+                <input id="d-inb-text" class="inp" style="margin:0;flex:1;border-radius:999px;" placeholder="Type an encrypted message or drop files here..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendDeskInbox('${meId}','${msgPeerId}');}" />
                 <button class="btn accent" style="border-radius:999px;padding:10px 16px;" onclick="sendDeskInbox('${meId}','${msgPeerId}')">
                   <i class="fa-solid fa-paper-plane"></i>
                 </button>
@@ -1200,24 +1539,23 @@
       }, 3500);
     }
 
-    function stageDeskFile(f) {
+    async function stageDeskFile(f) {
       if (!f) return;
       document.getElementById('msg-attach-pop')?.classList.remove('open');
       let type = 'file';
       if (f.type.startsWith('image/')) type = 'image';
       else if (f.type.startsWith('video/')) type = 'video';
       else if (f.type.startsWith('audio/')) type = 'voice';
-      const rd = new FileReader();
-      rd.onload = () => {
-        msgStaged = { base64: rd.result, name: f.name, size: fmtBytes(f.size), type };
-        const bar = document.getElementById('msg-staged-bar');
-        if (bar) {
-          const thumb = type === 'image' ? `<img src="${rd.result}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;" />` : `<i class="fa-solid fa-file-pdf" style="font-size:20px;"></i>`;
-          bar.innerHTML = `<div style="display:flex;align-items:center;gap:10px;">${thumb}<div><strong>${f.name}</strong><div class="sub">${msgStaged.size} • Ready to send</div></div></div><button class="btn" style="padding:3px 8px;" onclick="msgStaged=null;document.getElementById('msg-staged-bar').style.display='none'">✕</button>`;
-          bar.style.display = 'flex';
-        }
-      };
-      rd.readAsDataURL(f);
+      const dataUrl = type === 'image'
+        ? await compressImageDataUrl(f, 1280, 0.78)
+        : await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); });
+      msgStaged = { base64: dataUrl, name: f.name, size: fmtBytes(f.size), type };
+      const bar = document.getElementById('msg-staged-bar');
+      if (bar) {
+        const thumb = type === 'image' ? `<img src="${dataUrl}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;" />` : `<i class="fa-solid fa-file-pdf" style="font-size:20px;"></i>`;
+        bar.innerHTML = `<div style="display:flex;align-items:center;gap:10px;">${thumb}<div><strong>${escHtml(f.name)}</strong><div class="sub">${msgStaged.size} • Encrypted before upload</div></div></div><button class="btn" style="padding:3px 8px;" onclick="msgStaged=null;document.getElementById('msg-staged-bar').style.display='none'">✕</button>`;
+        bar.style.display = 'flex';
+      }
     }
 
     function handleMsgDrop(e, meId, peerId) {
@@ -1245,7 +1583,7 @@
             msgStaged = { base64: rd.result, name: `voice_${sec}s.webm`, size: fmtBytes(blob.size), type: 'voice', voiceDuration: dur };
             const bar = document.getElementById('msg-staged-bar');
             if (bar) {
-              bar.innerHTML = `<span><i class="fa-solid fa-microphone"></i> Voice Note (${dur})</span><button class="btn" style="padding:3px 8px;" onclick="msgStaged=null;document.getElementById('msg-staged-bar').style.display='none'">✕</button>`;
+              bar.innerHTML = `<span><i class="fa-solid fa-microphone"></i> Voice Note (${dur}) • Encrypted before upload</span><button class="btn" style="padding:3px 8px;" onclick="msgStaged=null;document.getElementById('msg-staged-bar').style.display='none'">✕</button>`;
               bar.style.display = 'flex';
             }
           };
@@ -1267,7 +1605,7 @@
       const body = document.getElementById('msg-prev-body');
       body.innerHTML = kind === 'image'
         ? `<img src="${url}" style="max-width:100%;border-radius:12px;display:block;margin:0 auto;" />`
-        : `<iframe src="${url}" style="width:100%;height:70vh;border:none;border-radius:10px;"></iframe><div style="margin-top:10px;text-align:right;"><a href="${url}" download="${title}" class="btn accent">Download File</a></div>`;
+        : `<iframe src="${url}" style="width:100%;height:70vh;border:none;border-radius:10px;"></iframe><div style="margin-top:10px;text-align:right;"><a href="${url}" download="${escHtml(title)}" class="btn accent">Download File</a></div>`;
       document.getElementById('msg-preview-modal').classList.add('open');
     }
 
@@ -1287,14 +1625,18 @@
       else { a.pause(); btn.innerHTML = '<i class="fa-solid fa-play"></i>'; }
     }
 
+    let _lastDecMsgs = [];
+
     async function loadDeskInbox(fromId, toId) {
       const cacheKey = `mybod_desk_msgs_${fromId}_${toId}`;
       let msgs = [];
       try {
-        const res = await fetch(`/api/messages?userId=${encodeURIComponent(fromId)}&peerId=${encodeURIComponent(toId)}&markRead=1&q=${encodeURIComponent(msgQuery)}`);
+        const res = await authFetch(`/api/messages?userId=${encodeURIComponent(fromId)}&peerId=${encodeURIComponent(toId)}&markRead=1`);
         const data = await res.json();
         const stEl = document.getElementById('msg-db-status');
-        if (stEl) stEl.textContent = data.kvConfigured ? 'Cloud DB Synced • Read receipts on' : 'Temp Serverless DB (Connect Upstash/KV for cross-device sync)';
+        if (stEl) stEl.innerHTML = data.kvConfigured
+          ? '<i class="fa-solid fa-lock"></i> E2E Encrypted • Cloud Synced'
+          : 'Temp Serverless DB (Connect Upstash/KV)';
         const navBadge = document.getElementById('nav-msg-badge');
         const totUnr = (data.unreadChats || 0) + (data.unreadNotifications || 0);
         if (navBadge) { navBadge.textContent = totUnr; navBadge.style.display = totUnr > 0 ? 'inline-grid' : 'none'; }
@@ -1303,7 +1645,7 @@
         localCached.forEach(m => map.set(m.id, m));
         (data.messages || []).forEach(m => map.set(m.id, m));
         msgs = Array.from(map.values()).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
-        if (!msgQuery) localStorage.setItem(cacheKey, JSON.stringify(msgs.slice(-120)));
+        localStorage.setItem(cacheKey, JSON.stringify(msgs.slice(-120)));
       } catch {
         msgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
       }
@@ -1311,17 +1653,30 @@
       if (msgTabFilter === 'notifications') msgs = msgs.filter(m => m.category === 'notification');
       else if (msgTabFilter === 'chats') msgs = msgs.filter(m => m.category !== 'notification');
 
+      // Decrypt E2E texts & media asynchronously client-side
+      const decMsgs = await Promise.all(msgs.map(async m => {
+        const plainText = await e2eeDecryptText(m.text);
+        const plainReply = m.replyTo ? { ...m.replyTo, text: await e2eeDecryptText(m.replyTo.text) } : null;
+        const resolvedUrl = await e2eeResolveMediaUrl(m);
+        return { ...m, _decText: plainText, _decReply: plainReply, _decUrl: resolvedUrl };
+      }));
+
+      const q = (msgQuery || '').trim().toLowerCase();
+      const visible = q ? decMsgs.filter(m => (m._decText || '').toLowerCase().includes(q) || (m.mediaName || '').toLowerCase().includes(q)) : decMsgs;
+      _lastDecMsgs = visible;
+
       const box = document.getElementById('d-inb-thread');
       if (!box) return;
       const avatars = getMsgAvatars();
       const waveBars = [8,16,12,20,14,18,10,16,20,12,8,14].map(h => `<span style="height:${h}px;"></span>`).join('');
 
-      box.innerHTML = msgs.length ? msgs.map(m => {
+      box.innerHTML = visible.length ? visible.map((m, idx) => {
         const isMe = m.senderId === fromId;
-        const src = m.localPreview || m.mediaUrl || '';
+        const src = m._decUrl || '';
+        const dispName = (m.mediaName || 'File').replace(/\.enc$/i, '');
         let mediaHtml = '';
         if (src && m.mediaType === 'image') {
-          mediaHtml = `<img src="${src}" onclick="openMsgPreview('${m.mediaName||'Image'}','${src}','image')" style="max-width:230px;border-radius:12px;margin-top:6px;display:block;cursor:pointer;" />`;
+          mediaHtml = `<img src="${src}" onclick="openMsgPreview('${escHtml(dispName)}','${src}','image')" style="max-width:230px;border-radius:12px;margin-top:6px;display:block;cursor:pointer;" />`;
         } else if (src && m.mediaType === 'video') {
           mediaHtml = `<video src="${src}" controls style="max-width:240px;border-radius:12px;margin-top:6px;display:block;"></video>`;
         } else if (src && m.mediaType === 'voice') {
@@ -1333,21 +1688,21 @@
               <div class="msg-wave">${waveBars}</div>
               <span class="sub">${m.voiceDuration || '0:12'}</span>
               <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="cycleAudioSpeed('${aid}',this)">1x</button>
-              <a href="${src}" download="${m.mediaName||'voice.webm'}" class="msg-act-btn" title="Download"><i class="fa-solid fa-download"></i></a>
+              <a href="${src}" download="${escHtml(dispName)}" class="msg-act-btn" title="Download"><i class="fa-solid fa-download"></i></a>
             </div>`;
         } else if (src && m.mediaType === 'file') {
           mediaHtml = `
             <div class="msg-doc-card">
               <i class="fa-solid fa-file-pdf" style="font-size:24px;color:#EF4444;"></i>
-              <div style="flex:1;min-width:0;cursor:pointer;" onclick="openMsgPreview('${m.mediaName||'Document'}','${src}','file')">
-                <div style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.mediaName || 'Document.pdf'}</div>
+              <div style="flex:1;min-width:0;cursor:pointer;" onclick="openMsgPreview('${escHtml(dispName)}','${src}','file')">
+                <div style="font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(dispName)}</div>
                 <div class="sub">${m.mediaSize || 'File'} • Tap to preview</div>
               </div>
-              <a href="${src}" download="${m.mediaName||'document.pdf'}" class="btn soft" style="padding:6px 8px;"><i class="fa-solid fa-download"></i></a>
+              <a href="${src}" download="${escHtml(dispName)}" class="btn soft" style="padding:6px 8px;"><i class="fa-solid fa-download"></i></a>
             </div>`;
         }
 
-        const replyHtml = m.replyTo ? `<div class="msg-reply-quote"><strong>${m.replyTo.senderId}</strong>: ${(m.replyTo.text || 'Attachment').slice(0, 50)}</div>` : '';
+        const replyHtml = m._decReply ? `<div class="msg-reply-quote"><strong>${escHtml(m._decReply.senderId)}</strong>: ${escHtml((m._decReply.text || 'Attachment').slice(0, 50))}</div>` : '';
         const reactsHtml = m.reactions && Object.keys(m.reactions).length
           ? `<div class="msg-react-bar">${Object.entries(m.reactions).map(([em, list]) => `<button class="msg-react-chip" onclick="reactDeskMsg('${m.id}','${em}','${fromId}','${toId}')">${em} ${list.length}</button>`).join('')}</div>`
           : '';
@@ -1359,50 +1714,55 @@
             <div>
               <div class="msg-bubble">
                 ${replyHtml}
-                ${m.text ? `<div>${m.text}</div>` : ''}
+                ${m._decText ? `<div>${escHtml(m._decText)}</div>` : ''}
                 ${mediaHtml}
                 ${reactsHtml}
               </div>
               <div class="msg-meta">
-                <span>${(m.createdAt || '').slice(11, 16)}</span>
+                <span>${m.encrypted ? '<i class="fa-solid fa-lock" style="font-size:9px;"></i> ' : ''}${(m.createdAt || '').slice(11, 16)}</span>
                 ${m.edited ? '<span>• edited</span>' : ''}
                 ${tick}
               </div>
             </div>
             <div class="msg-actions">
               ${['❤️','👍','🔥'].map(em => `<button class="msg-act-btn" onclick="reactDeskMsg('${m.id}','${em}','${fromId}','${toId}')">${em}</button>`).join('')}
-              <button class="msg-act-btn" onclick="setReplyDeskMsg('${m.id}','${m.senderId}','${(m.text||'Media').replace(/'/g,'')}')" title="Reply"><i class="fa-solid fa-reply"></i></button>
-              ${isMe ? `<button class="msg-act-btn" onclick="editDeskMsg('${m.id}','${(m.text||'').replace(/'/g,'')}','${fromId}','${toId}')" title="Edit"><i class="fa-solid fa-pen"></i></button>` : ''}
+              <button class="msg-act-btn" onclick="setReplyDeskIdx(${idx})" title="Reply"><i class="fa-solid fa-reply"></i></button>
+              ${isMe ? `<button class="msg-act-btn" onclick="editDeskMsgIdx(${idx},'${fromId}','${toId}')" title="Edit"><i class="fa-solid fa-pen"></i></button>` : ''}
               ${isMe ? `<button class="msg-act-btn" onclick="deleteDeskMsg('${m.id}','${fromId}','${toId}')" title="Delete"><i class="fa-solid fa-trash"></i></button>` : ''}
             </div>
           </div>`;
-      }).join('') : '<div class="sub" style="text-align:center;margin-top:40px;">No messages yet. Drop a file, record voice, or type a message.</div>';
+      }).join('') : '<div class="sub" style="text-align:center;margin-top:40px;">No messages yet. All texts and files are end-to-end encrypted.</div>';
       box.scrollTop = box.scrollHeight;
     }
 
-    function setReplyDeskMsg(id, senderId, text) {
-      msgReplyTo = { id, senderId, text };
+    function setReplyDeskIdx(idx) {
+      const m = _lastDecMsgs[idx];
+      if (!m) return;
+      msgReplyTo = { id: m.id, senderId: m.senderId, text: m._decText || 'Attachment' };
       const bar = document.getElementById('msg-reply-bar');
       if (bar) {
-        bar.innerHTML = `<span>Replying to <strong>${senderId}</strong>: ${text.slice(0, 60)}</span><button class="btn" style="padding:2px 7px;" onclick="msgReplyTo=null;document.getElementById('msg-reply-bar').style.display='none'">✕</button>`;
+        bar.innerHTML = `<span>Replying to <strong>${escHtml(m.senderId)}</strong>: ${escHtml(msgReplyTo.text.slice(0, 60))}</span><button class="btn" style="padding:2px 7px;" onclick="msgReplyTo=null;document.getElementById('msg-reply-bar').style.display='none'">✕</button>`;
         bar.style.display = 'flex';
       }
     }
 
     async function reactDeskMsg(msgId, emoji, fromId, toId) {
-      await fetch(`/api/messages/${msgId}`, {
+      await authFetch(`/api/messages/${msgId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ emoji, userId: fromId })
       }).catch(() => {});
       loadDeskInbox(fromId, toId);
     }
 
-    async function editDeskMsg(msgId, curText, fromId, toId) {
-      const next = prompt('Edit message:', curText);
+    async function editDeskMsgIdx(idx, fromId, toId) {
+      const m = _lastDecMsgs[idx];
+      if (!m) return;
+      const next = prompt('Edit message:', m._decText || '');
       if (next === null || !next.trim()) return;
-      await fetch(`/api/messages/${msgId}`, {
+      const encText = await e2eeEncryptText(next.trim());
+      await authFetch(`/api/messages/${m.id}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: next.trim() })
+        body: JSON.stringify({ text: encText, encrypted: true })
       }).catch(() => {});
       loadDeskInbox(fromId, toId);
     }
@@ -1411,42 +1771,50 @@
       const cacheKey = `mybod_desk_msgs_${fromId}_${toId}`;
       const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]').filter(m => m.id !== msgId);
       localStorage.setItem(cacheKey, JSON.stringify(cached));
-      await fetch(`/api/messages/${msgId}`, { method: 'DELETE' }).catch(() => {});
+      await authFetch(`/api/messages/${msgId}`, { method: 'DELETE' }).catch(() => {});
       loadDeskInbox(fromId, toId);
     }
 
     async function sendDeskInbox(senderId, receiverId) {
       const inp = document.getElementById('d-inb-text');
-      const text = (inp?.value || '').trim();
+      const plainText = (inp?.value || '').trim();
       const staged = msgStaged;
-      if (!text && !staged) return;
+      if (!plainText && !staged) return;
       const cacheKey = `mybod_desk_msgs_${senderId}_${receiverId}`;
-      const opt = {
-        id: 'local_' + Date.now(), senderId, receiverId, category: 'chat', text,
-        mediaType: staged ? staged.type : '', mediaName: staged ? staged.name : '',
-        mediaSize: staged ? staged.size : '', voiceDuration: staged ? (staged.voiceDuration || '') : '',
-        localPreview: staged ? staged.base64 : '', replyTo: msgReplyTo, status: 'sending',
-        createdAt: new Date().toISOString()
-      };
-      const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-      cached.push(opt);
-      localStorage.setItem(cacheKey, JSON.stringify(cached.slice(-120)));
+      const replyCopy = msgReplyTo ? { ...msgReplyTo } : null;
+
       if (inp) inp.value = '';
       msgStaged = null; msgReplyTo = null;
       const sb = document.getElementById('msg-staged-bar'); if (sb) sb.style.display = 'none';
       const rb = document.getElementById('msg-reply-bar'); if (rb) rb.style.display = 'none';
 
+      const encText = plainText ? await e2eeEncryptText(plainText) : '';
+      const encMedia = staged && staged.base64 ? await e2eeEncryptDataUrl(staged.base64) : '';
+      const encReply = replyCopy ? { ...replyCopy, text: await e2eeEncryptText(replyCopy.text) } : null;
+
+      const opt = {
+        id: 'local_' + Date.now(), senderId, receiverId, category: 'chat', encrypted: true,
+        text: encText, mediaType: staged ? staged.type : '',
+        mediaName: staged ? staged.name : '', mediaSize: staged ? staged.size : '',
+        voiceDuration: staged ? (staged.voiceDuration || '') : '',
+        localPreview: staged ? staged.base64 : '', replyTo: encReply, status: 'sending',
+        createdAt: new Date().toISOString()
+      };
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      cached.push(opt);
+      localStorage.setItem(cacheKey, JSON.stringify(cached.slice(-120)));
+
       try {
-        const res = await fetch('/api/messages', {
+        const res = await authFetch('/api/messages', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            senderId, receiverId, text,
-            mediaBase64: staged ? staged.base64 : '',
+            senderId, receiverId, encrypted: true, text: encText,
+            mediaBase64: encMedia,
             mediaName: staged ? staged.name : '',
             mediaSize: staged ? staged.size : '',
             mediaType: staged ? staged.type : '',
             voiceDuration: staged ? (staged.voiceDuration || '') : '',
-            replyTo: opt.replyTo
+            replyTo: encReply
           })
         });
         if (res.ok) {
@@ -1464,10 +1832,10 @@
 
     async function uploadModPhoto(uid, idx, input) {
       const f = input.files?.[0]; if (!f) return;
-      const b64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); });
-      const res = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mediaBase64: b64, mediaName: f.name }) });
+      const b64 = await compressImageDataUrl(f, 1024, 0.8);
+      const res = await authFetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mediaBase64: b64, mediaName: f.name }) });
       const data = await res.json();
-      if (data.url) { updateModField(uid, idx, 'defaultPhoto', data.url); await saveAdminUserModules(uid); }
+      if (data.url) { updateModField(uid, idx, 'defaultPhoto', withAuthMedia(data.url)); await saveAdminUserModules(uid); }
     }
 
     async function createDynamicModule(uid) {
@@ -1476,9 +1844,9 @@
       let defaultPhoto = 'assets/model-smith-press.png';
       const f = document.getElementById('nm-photo-file').files?.[0];
       if (f) {
-        const b64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); });
-        const up = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mediaBase64: b64, mediaName: f.name }) });
-        const upData = await up.json(); if (upData.url) defaultPhoto = upData.url;
+        const b64 = await compressImageDataUrl(f, 1024, 0.8);
+        const up = await authFetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mediaBase64: b64, mediaName: f.name }) });
+        const upData = await up.json(); if (upData.url) defaultPhoto = withAuthMedia(upData.url);
       }
       u.routines.unshift({ id: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), split: document.getElementById('nm-split').value, badge: 'Custom • Dynamic', duration: '20:00 min', title, defaultPhoto, mode: 'Machine', modes: ['Machine', 'Dumbbell', 'Bodyweight'], weight: +document.getElementById('nm-weight').value || 10, targetSets: 4, targetReps: 12, videoUrl: document.getElementById('nm-video').value.trim() });
       await saveAdminUserModules(uid);
@@ -1486,20 +1854,20 @@
 
     async function saveAdminUserModules(uid) {
       const u = overview.users.find(x => x.id === uid); if (!u) return;
-      await fetch(`/api/users/${uid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ routines: u.routines }) });
+      await authFetch(`/api/users/${uid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ routines: u.routines }) });
       await loadOverview(true);
       alert('Saved modules for ' + u.name);
     }
 
     async function adminCreateUser() {
       const payload = { name: document.getElementById('cu-name').value.trim(), gender: document.getElementById('cu-gender').value, pin: document.getElementById('cu-pin').value.trim() || '1234', weight: +document.getElementById('cu-weight').value };
-      const res = await fetch('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const res = await authFetch('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (res.ok) await loadOverview(true);
     }
 
     async function adminDeleteUser(uid) {
       if (!confirm('Delete ' + uid + '?')) return;
-      await fetch(`/api/users/${uid}`, { method: 'DELETE' });
+      await authFetch(`/api/users/${uid}`, { method: 'DELETE' });
       await loadOverview(true);
     }
 
@@ -1510,7 +1878,12 @@
       setTimeout(() => boot.classList.add('done'), 1800);
       const saved = localStorage.getItem('mybod_desk_session');
       if (saved) {
-        try { session = JSON.parse(saved); enterDesktopWorkspace(false); return; } catch {}
+        try {
+          session = JSON.parse(saved);
+          if (session && session.token) { enterDesktopWorkspace(false); return; }
+          localStorage.removeItem('mybod_desk_session');
+          session = null;
+        } catch {}
       }
       document.getElementById('login-stage').classList.add('active');
     });

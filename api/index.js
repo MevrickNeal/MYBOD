@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
+const crypto = require('crypto');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ADMIN_HTML_PATH = path.join(ROOT_DIR, 'server', 'public', 'admin.html');
@@ -14,6 +15,69 @@ const TMP_UPLOADS_DIR = '/tmp/mybod_uploads';
 
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const BLOB_TOKEN = process.env.BLOB_READ_WRITE_TOKEN || '';
+const AUTH_SECRET = process.env.SESSION_SECRET || KV_TOKEN || BLOB_TOKEN || 'mybod_dev_secret_key';
+
+function signToken(payload) {
+  const data = { ...payload, exp: Date.now() + 7 * 24 * 3600 * 1000 };
+  const b64 = Buffer.from(JSON.stringify(data)).toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(b64).digest('base64url');
+  return `${b64}.${sig}`;
+}
+
+function verifyToken(req, queryToken) {
+  try {
+    const hdr = req.headers.authorization || '';
+    const raw = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : String(queryToken || '').trim();
+    if (!raw || !raw.includes('.')) return null;
+    const [b64, sig] = raw.split('.');
+    const expected = crypto.createHmac('sha256', AUTH_SECRET).update(b64).digest('base64url');
+    if (sig !== expected) return null;
+    const data = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'));
+    if (!data.exp || data.exp < Date.now()) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeUserForClient(u, includePin = false) {
+  if (!u) return null;
+  const copy = { ...u };
+  if (!includePin) delete copy.pin;
+  return copy;
+}
+
+async function saveMediaFile(db, fileName, buf, contentType) {
+  if (BLOB_TOKEN) {
+    try {
+      const resp = await fetch(`https://blob.vercel-storage.com/${encodeURIComponent('mybod/' + fileName)}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${BLOB_TOKEN}`,
+          'x-api-version': '7',
+          'x-content-type': contentType || 'application/octet-stream',
+          'x-add-random-suffix': '0'
+        },
+        body: buf
+      });
+      if (resp.ok) {
+        const resData = await resp.json();
+        if (!db.blobMap) db.blobMap = {};
+        db.blobMap[fileName] = resData.url;
+        return `/uploads/${fileName}`;
+      }
+    } catch {}
+  }
+  const cleanB64 = buf.toString('base64');
+  if (KV_URL && KV_TOKEN) {
+    await kvSet(`mybod_media:${fileName}`, cleanB64);
+  } else {
+    if (!fs.existsSync(TMP_UPLOADS_DIR)) fs.mkdirSync(TMP_UPLOADS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(TMP_UPLOADS_DIR, fileName), buf);
+  }
+  return `/uploads/${fileName}`;
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -451,7 +515,7 @@ function sendJSON(res, code, data) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
   });
   res.end(JSON.stringify(data));
 }
@@ -472,22 +536,47 @@ module.exports = async (req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
     });
     return res.end();
   }
 
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
+  const auth = verifyToken(req, parsedUrl.query.token);
 
   try {
-    if (pathname === '/admin' || pathname === '/admin/') {
-      res.writeHead(200, { 'Content-Type': MIME['.html'] });
-      return res.end(fs.readFileSync(ADMIN_HTML_PATH, 'utf8'));
+    if (pathname === '/api/health') {
+      return sendJSON(res, 200, {
+        ok: true,
+        kvConfigured: Boolean(KV_URL && KV_TOKEN),
+        blobConfigured: Boolean(BLOB_TOKEN),
+        time: new Date().toISOString()
+      });
     }
 
-    if (pathname === '/api/health') {
-      return sendJSON(res, 200, { ok: true, kvConfigured: Boolean(KV_URL && KV_TOKEN), time: new Date().toISOString() });
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      const db = await readDB();
+      const body = await parseBody(req);
+      const idOrName = String(body.identity || '').trim().toLowerCase();
+      const pin = String(body.pin || body.password || '').trim();
+      if (idOrName === 'adminlian') {
+        if (pin !== 'admin123') return sendJSON(res, 401, { error: 'Invalid admin password' });
+        const token = signToken({ userId: 'adminlian', isAdmin: true });
+        return sendJSON(res, 200, { token, isAdmin: true, role: 'admin', appConfig: db.appConfig });
+      }
+      const user = Object.values(db.users).find(
+        u => u.id.toLowerCase() === idOrName || u.profile.name.toLowerCase() === idOrName
+      );
+      if (!user) return sendJSON(res, 404, { error: 'User identity not found' });
+      if (user.pin && pin !== user.pin) return sendJSON(res, 401, { error: 'Invalid password' });
+      const token = signToken({ userId: user.id, isAdmin: false });
+      return sendJSON(res, 200, { token, isAdmin: false, user: sanitizeUserForClient(user), appConfig: db.appConfig });
+    }
+
+    // All routes below require authenticated session token
+    if (!auth) {
+      return sendJSON(res, 401, { error: 'Authentication required' });
     }
 
     if (pathname === '/api/config' && req.method === 'GET') {
@@ -496,6 +585,7 @@ module.exports = async (req, res) => {
     }
 
     if (pathname === '/api/config' && req.method === 'PUT') {
+      if (!auth.isAdmin) return sendJSON(res, 403, { error: 'Admin only' });
       const db = await readDB();
       const body = await parseBody(req);
       db.appConfig = { ...db.appConfig, ...body };
@@ -503,27 +593,14 @@ module.exports = async (req, res) => {
       return sendJSON(res, 200, db.appConfig);
     }
 
-    if (pathname === '/api/auth/login' && req.method === 'POST') {
-      const db = await readDB();
-      const body = await parseBody(req);
-      const idOrName = String(body.identity || '').trim().toLowerCase();
-      const pin = String(body.pin || body.password || '').trim();
-      if (idOrName === 'admin') {
-        if (pin !== 'admin321') return sendJSON(res, 401, { error: 'Invalid admin password' });
-        return sendJSON(res, 200, { isAdmin: true, role: 'admin', appConfig: db.appConfig });
-      }
-      const user = Object.values(db.users).find(
-        u => u.id.toLowerCase() === idOrName || u.profile.name.toLowerCase() === idOrName
-      );
-      if (!user) return sendJSON(res, 404, { error: 'User identity not found' });
-      if (user.pin && pin !== user.pin) return sendJSON(res, 401, { error: 'Invalid PIN' });
-      return sendJSON(res, 200, { isAdmin: false, user, appConfig: db.appConfig });
-    }
-
     if (pathname === '/api/overview' && req.method === 'GET') {
       const db = await readDB();
       const today = todayISO();
-      const users = Object.values(db.users).map(u => {
+      const targetUsers = auth.isAdmin
+        ? Object.values(db.users)
+        : Object.values(db.users).filter(u => u.id === auth.userId);
+      const peers = Object.values(db.users).map(u => ({ id: u.id, name: u.profile.name, gender: u.gender }));
+      const users = targetUsers.map(u => {
         const dlogs = u.dailyLogs || {};
         const todayLog = dlogs[today] || {};
         const recent7 = [];
@@ -582,7 +659,7 @@ module.exports = async (req, res) => {
           updatedAt: u.updatedAt
         };
       });
-      return sendJSON(res, 200, { users, appConfig: db.appConfig });
+      return sendJSON(res, 200, { users, peers, appConfig: db.appConfig });
     }
 
     if (pathname === '/api/couple-plan' && req.method === 'POST') {
@@ -606,21 +683,20 @@ module.exports = async (req, res) => {
     }
 
     if (pathname === '/api/upload' && req.method === 'POST') {
+      const db = await readDB();
       const body = await parseBody(req);
       if (!body.mediaBase64) return sendJSON(res, 400, { error: 'mediaBase64 required' });
       const cleanB64 = String(body.mediaBase64).replace(/^data:[^;]+;base64,/, '');
       const safeName = String(body.mediaName || 'custom.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
       const fileName = `${Date.now()}_${safeName}`;
-      if (KV_URL && KV_TOKEN) {
-        await kvSet(`mybod_media:${fileName}`, cleanB64);
-      } else {
-        if (!fs.existsSync(TMP_UPLOADS_DIR)) fs.mkdirSync(TMP_UPLOADS_DIR, { recursive: true });
-        fs.writeFileSync(path.join(TMP_UPLOADS_DIR, fileName), Buffer.from(cleanB64, 'base64'));
-      }
-      return sendJSON(res, 201, { url: `/uploads/${fileName}` });
+      const ext = path.extname(fileName).toLowerCase();
+      const urlOut = await saveMediaFile(db, fileName, Buffer.from(cleanB64, 'base64'), MIME[ext] || 'application/octet-stream');
+      await writeDB(db);
+      return sendJSON(res, 201, { url: urlOut });
     }
 
     if (pathname === '/api/users' && req.method === 'GET') {
+      if (!auth.isAdmin) return sendJSON(res, 403, { error: 'Admin only' });
       const db = await readDB();
       const today = todayISO();
       const list = Object.values(db.users).map(u => {
@@ -637,6 +713,7 @@ module.exports = async (req, res) => {
     }
 
     if (pathname === '/api/users' && req.method === 'POST') {
+      if (!auth.isAdmin) return sendJSON(res, 403, { error: 'Admin only' });
       const db = await readDB();
       const body = await parseBody(req);
       const name = String(body.name || '').trim();
@@ -678,6 +755,9 @@ module.exports = async (req, res) => {
       const db = await readDB();
       const userId = (parsedUrl.query.userId || '').toLowerCase();
       const peerId = (parsedUrl.query.peerId || '').toLowerCase();
+      if (!auth.isAdmin && userId !== auth.userId) {
+        return sendJSON(res, 403, { error: 'Forbidden' });
+      }
       const q = (parsedUrl.query.q || '').trim().toLowerCase();
       const markRead = parsedUrl.query.markRead === '1';
 
@@ -742,6 +822,9 @@ module.exports = async (req, res) => {
       const body = await parseBody(req);
       const senderId = String(body.senderId || '').trim().toLowerCase();
       const receiverId = String(body.receiverId || '').trim().toLowerCase();
+      if (!auth.isAdmin && senderId !== auth.userId) {
+        return sendJSON(res, 403, { error: 'Forbidden' });
+      }
       const text = String(body.text || '').trim();
       if (!senderId || !receiverId) return sendJSON(res, 400, { error: 'senderId and receiverId are required' });
 
@@ -754,19 +837,16 @@ module.exports = async (req, res) => {
         const fallbackName = mediaType === 'video' ? 'clip.mp4' : (mediaType === 'voice' ? 'voice.webm' : (mediaType === 'file' ? 'document.pdf' : 'photo.jpg'));
         const safeName = (mediaName || fallbackName).replace(/[^a-zA-Z0-9._-]/g, '_');
         const fileName = `${Date.now()}_${safeName}`;
-        if (KV_URL && KV_TOKEN) {
-          await kvSet(`mybod_media:${fileName}`, cleanB64);
-        } else {
-          if (!fs.existsSync(TMP_UPLOADS_DIR)) fs.mkdirSync(TMP_UPLOADS_DIR, { recursive: true });
-          fs.writeFileSync(path.join(TMP_UPLOADS_DIR, fileName), Buffer.from(cleanB64, 'base64'));
-        }
-        mediaUrl = `/uploads/${fileName}`;
+        const ext = path.extname(fileName).toLowerCase();
+        const ctype = body.encrypted ? 'application/octet-stream' : (MIME[ext] || 'application/octet-stream');
+        mediaUrl = await saveMediaFile(db, fileName, Buffer.from(cleanB64, 'base64'), ctype);
       }
       const msg = {
         id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         senderId,
         receiverId,
         category: body.category || 'chat',
+        encrypted: Boolean(body.encrypted),
         text,
         mediaType,
         mediaUrl,
@@ -791,16 +871,23 @@ module.exports = async (req, res) => {
       const db = await readDB();
       const msg = (db.messages || []).find(m => m.id === msgId);
       if (!msg) return sendJSON(res, 404, { error: 'Message not found' });
+      if (!auth.isAdmin && msg.senderId !== auth.userId && msg.receiverId !== auth.userId) {
+        return sendJSON(res, 403, { error: 'Forbidden' });
+      }
 
       if (req.method === 'PUT') {
         const body = await parseBody(req);
         if (body.text !== undefined) {
+          if (!auth.isAdmin && msg.senderId !== auth.userId) {
+            return sendJSON(res, 403, { error: 'Only sender can edit message' });
+          }
           msg.text = String(body.text).trim();
+          if (body.encrypted !== undefined) msg.encrypted = Boolean(body.encrypted);
           msg.edited = true;
         }
         if (body.emoji && body.userId) {
+          const uid = auth.isAdmin ? String(body.userId).toLowerCase() : auth.userId;
           if (!msg.reactions) msg.reactions = {};
-          const uid = String(body.userId).toLowerCase();
           const list = msg.reactions[body.emoji] || [];
           const idx = list.indexOf(uid);
           if (idx >= 0) list.splice(idx, 1);
@@ -813,6 +900,9 @@ module.exports = async (req, res) => {
       }
 
       if (req.method === 'DELETE') {
+        if (!auth.isAdmin && msg.senderId !== auth.userId) {
+          return sendJSON(res, 403, { error: 'Only sender can delete message' });
+        }
         db.messages = (db.messages || []).filter(m => m.id !== msgId);
         await writeDB(db);
         return sendJSON(res, 200, { ok: true });
@@ -822,6 +912,15 @@ module.exports = async (req, res) => {
     if (pathname.startsWith('/uploads/')) {
       const fname = path.basename(pathname);
       const ext = path.extname(fname).toLowerCase();
+      const db = await readDB();
+      if (db.blobMap && db.blobMap[fname] && BLOB_TOKEN) {
+        const bRes = await fetch(db.blobMap[fname], { headers: { Authorization: `Bearer ${BLOB_TOKEN}` } });
+        if (bRes.ok) {
+          const ab = await bRes.arrayBuffer();
+          res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Access-Control-Allow-Origin': '*' });
+          return res.end(Buffer.from(ab));
+        }
+      }
       if (KV_URL && KV_TOKEN) {
         const b64 = await kvGet(`mybod_media:${fname}`);
         if (b64) {
@@ -840,24 +939,28 @@ module.exports = async (req, res) => {
     if (userMatch) {
       const userId = userMatch[1].toLowerCase();
       const isSync = Boolean(userMatch[2]);
+      if (!auth.isAdmin && auth.userId !== userId) {
+        return sendJSON(res, 403, { error: 'Forbidden' });
+      }
       const db = await readDB();
       const user = db.users[userId];
       if (!user) return sendJSON(res, 404, { error: 'User not found' });
 
-      if (req.method === 'GET' && !isSync) return sendJSON(res, 200, { user, appConfig: db.appConfig });
+      if (req.method === 'GET' && !isSync) return sendJSON(res, 200, { user: sanitizeUserForClient(user, auth.isAdmin), appConfig: db.appConfig });
       if (req.method === 'PUT' && !isSync) {
         const body = await parseBody(req);
-        if (body.pin !== undefined) user.pin = String(body.pin);
-        if (body.gender !== undefined) user.gender = body.gender;
+        if (body.pin !== undefined && auth.isAdmin) user.pin = String(body.pin);
+        if (body.gender !== undefined && auth.isAdmin) user.gender = body.gender;
         if (body.profile) user.profile = { ...user.profile, ...body.profile };
         if (body.measurements) user.measurements = { ...user.measurements, ...body.measurements };
         if (Array.isArray(body.routines)) user.routines = body.routines;
         if (Array.isArray(body.schedule)) user.schedule = body.schedule;
         user.updatedAt = new Date().toISOString();
         await writeDB(db);
-        return sendJSON(res, 200, { user });
+        return sendJSON(res, 200, { user: sanitizeUserForClient(user, auth.isAdmin) });
       }
       if (req.method === 'DELETE' && !isSync) {
+        if (!auth.isAdmin) return sendJSON(res, 403, { error: 'Admin only' });
         delete db.users[userId];
         await writeDB(db);
         return sendJSON(res, 200, { ok: true });
@@ -872,7 +975,7 @@ module.exports = async (req, res) => {
         if (Array.isArray(body.routines)) user.routines = body.routines;
         user.updatedAt = new Date().toISOString();
         await writeDB(db);
-        return sendJSON(res, 200, { ok: true, user });
+        return sendJSON(res, 200, { ok: true, user: sanitizeUserForClient(user, auth.isAdmin) });
       }
     }
 

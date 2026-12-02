@@ -3643,16 +3643,146 @@ function wipeAllData() {
 const API_BASE = window.location.origin.startsWith('http') ? window.location.origin : 'https://mybod.vercel.app';
 let _syncTimer = null;
 
+function mobAuthHeaders(extra = {}) {
+  const tok = localStorage.getItem('mybod_token') || '';
+  const h = { ...extra };
+  if (tok) h['Authorization'] = 'Bearer ' + tok;
+  return h;
+}
+
+function mobAuthMediaUrl(url) {
+  if (!url) return '';
+  const full = url.startsWith('http') ? url : `${API_BASE}${url}`;
+  const tok = localStorage.getItem('mybod_token') || '';
+  if (url.includes('/uploads/') && tok) {
+    const sep = full.includes('?') ? '&' : '?';
+    return `${full}${sep}token=${encodeURIComponent(tok)}`;
+  }
+  return full;
+}
+
+// ── CLIENT-SIDE AES-GCM-256 E2EE + IMAGE COMPRESSION (COMPATIBLE WITH DESKTOP) ──
+const MOB_E2EE_DEFAULT_SECRET = 'MYBOD-AES256-COUPLE-VAULT-V1';
+const _mobE2eeBlobCache = new Map();
+
+function mobGetE2eePass() {
+  return localStorage.getItem('mybod_e2ee_passphrase') || MOB_E2EE_DEFAULT_SECRET;
+}
+
+async function mobDeriveE2eeKey() {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mobGetE2eePass()));
+  return crypto.subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+function mobU8ToB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function mobB64ToU8(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function mobE2eeEncryptText(plain) {
+  if (!plain || !window.crypto || !crypto.subtle) return plain || '';
+  const key = await mobDeriveE2eeKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plain)));
+  const packed = new Uint8Array(12 + ct.length);
+  packed.set(iv, 0); packed.set(ct, 12);
+  return 'e2e1:' + mobU8ToB64(packed);
+}
+
+async function mobE2eeDecryptText(val) {
+  if (!val || typeof val !== 'string' || !val.startsWith('e2e1:')) return val || '';
+  if (!window.crypto || !crypto.subtle) return '[Encrypted]';
+  try {
+    const packed = mobB64ToU8(val.slice(5));
+    const key = await mobDeriveE2eeKey();
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: packed.slice(0, 12) }, key, packed.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch {
+    return '🔒 Encrypted message';
+  }
+}
+
+async function mobE2eeEncryptDataUrl(dataUrl) {
+  if (!dataUrl || !window.crypto || !crypto.subtle) return dataUrl;
+  const clean = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+  const rawBytes = mobB64ToU8(clean);
+  const key = await mobDeriveE2eeKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, rawBytes));
+  const packed = new Uint8Array(12 + ct.length);
+  packed.set(iv, 0); packed.set(ct, 12);
+  return 'data:application/octet-stream;base64,' + mobU8ToB64(packed);
+}
+
+async function mobE2eeResolveMedia(m) {
+  const raw = m.localPreview || m.mediaUrl || '';
+  if (!raw) return '';
+  if (!m.encrypted || raw.startsWith('data:image/') || raw.startsWith('data:video/') || raw.startsWith('data:audio/') || raw.startsWith('blob:')) {
+    return raw.startsWith('data:') || raw.startsWith('blob:') ? raw : mobAuthMediaUrl(raw);
+  }
+  if (_mobE2eeBlobCache.has(m.id)) return _mobE2eeBlobCache.get(m.id);
+  try {
+    const res = await fetch(mobAuthMediaUrl(raw));
+    if (!res.ok) return '';
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.length <= 12) return '';
+    const key = await mobDeriveE2eeKey();
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+    const mime = m.mediaType === 'image' ? 'image/jpeg'
+      : (m.mediaType === 'video' ? 'video/mp4'
+      : (m.mediaType === 'voice' ? 'audio/webm' : 'application/pdf'));
+    const u = URL.createObjectURL(new Blob([pt], { type: mime }));
+    _mobE2eeBlobCache.set(m.id, u);
+    return u;
+  } catch { return ''; }
+}
+
+function mobCompressImage(file, maxDim = 1280, quality = 0.78) {
+  return new Promise(resolve => {
+    const rd = new FileReader();
+    rd.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+          else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+        }
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(cv.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(rd.result);
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  });
+}
+
+function mobEscHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 const _origSaveState = saveState;
 saveState = function () {
   _origSaveState();
   const uid = localStorage.getItem('mybod_user_id');
-  if (!uid) return;
+  const tok = localStorage.getItem('mybod_token');
+  if (!uid || !tok) return;
   clearTimeout(_syncTimer);
   _syncTimer = setTimeout(() => {
     fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}/sync`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: mobAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         profile: state.profile,
         measurements: state.measurements,
@@ -3703,12 +3833,13 @@ async function submitMobileLogin() {
       body: JSON.stringify({ identity, pin })
     });
     const data = await res.json();
-    if (!res.ok || !data.user) {
+    if (!res.ok || !data.user || !data.token) {
       errEl.textContent = data.error || 'Login failed';
       errEl.style.display = 'block';
       return;
     }
     const u = data.user;
+    localStorage.setItem('mybod_token', data.token);
     localStorage.setItem('mybod_user_id', u.id);
     state.profile = { ...state.profile, ...u.profile };
     state.measurements = { ...state.measurements, ...u.measurements };
@@ -3732,6 +3863,7 @@ async function submitMobileLogin() {
 
 function logoutMobileUser() {
   localStorage.removeItem('mybod_user_id');
+  localStorage.removeItem('mybod_token');
   document.body.classList.remove('theme-momo');
   goScreen('login-screen');
   showToast('Logged out');
@@ -3744,6 +3876,7 @@ let _mobReplyTo = null;
 let _mobRecorder = null;
 let _mobRecChunks = [];
 let _mobRecStart = 0;
+let _lastMobDecMsgs = [];
 
 function setMobInbFilter(f, btn) {
   _mobInbFilter = f;
@@ -3768,7 +3901,7 @@ function closeInboxScreen() {
   goScreen('main-shell');
 }
 
-function stageInboxMedia(input) {
+async function stageInboxMedia(input) {
   const f = input.files?.[0];
   if (!f) return;
   document.getElementById('inb-att-pop').style.display = 'none';
@@ -3777,15 +3910,14 @@ function stageInboxMedia(input) {
   else if (f.type.startsWith('video/')) type = 'video';
   else if (f.type.startsWith('audio/')) type = 'voice';
   const size = f.size < 1048576 ? Math.round(f.size / 1024) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB';
-  const rd = new FileReader();
-  rd.onload = () => {
-    _stagedMedia = { base64: rd.result, name: f.name, type, size };
-    const bar = document.getElementById('inb-attach-bar');
-    const thumb = type === 'image' ? `<img src="${rd.result}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;">` : `<i class="fa-solid fa-${type === 'video' ? 'video' : 'file-lines'}"></i>`;
-    bar.innerHTML = `<div style="display:flex;align-items:center;gap:8px;">${thumb}<span>${f.name} (${size})</span></div><button style="border:none;background:transparent;font-weight:700;cursor:pointer;" onclick="clearStagedMedia()">✕</button>`;
-    bar.style.display = 'flex';
-  };
-  rd.readAsDataURL(f);
+  const dataUrl = type === 'image'
+    ? await mobCompressImage(f, 1280, 0.78)
+    : await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(f); });
+  _stagedMedia = { base64: dataUrl, name: f.name, type, size };
+  const bar = document.getElementById('inb-attach-bar');
+  const thumb = type === 'image' ? `<img src="${dataUrl}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;">` : `<i class="fa-solid fa-${type === 'video' ? 'video' : 'file-lines'}"></i>`;
+  bar.innerHTML = `<div style="display:flex;align-items:center;gap:8px;">${thumb}<span>${mobEscHtml(f.name)} (${size}) 🔒</span></div><button style="border:none;background:transparent;font-weight:700;cursor:pointer;" onclick="clearStagedMedia()">✕</button>`;
+  bar.style.display = 'flex';
 }
 
 function clearStagedMedia() {
@@ -3813,7 +3945,7 @@ async function toggleMobVoice() {
       rd.onload = () => {
         _stagedMedia = { base64: rd.result, name: `voice_${sec}s.webm`, type: 'voice', size: Math.round(blob.size/1024) + ' KB', voiceDuration: dur };
         const bar = document.getElementById('inb-attach-bar');
-        bar.innerHTML = `<span><i class="fa-solid fa-microphone"></i> Voice (${dur})</span><button style="border:none;background:transparent;font-weight:700;" onclick="clearStagedMedia()">✕</button>`;
+        bar.innerHTML = `<span><i class="fa-solid fa-microphone"></i> Voice (${dur}) 🔒</span><button style="border:none;background:transparent;font-weight:700;" onclick="clearStagedMedia()">✕</button>`;
         bar.style.display = 'flex';
       };
       rd.readAsDataURL(blob);
@@ -3845,18 +3977,26 @@ function cycleMobSpeed(id, btn) {
   btn.textContent = n + 'x';
 }
 
-function renderInboxBubbles(msgs, myId) {
+async function renderInboxBubbles(msgs, myId) {
   const box = document.getElementById('inb-thread');
   if (!box) return;
+  const decMsgs = await Promise.all(msgs.map(async m => ({
+    ...m,
+    _decText: await mobE2eeDecryptText(m.text),
+    _decReply: m.replyTo ? { ...m.replyTo, text: await mobE2eeDecryptText(m.replyTo.text) } : null,
+    _decUrl: await mobE2eeResolveMedia(m)
+  })));
   const q = (document.getElementById('inb-search-inp')?.value || '').trim().toLowerCase();
-  let filtered = msgs;
+  let filtered = decMsgs;
   if (_mobInbFilter === 'notifications') filtered = filtered.filter(m => m.category === 'notification');
   else if (_mobInbFilter === 'chats') filtered = filtered.filter(m => m.category !== 'notification');
-  if (q) filtered = filtered.filter(m => (m.text || '').toLowerCase().includes(q) || (m.mediaName || '').toLowerCase().includes(q));
+  if (q) filtered = filtered.filter(m => (m._decText || '').toLowerCase().includes(q) || (m.mediaName || '').toLowerCase().includes(q));
+  _lastMobDecMsgs = filtered;
 
-  box.innerHTML = filtered.length ? filtered.map(m => {
+  box.innerHTML = filtered.length ? filtered.map((m, idx) => {
     const isMe = m.senderId === myId;
-    const src = m.localPreview || (m.mediaUrl ? `${API_BASE}${m.mediaUrl}` : '');
+    const src = m._decUrl || '';
+    const dName = (m.mediaName || 'File').replace(/\.enc$/i, '');
     let media = '';
     if (src && m.mediaType === 'image') {
       media = `<img src="${src}" onclick="window.open('${src}','_blank')" style="max-width:210px;border-radius:12px;margin-top:6px;display:block;" />`;
@@ -3864,11 +4004,11 @@ function renderInboxBubbles(msgs, myId) {
       media = `<video src="${src}" controls playsinline style="max-width:210px;border-radius:12px;margin-top:6px;display:block;"></video>`;
     } else if (src && m.mediaType === 'voice') {
       const aid = 'maud_' + m.id;
-      media = `<div style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:6px 10px;border-radius:999px;margin-top:6px;"><audio id="${aid}" src="${src}"></audio><button onclick="toggleMobAudio('${aid}',this)" style="border:none;background:#171717;color:#DFF553;width:26px;height:26px;border-radius:50%;"><i class="fa-solid fa-play"></i></button><span style="font-size:11px;">${m.voiceDuration||'0:10'}</span><button onclick="cycleMobSpeed('${aid}',this)" style="border:1px solid #DDD;background:#FFF;border-radius:6px;font-size:10px;padding:2px 5px;">1x</button><a href="${src}" download="${m.mediaName||'voice.webm'}" style="color:#171717;"><i class="fa-solid fa-download"></i></a></div>`;
+      media = `<div style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:6px 10px;border-radius:999px;margin-top:6px;"><audio id="${aid}" src="${src}"></audio><button onclick="toggleMobAudio('${aid}',this)" style="border:none;background:#171717;color:#DFF553;width:26px;height:26px;border-radius:50%;"><i class="fa-solid fa-play"></i></button><span style="font-size:11px;">${m.voiceDuration||'0:10'}</span><button onclick="cycleMobSpeed('${aid}',this)" style="border:1px solid #DDD;background:#FFF;border-radius:6px;font-size:10px;padding:2px 5px;">1x</button><a href="${src}" download="${mobEscHtml(dName)}" style="color:#171717;"><i class="fa-solid fa-download"></i></a></div>`;
     } else if (src && m.mediaType === 'file') {
-      media = `<a href="${src}" target="_blank" download="${m.mediaName||'doc.pdf'}" style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:8px 10px;border-radius:10px;margin-top:6px;text-decoration:none;"><i class="fa-solid fa-file-pdf" style="color:#EF4444;font-size:18px;"></i><span style="font-size:12px;font-weight:600;">${m.mediaName||'Document'}</span><i class="fa-solid fa-download" style="margin-left:auto;"></i></a>`;
+      media = `<a href="${src}" target="_blank" download="${mobEscHtml(dName)}" style="display:flex;align-items:center;gap:8px;background:#FFF;color:#171717;padding:8px 10px;border-radius:10px;margin-top:6px;text-decoration:none;"><i class="fa-solid fa-file-pdf" style="color:#EF4444;font-size:18px;"></i><span style="font-size:12px;font-weight:600;">${mobEscHtml(dName)}</span><i class="fa-solid fa-download" style="margin-left:auto;"></i></a>`;
     }
-    const replyQuote = m.replyTo ? `<div style="font-size:11px;opacity:0.8;border-left:2px solid currentColor;padding-left:6px;margin-bottom:4px;">${m.replyTo.senderId}: ${(m.replyTo.text||'Media').slice(0,40)}</div>` : '';
+    const replyQuote = m._decReply ? `<div style="font-size:11px;opacity:0.8;border-left:2px solid currentColor;padding-left:6px;margin-bottom:4px;">${mobEscHtml(m._decReply.senderId)}: ${mobEscHtml((m._decReply.text||'Media').slice(0,40))}</div>` : '';
     const reacts = m.reactions && Object.keys(m.reactions).length
       ? `<div style="display:flex;gap:4px;margin-top:4px;">${Object.entries(m.reactions).map(([em, l]) => `<button onclick="mobReactMsg('${m.id}','${em}')" style="border:1px solid rgba(0,0,0,0.1);background:#FFF;color:#171717;border-radius:999px;font-size:10px;padding:1px 6px;">${em} ${l.length}</button>`).join('')}</div>`
       : '';
@@ -3877,39 +4017,44 @@ function renderInboxBubbles(msgs, myId) {
     return `
       <div class="inb-bubble ${isMe ? 'me' : 'peer'}">
         ${replyQuote}
-        ${m.text || ''}${media}${reacts}
+        ${mobEscHtml(m._decText || '')}${media}${reacts}
         <div class="inb-time" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <span style="display:flex;gap:6px;">
             <span onclick="mobReactMsg('${m.id}','❤️')" style="cursor:pointer;">❤️</span>
-            <span onclick="mobReply('${m.id}','${m.senderId}','${(m.text||'Media').replace(/'/g,'')}')" style="cursor:pointer;">↩</span>
-            ${isMe ? `<span onclick="mobEditMsg('${m.id}','${(m.text||'').replace(/'/g,'')}')" style="cursor:pointer;">✎</span><span onclick="mobDelMsg('${m.id}')" style="cursor:pointer;">✕</span>` : ''}
+            <span onclick="mobReplyIdx(${idx})" style="cursor:pointer;">↩</span>
+            ${isMe ? `<span onclick="mobEditMsgIdx(${idx})" style="cursor:pointer;">✎</span><span onclick="mobDelMsg('${m.id}')" style="cursor:pointer;">✕</span>` : ''}
           </span>
-          <span>${tm} ${m.edited ? '(edited)' : ''} ${tick}</span>
+          <span>${m.encrypted ? '🔒 ' : ''}${tm} ${m.edited ? '(edited)' : ''} ${tick}</span>
         </div>
       </div>`;
-  }).join('') : '<div style="text-align:center;color:#6E6E6A;font-size:13px;margin-top:40px;">No messages yet.</div>';
+  }).join('') : '<div style="text-align:center;color:#6E6E6A;font-size:13px;margin-top:40px;">No messages yet. End-to-end encrypted.</div>';
   box.scrollTop = box.scrollHeight;
 }
 
-function mobReply(id, senderId, text) {
-  _mobReplyTo = { id, senderId, text };
+function mobReplyIdx(idx) {
+  const m = _lastMobDecMsgs[idx];
+  if (!m) return;
+  _mobReplyTo = { id: m.id, senderId: m.senderId, text: m._decText || 'Media' };
   const bar = document.getElementById('inb-reply-bar');
   if (bar) {
-    bar.innerHTML = `<span>Replying to ${senderId}: ${text.slice(0, 40)}</span><button style="border:none;background:transparent;font-weight:700;" onclick="_mobReplyTo=null;document.getElementById('inb-reply-bar').style.display='none'">✕</button>`;
+    bar.innerHTML = `<span>Replying to ${mobEscHtml(m.senderId)}: ${mobEscHtml(_mobReplyTo.text.slice(0, 40))}</span><button style="border:none;background:transparent;font-weight:700;" onclick="_mobReplyTo=null;document.getElementById('inb-reply-bar').style.display='none'">✕</button>`;
     bar.style.display = 'flex';
   }
 }
 
 async function mobReactMsg(id, emoji) {
   const myId = localStorage.getItem('mybod_user_id') || 'lian';
-  await fetch(`${API_BASE}/api/messages/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji, userId: myId }) }).catch(() => {});
+  await fetch(`${API_BASE}/api/messages/${id}`, { method: 'PUT', headers: mobAuthHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ emoji, userId: myId }) }).catch(() => {});
   refreshMobileInbox();
 }
 
-async function mobEditMsg(id, cur) {
-  const nxt = prompt('Edit message:', cur);
+async function mobEditMsgIdx(idx) {
+  const m = _lastMobDecMsgs[idx];
+  if (!m) return;
+  const nxt = prompt('Edit message:', m._decText || '');
   if (nxt === null || !nxt.trim()) return;
-  await fetch(`${API_BASE}/api/messages/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: nxt.trim() }) }).catch(() => {});
+  const encText = await mobE2eeEncryptText(nxt.trim());
+  await fetch(`${API_BASE}/api/messages/${m.id}`, { method: 'PUT', headers: mobAuthHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ text: encText, encrypted: true }) }).catch(() => {});
   refreshMobileInbox();
 }
 
@@ -3919,7 +4064,7 @@ async function mobDelMsg(id) {
   const cacheKey = `mybod_inbox_${myId}_${peerId}`;
   const updated = JSON.parse(localStorage.getItem(cacheKey) || '[]').filter(m => m.id !== id);
   localStorage.setItem(cacheKey, JSON.stringify(updated));
-  await fetch(`${API_BASE}/api/messages/${id}`, { method: 'DELETE' }).catch(() => {});
+  await fetch(`${API_BASE}/api/messages/${id}`, { method: 'DELETE', headers: mobAuthHeaders() }).catch(() => {});
   refreshMobileInbox();
 }
 
@@ -3932,12 +4077,13 @@ async function refreshMobileInbox() {
   try {
     const [hRes, mRes] = await Promise.all([
       fetch(`${API_BASE}/api/health`),
-      fetch(`${API_BASE}/api/messages?userId=${encodeURIComponent(myId)}&peerId=${encodeURIComponent(peerId)}&markRead=1`)
+      fetch(`${API_BASE}/api/messages?userId=${encodeURIComponent(myId)}&peerId=${encodeURIComponent(peerId)}&markRead=1`, { headers: mobAuthHeaders() })
     ]);
+    if (mRes.status === 401) { logoutMobileUser(); return; }
     const hData = await hRes.json();
     const mData = await mRes.json();
     if (warnEl) warnEl.style.display = hData.kvConfigured ? 'none' : 'block';
-    if (statusEl) statusEl.textContent = hData.kvConfigured ? 'Cloud DB Synced • Read receipts' : 'Temp DB (Connect Upstash/KV)';
+    if (statusEl) statusEl.textContent = hData.kvConfigured ? 'E2E Encrypted • Cloud Synced' : 'Temp DB (Connect Upstash/KV)';
     const remoteMsgs = mData.messages || [];
     const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
     const byId = new Map();
@@ -3945,11 +4091,11 @@ async function refreshMobileInbox() {
     remoteMsgs.forEach(m => byId.set(m.id, m));
     const merged = Array.from(byId.values()).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
     localStorage.setItem(cacheKey, JSON.stringify(merged.slice(-100)));
-    renderInboxBubbles(merged, myId);
+    await renderInboxBubbles(merged, myId);
   } catch {
-    if (statusEl) statusEl.textContent = 'Offline Cache';
+    if (statusEl) statusEl.textContent = 'Offline Cache • E2EE';
     const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-    renderInboxBubbles(localMsgs, myId);
+    await renderInboxBubbles(localMsgs, myId);
   }
 }
 
@@ -3958,39 +4104,44 @@ async function sendMobileInboxMsg() {
   const peerId = myId === 'lian' ? 'momo' : 'lian';
   const cacheKey = `mybod_inbox_${myId}_${peerId}`;
   const inp = document.getElementById('inb-msg-input');
-  const text = (inp?.value || '').trim();
+  const plainText = (inp?.value || '').trim();
   const staged = _stagedMedia;
-  if (!text && !staged) return;
-
-  const optMsg = {
-    id: 'local_' + Date.now(), senderId: myId, receiverId: peerId, category: 'chat', text,
-    mediaType: staged ? staged.type : '', mediaName: staged ? staged.name : '',
-    mediaSize: staged ? staged.size : '', voiceDuration: staged ? (staged.voiceDuration || '') : '',
-    localPreview: staged ? staged.base64 : '', replyTo: _mobReplyTo, status: 'sending',
-    createdAt: new Date().toISOString()
-  };
-  const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-  localMsgs.push(optMsg);
-  localStorage.setItem(cacheKey, JSON.stringify(localMsgs.slice(-100)));
-  renderInboxBubbles(localMsgs, myId);
+  if (!plainText && !staged) return;
+  const replyCopy = _mobReplyTo ? { ..._mobReplyTo } : null;
 
   if (inp) inp.value = '';
   _mobReplyTo = null;
   const rb = document.getElementById('inb-reply-bar'); if (rb) rb.style.display = 'none';
   clearStagedMedia();
 
+  const encText = plainText ? await mobE2eeEncryptText(plainText) : '';
+  const encMedia = staged && staged.base64 ? await mobE2eeEncryptDataUrl(staged.base64) : '';
+  const encReply = replyCopy ? { ...replyCopy, text: await mobE2eeEncryptText(replyCopy.text) } : null;
+
+  const optMsg = {
+    id: 'local_' + Date.now(), senderId: myId, receiverId: peerId, category: 'chat', encrypted: true,
+    text: encText, mediaType: staged ? staged.type : '', mediaName: staged ? staged.name : '',
+    mediaSize: staged ? staged.size : '', voiceDuration: staged ? (staged.voiceDuration || '') : '',
+    localPreview: staged ? staged.base64 : '', replyTo: encReply, status: 'sending',
+    createdAt: new Date().toISOString()
+  };
+  const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+  localMsgs.push(optMsg);
+  localStorage.setItem(cacheKey, JSON.stringify(localMsgs.slice(-100)));
+  await renderInboxBubbles(localMsgs, myId);
+
   try {
     const res = await fetch(`${API_BASE}/api/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: mobAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
-        senderId: myId, receiverId: peerId, text,
-        mediaBase64: staged ? staged.base64 : '',
+        senderId: myId, receiverId: peerId, encrypted: true, text: encText,
+        mediaBase64: encMedia,
         mediaName: staged ? staged.name : '',
         mediaSize: staged ? staged.size : '',
         mediaType: staged ? staged.type : '',
         voiceDuration: staged ? (staged.voiceDuration || '') : '',
-        replyTo: optMsg.replyTo
+        replyTo: encReply
       })
     });
     if (res.ok) {
@@ -3998,7 +4149,7 @@ async function sendMobileInboxMsg() {
       const updated = localMsgs.filter(m => m.id !== optMsg.id);
       if (data.message) updated.push(data.message);
       localStorage.setItem(cacheKey, JSON.stringify(updated.slice(-100)));
-      renderInboxBubbles(updated, myId);
+      await renderInboxBubbles(updated, myId);
     }
   } catch {
     showToast('Saved locally — will sync when online');
@@ -4010,19 +4161,24 @@ window.addEventListener('DOMContentLoaded', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
   const uid = localStorage.getItem('mybod_user_id');
+  const tok = localStorage.getItem('mybod_token');
   document.body.classList.toggle('theme-momo', uid === 'momo');
   const boot = document.getElementById('boot-intro');
   if (boot) {
     setTimeout(() => boot.classList.add('white-phase'), 720);
     setTimeout(() => boot.classList.add('done'), 1850);
   }
-  if (!uid) {
+  if (!uid || !tok) {
+    localStorage.removeItem('mybod_user_id');
     goScreen('login-screen');
   } else {
     goScreen('main-shell');
     renderActiveTab();
-    fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}`)
-      .then(r => r.ok ? r.json() : null)
+    fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}`, { headers: mobAuthHeaders() })
+      .then(r => {
+        if (r.status === 401) { logoutMobileUser(); return null; }
+        return r.ok ? r.json() : null;
+      })
       .then(data => {
         if (!data || !data.user) return;
         const u = data.user;
