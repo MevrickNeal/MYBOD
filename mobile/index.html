@@ -209,6 +209,48 @@
     </section>
 
     <!-- =========================================================
+         4B. FULL-SCREEN ATHLETE INBOX (TEXT, PHOTO & VIDEO)
+         ========================================================= -->
+    <section id="inbox-screen" class="screen">
+      <div class="inb-shell">
+        <div class="inb-header">
+          <button class="ex-nav-icon" onclick="closeInboxScreen()" aria-label="Back">
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <div class="inb-peer-info">
+            <img id="inb-peer-avatar" src="assets/AppLogo.jpeg" alt="Peer" class="inb-peer-avatar" />
+            <div>
+              <div id="inb-peer-name" style="font-size:15px;font-weight:700;">Momo</div>
+              <div id="inb-peer-status" style="font-size:11px;color:#6E6E6A;">Checking sync...</div>
+            </div>
+          </div>
+          <button class="ex-nav-icon" onclick="refreshMobileInbox()" title="Refresh">
+            <i class="fa-solid fa-rotate"></i>
+          </button>
+        </div>
+        <div id="inb-kv-warn" style="display:none;background:#FEF3C7;color:#92400E;font-size:11px;padding:7px 14px;border-bottom:1px solid #FDE68A;">
+          Serverless temp DB active — connect Upstash Redis / Vercel KV for cross-device history.
+        </div>
+        <div class="inb-thread" id="inb-thread"></div>
+        <div id="inb-attach-bar" class="inb-attach-bar" style="display:none;"></div>
+        <div class="inb-composer">
+          <label class="inb-tool-btn" title="Send Photo">
+            <i class="fa-regular fa-image"></i>
+            <input type="file" id="inb-photo-inp" accept="image/*" style="display:none;" onchange="stageInboxMedia(this,'image')" />
+          </label>
+          <label class="inb-tool-btn" title="Send Video">
+            <i class="fa-solid fa-video"></i>
+            <input type="file" id="inb-video-inp" accept="video/*" style="display:none;" onchange="stageInboxMedia(this,'video')" />
+          </label>
+          <input id="inb-msg-input" class="inb-input" type="text" placeholder="Message..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendMobileInboxMsg();}" />
+          <button class="inb-send-btn" onclick="sendMobileInboxMsg()" aria-label="Send">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
          5. BOTTOM SHEET (Settings, Card Images, Exercise Config, Records, AI Coach)
          ========================================================= -->
     <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheet(event)">

@@ -851,7 +851,8 @@ function renderHomeTab(area) {
   const log = getTodayLog();
   const m = state.measurements;
   const p = state.profile;
-  const avatarImg = state.cardImages.all || (state.photos[0] && state.photos[0].dataUrl) || 'Your%20Body%2C%20Your%20Standard_SPLASHSCREEN.png';
+  const avatarImg = state.cardImages.all || (state.photos[0] && state.photos[0].dataUrl) || 'assets/model-bicep-curls.jpg';
+  const heroPortrait = 'assets/model-lat-pulldown.jpg';
   const waterL = (log.waterMl / 1000).toFixed(1);
   const waterTargetL = (p.dailyWaterTargetMl / 1000).toFixed(1);
   const waterPct = Math.min(100, Math.round((log.waterMl / Math.max(1, p.dailyWaterTargetMl)) * 100));
@@ -897,7 +898,10 @@ function renderHomeTab(area) {
         <span class="home-brand-sub">PERSONAL ATHLETE</span>
       </div>
       <div class="home-header-right">
-        <button class="home-bell-btn" onclick="openSheet('coach')" title="AI Coach & Alerts">
+        <button class="home-bell-btn" onclick="openInboxScreen()" title="Athlete Inbox">
+          <i class="fa-regular fa-comment-dots"></i>
+        </button>
+        <button class="home-bell-btn" onclick="openSheet('coach')" title="Coach & Alerts">
           <i class="fa-regular fa-bell"></i>
           <span class="home-bell-dot"></span>
         </button>
@@ -917,7 +921,7 @@ function renderHomeTab(area) {
         </button>
       </div>
       <div class="home-hero-portrait-wrap">
-        <img class="home-hero-portrait" src="${avatarImg}" alt="${p.name}" />
+        <img class="home-hero-portrait" src="${heroPortrait}" alt="${p.name}" />
       </div>
     </div>
 
@@ -1120,7 +1124,7 @@ function renderSettingsTab(area) {
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
 
-    <div class="mybod-row" onclick="openSheet('inbox')">
+    <div class="mybod-row" onclick="openInboxScreen()">
       <div class="mybod-row-icon"><i class="fa-solid fa-comments"></i></div>
       <div class="mybod-row-body">
         <div class="mybod-row-title">Athlete Inbox</div>
@@ -3004,7 +3008,7 @@ function openSheet(type) {
         <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
       </div>
 
-      <div class="mybod-row" onclick="openSheet('inbox')">
+      <div class="mybod-row" onclick="openInboxScreen()">
       <div class="mybod-row-icon"><i class="fa-solid fa-comments"></i></div>
       <div class="mybod-row-body">
         <div class="mybod-row-title">Athlete Inbox</div>
@@ -3731,46 +3735,143 @@ function logoutMobileUser() {
   showToast('Logged out');
 }
 
-async function loadMobileInbox(myId, peerId) {
-  const box = document.getElementById('mob-inb-list');
-  if (!box) return;
-  try {
-    const res = await fetch(`${API_BASE}/api/messages?userId=${encodeURIComponent(myId)}&peerId=${encodeURIComponent(peerId)}`);
-    const data = await res.json();
-    const msgs = data.messages || [];
-    box.innerHTML = msgs.length ? msgs.map(m => {
-      const isMe = m.senderId === myId;
-      const media = m.mediaUrl
-        ? (m.mediaType === 'video'
-            ? `<video src="${API_BASE}${m.mediaUrl}" controls style="max-width:190px;border-radius:10px;margin-top:5px;"></video>`
-            : `<img src="${API_BASE}${m.mediaUrl}" style="max-width:190px;border-radius:10px;margin-top:5px;" />`)
-        : '';
-      return `<div style="align-self:${isMe?'flex-end':'flex-start'};max-width:82%;background:${isMe?'#171717':'#FFF'};color:${isMe?'#FFF':'#171717'};padding:8px 11px;border-radius:14px;font-size:13px;">${m.text||''}${media}</div>`;
-    }).join('') : '<div style="font-size:12px;color:#6E6E6A;">No messages yet.</div>';
-    box.scrollTop = box.scrollHeight;
-  } catch { box.textContent = 'Offline'; }
+let _inbPoll = null;
+let _stagedMedia = null;
+
+function openInboxScreen() {
+  const myId = localStorage.getItem('mybod_user_id') || 'lian';
+  const peerId = myId === 'lian' ? 'momo' : 'lian';
+  document.getElementById('inb-peer-name').textContent = peerId === 'momo' ? 'Momo' : 'Lian';
+  goScreen('inbox-screen');
+  refreshMobileInbox();
+  clearInterval(_inbPoll);
+  _inbPoll = setInterval(refreshMobileInbox, 3500);
 }
 
-async function sendMobileInbox(myId, peerId) {
-  const txtEl = document.getElementById('mob-inb-txt');
-  const fileEl = document.getElementById('mob-inb-file');
-  const text = (txtEl?.value || '').trim();
-  const file = fileEl?.files?.[0];
-  if (!text && !file) return;
-  let mediaBase64 = '', mediaName = '', mediaType = '';
-  if (file) {
-    mediaName = file.name;
-    mediaType = file.type.startsWith('video/') ? 'video' : 'image';
-    mediaBase64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(file); });
+function closeInboxScreen() {
+  clearInterval(_inbPoll);
+  _inbPoll = null;
+  goScreen('main-shell');
+}
+
+function stageInboxMedia(input, type) {
+  const f = input.files?.[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    _stagedMedia = { base64: rd.result, name: f.name, type };
+    const bar = document.getElementById('inb-attach-bar');
+    bar.innerHTML = `<span><i class="fa-solid fa-${type === 'video' ? 'video' : 'image'}"></i> ${f.name}</span><button style="border:none;background:transparent;font-weight:700;cursor:pointer;" onclick="clearStagedMedia()">✕</button>`;
+    bar.style.display = 'flex';
+  };
+  rd.readAsDataURL(f);
+}
+
+function clearStagedMedia() {
+  _stagedMedia = null;
+  const bar = document.getElementById('inb-attach-bar');
+  if (bar) bar.style.display = 'none';
+  const p = document.getElementById('inb-photo-inp'); if (p) p.value = '';
+  const v = document.getElementById('inb-video-inp'); if (v) v.value = '';
+}
+
+function renderInboxBubbles(msgs, myId) {
+  const box = document.getElementById('inb-thread');
+  if (!box) return;
+  box.innerHTML = msgs.length ? msgs.map(m => {
+    const isMe = m.senderId === myId;
+    const src = m.localPreview || (m.mediaUrl ? `${API_BASE}${m.mediaUrl}` : '');
+    const media = src
+      ? (m.mediaType === 'video'
+          ? `<video src="${src}" controls playsinline style="max-width:210px;border-radius:12px;margin-top:6px;display:block;"></video>`
+          : `<img src="${src}" style="max-width:210px;border-radius:12px;margin-top:6px;display:block;" />`)
+      : '';
+    const tm = (m.createdAt || '').slice(11, 16);
+    return `<div class="inb-bubble ${isMe ? 'me' : 'peer'}">${m.text || ''}${media}<div class="inb-time">${tm}</div></div>`;
+  }).join('') : '<div style="text-align:center;color:#6E6E6A;font-size:13px;margin-top:40px;">No messages yet. Say hi!</div>';
+  box.scrollTop = box.scrollHeight;
+}
+
+async function refreshMobileInbox() {
+  const myId = localStorage.getItem('mybod_user_id') || 'lian';
+  const peerId = myId === 'lian' ? 'momo' : 'lian';
+  const cacheKey = `mybod_inbox_${myId}_${peerId}`;
+  const statusEl = document.getElementById('inb-peer-status');
+  const warnEl = document.getElementById('inb-kv-warn');
+  try {
+    const [hRes, mRes] = await Promise.all([
+      fetch(`${API_BASE}/api/health`),
+      fetch(`${API_BASE}/api/messages?userId=${encodeURIComponent(myId)}&peerId=${encodeURIComponent(peerId)}`)
+    ]);
+    const hData = await hRes.json();
+    const mData = await mRes.json();
+    if (warnEl) warnEl.style.display = hData.kvConfigured ? 'none' : 'block';
+    if (statusEl) statusEl.textContent = hData.kvConfigured ? 'Cloud DB Synced' : 'Temp DB (Connect KV for permanent sync)';
+    const remoteMsgs = mData.messages || [];
+    const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+    // Merge remote with locally cached messages so temp serverless restarts don't wipe visible chat on this phone
+    const byId = new Map();
+    localMsgs.forEach(m => byId.set(m.id, m));
+    remoteMsgs.forEach(m => byId.set(m.id, m));
+    const merged = Array.from(byId.values()).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+    localStorage.setItem(cacheKey, JSON.stringify(merged.slice(-100)));
+    renderInboxBubbles(merged, myId);
+  } catch {
+    if (statusEl) statusEl.textContent = 'Offline Cache';
+    const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+    renderInboxBubbles(localMsgs, myId);
   }
-  await fetch(`${API_BASE}/api/messages`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ senderId: myId, receiverId: peerId, text, mediaBase64, mediaName, mediaType })
-  });
-  if (txtEl) txtEl.value = '';
-  if (fileEl) fileEl.value = '';
-  loadMobileInbox(myId, peerId);
+}
+
+async function sendMobileInboxMsg() {
+  const myId = localStorage.getItem('mybod_user_id') || 'lian';
+  const peerId = myId === 'lian' ? 'momo' : 'lian';
+  const cacheKey = `mybod_inbox_${myId}_${peerId}`;
+  const inp = document.getElementById('inb-msg-input');
+  const text = (inp?.value || '').trim();
+  const staged = _stagedMedia;
+  if (!text && !staged) return;
+
+  const optMsg = {
+    id: 'local_' + Date.now(),
+    senderId: myId,
+    receiverId: peerId,
+    text,
+    mediaType: staged ? staged.type : '',
+    localPreview: staged ? staged.base64 : '',
+    createdAt: new Date().toISOString()
+  };
+  const localMsgs = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+  localMsgs.push(optMsg);
+  localStorage.setItem(cacheKey, JSON.stringify(localMsgs.slice(-100)));
+  renderInboxBubbles(localMsgs, myId);
+
+  if (inp) inp.value = '';
+  clearStagedMedia();
+
+  try {
+    const res = await fetch(`${API_BASE}/api/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        senderId: myId,
+        receiverId: peerId,
+        text,
+        mediaBase64: staged ? staged.base64 : '',
+        mediaName: staged ? staged.name : '',
+        mediaType: staged ? staged.type : ''
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const updated = localMsgs.filter(m => m.id !== optMsg.id);
+      if (data.message) updated.push(data.message);
+      localStorage.setItem(cacheKey, JSON.stringify(updated.slice(-100)));
+      renderInboxBubbles(updated, myId);
+    }
+  } catch {
+    showToast('Saved locally — will appear when synced');
+  }
 }
 
 window.addEventListener('DOMContentLoaded', () => {

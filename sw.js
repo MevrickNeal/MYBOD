@@ -1,10 +1,12 @@
-const CACHE_NAME = 'mybod-offline-v1';
+const CACHE_NAME = 'mybod-offline-v2';
 const SHELL_URLS = [
   '/mobile/',
   '/mobile/index.html',
   '/mobile/styles.css',
   '/mobile/app.js',
-  '/assets/AppLogo.jpeg'
+  '/assets/AppLogo.jpeg',
+  '/assets/model-lat-pulldown.jpg',
+  '/assets/model-bicep-curls.jpg'
 ];
 
 self.addEventListener('install', (e) => {
@@ -15,12 +17,31 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
+  const isCode = url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname === '/mobile/';
+
+  if (isCode) {
+    e.respondWith(
+      fetch(e.request).then((resp) => {
+        if (resp && resp.status === 200 && url.origin === self.location.origin) {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
+        }
+        return resp;
+      }).catch(() => caches.match(e.request))
+    );
+    return;
+  }
+
   e.respondWith(
     caches.match(e.request).then((cached) => {
       if (cached) return cached;

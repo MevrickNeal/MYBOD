@@ -5,6 +5,7 @@
     { "source": "/admin", "destination": "/api/index.js" },
     { "source": "/admin/", "destination": "/api/index.js" },
     { "source": "/uploads/(.*)", "destination": "/api/index.js" },
-    { "source": "/mobile/assets/(.*)", "destination": "/assets/$1" }
+    { "source": "/mobile/assets/(.*)", "destination": "/assets/$1" },
+    { "source": "/mobile/(.*\\.png)", "destination": "/$1" }
   ]
 }
