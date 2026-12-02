@@ -4016,7 +4016,6 @@ window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => boot.classList.add('white-phase'), 720);
     setTimeout(() => boot.classList.add('done'), 1850);
   }
-  const uid = localStorage.getItem('mybod_user_id');
   if (!uid) {
     goScreen('login-screen');
   } else {
