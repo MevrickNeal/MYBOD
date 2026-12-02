@@ -3682,7 +3682,7 @@ async function submitMobileLogin() {
     if (Array.isArray(u.measurementHistory)) state.measurementHistory = u.measurementHistory;
     state.onboarding.completed = true;
     _origSaveState();
-    showScreen('main-shell');
+    goScreen('main-shell');
     renderActiveTab();
     showToast(`Welcome, ${state.profile.name}!`);
   } catch {
@@ -3693,7 +3693,7 @@ async function submitMobileLogin() {
 
 function logoutMobileUser() {
   localStorage.removeItem('mybod_user_id');
-  showScreen('login-screen');
+  goScreen('login-screen');
   showToast('Logged out');
 }
 
@@ -3747,9 +3747,9 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   const uid = localStorage.getItem('mybod_user_id');
   if (!uid) {
-    showScreen('login-screen');
+    goScreen('login-screen');
   } else {
-    showScreen('main-shell');
+    goScreen('main-shell');
     renderActiveTab();
     fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}`)
       .then(r => r.ok ? r.json() : null)
