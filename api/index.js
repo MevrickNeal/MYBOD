@@ -41,9 +41,24 @@ function verifyToken(req, queryToken) {
   }
 }
 
+const DEFAULT_PERMS = {
+  dashboard: true,
+  workouts: true,
+  tutorials: true,
+  progress: true,
+  nutrition: true,
+  couple: true,
+  hisher: true,
+  inbox: true
+};
+
+function getUserPerms(u) {
+  return { ...DEFAULT_PERMS, ...((u && u.permissions) || {}) };
+}
+
 function sanitizeUserForClient(u, includePin = false) {
   if (!u) return null;
-  const copy = { ...u };
+  const copy = { ...u, permissions: getUserPerms(u), wipedAt: u.wipedAt || '' };
   if (!includePin) delete copy.pin;
   return copy;
 }
@@ -648,10 +663,10 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/version') {
       return sendJSON(res, 200, {
-        version: '2.4.0',
+        version: '2.5.0',
         apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
         webUrl: 'https://mybod.vercel.app/mobile/',
-        notes: 'His-Her planner, iPhone 15 PWA + lock-screen push, cycle tracker & muscle map'
+        notes: 'Avatar lightbox, dynamic admin permissions, offline sync queue & login UI'
       });
     }
 
@@ -661,7 +676,7 @@ module.exports = async (req, res) => {
       const idOrName = String(body.identity || '').trim().toLowerCase();
       const pin = String(body.pin || body.password || '').trim();
       if (idOrName === 'adminlian') {
-        if (pin !== 'admin123') return sendJSON(res, 401, { error: 'Invalid admin password' });
+        if (pin !== 'admin123') return sendJSON(res, 401, { error: 'Wrong admin password. Please try again.' });
         const token = signToken({ userId: 'adminlian', isAdmin: true });
         return sendJSON(res, 200, { token, isAdmin: true, role: 'admin', appConfig: db.appConfig });
       }
@@ -669,7 +684,7 @@ module.exports = async (req, res) => {
         u => u.id.toLowerCase() === idOrName || u.profile.name.toLowerCase() === idOrName
       );
       if (!user) return sendJSON(res, 404, { error: 'User identity not found' });
-      if (user.pin && pin !== user.pin) return sendJSON(res, 401, { error: 'Invalid password' });
+      if (user.pin && pin !== user.pin) return sendJSON(res, 401, { error: 'Wrong password. Please try again.' });
       const token = signToken({ userId: user.id, isAdmin: false });
       return sendJSON(res, 200, { token, isAdmin: false, user: sanitizeUserForClient(user), appConfig: db.appConfig });
     }
@@ -757,6 +772,8 @@ module.exports = async (req, res) => {
           totalSets: wLogs.length,
           todaySets,
           activeDays,
+          permissions: getUserPerms(u),
+          wipedAt: u.wipedAt || '',
           schedule: u.schedule || [],
           routines: u.routines || [],
           updatedAt: u.updatedAt
@@ -767,6 +784,9 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/couple-plan' && req.method === 'POST') {
       const db = await readDB();
+      if (!auth.isAdmin && getUserPerms(db.users[auth.userId]).couple === false) {
+        return sendJSON(res, 403, { error: 'Plan Maker disabled by Admin' });
+      }
       const body = await parseBody(req);
       const day = String(body.day || 'SAT').toUpperCase();
       const tag = String(body.tag || 'Push');
@@ -852,6 +872,13 @@ module.exports = async (req, res) => {
       };
       await writeDB(db);
       return sendJSON(res, 201, { user: db.users[id] });
+    }
+
+    if (pathname.startsWith('/api/messages') && !auth.isAdmin) {
+      const pdb = await readDB();
+      if (getUserPerms(pdb.users[auth.userId]).inbox === false) {
+        return sendJSON(res, 403, { error: 'Messages disabled by Admin' });
+      }
     }
 
     if (pathname === '/api/messages' && req.method === 'GET') {
@@ -1059,6 +1086,13 @@ module.exports = async (req, res) => {
         };
       }
       return db.hisHer;
+    }
+
+    if (pathname.startsWith('/api/his-her') && !auth.isAdmin) {
+      const hdb = await readDB();
+      if (getUserPerms(hdb.users[auth.userId]).hisher === false) {
+        return sendJSON(res, 403, { error: 'His-Her disabled by Admin' });
+      }
     }
 
     if (pathname === '/api/his-her' && req.method === 'GET') {
@@ -1325,10 +1359,12 @@ module.exports = async (req, res) => {
       return sendJSON(res, 200, { ok: true, count: db.pushSubs[uid].length });
     }
 
-    const userMatch = pathname.match(/^\/api\/users\/([a-z0-9-]+)(\/sync)?$/i);
+    const userMatch = pathname.match(/^\/api\/users\/([a-z0-9-]+)(\/sync|\/wipe)?$/i);
     if (userMatch) {
       const userId = userMatch[1].toLowerCase();
-      const isSync = Boolean(userMatch[2]);
+      const action = (userMatch[2] || '').toLowerCase();
+      const isSync = action === '/sync';
+      const isWipe = action === '/wipe';
       if (!auth.isAdmin && auth.userId !== userId) {
         return sendJSON(res, 403, { error: 'Forbidden' });
       }
@@ -1336,11 +1372,25 @@ module.exports = async (req, res) => {
       const user = db.users[userId];
       if (!user) return sendJSON(res, 404, { error: 'User not found' });
 
+      if (req.method === 'POST' && isWipe) {
+        if (!auth.isAdmin) return sendJSON(res, 403, { error: 'Admin only can wipe user data' });
+        user.workoutLogs = [];
+        user.dailyLogs = {};
+        user.measurementHistory = [{ date: todayISO(), weight: user.measurements.weight }];
+        user.wipedAt = new Date().toISOString();
+        user.updatedAt = new Date().toISOString();
+        await writeDB(db);
+        return sendJSON(res, 200, { ok: true, wipedAt: user.wipedAt });
+      }
+
       if (req.method === 'GET' && !isSync) return sendJSON(res, 200, { user: sanitizeUserForClient(user, auth.isAdmin), appConfig: db.appConfig });
       if (req.method === 'PUT' && !isSync) {
         const body = await parseBody(req);
         if (body.pin !== undefined && auth.isAdmin) user.pin = String(body.pin);
         if (body.gender !== undefined && auth.isAdmin) user.gender = body.gender;
+        if (body.permissions !== undefined && auth.isAdmin) {
+          user.permissions = { ...getUserPerms(user), ...body.permissions };
+        }
         if (body.profile) user.profile = { ...user.profile, ...body.profile };
         if (body.measurements) user.measurements = { ...user.measurements, ...body.measurements };
         if (Array.isArray(body.routines)) user.routines = body.routines;

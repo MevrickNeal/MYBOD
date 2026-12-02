@@ -959,17 +959,13 @@ function renderHomeTab(area) {
         <span class="home-brand-sub">PERSONAL ATHLETE</span>
       </div>
       <div class="home-header-right">
-        <button class="home-bell-btn" onclick="switchTab('hisher')" title="His-Her Care">
-          <i class="fa-solid fa-heart" style="color:#EF4444;"></i>
-        </button>
-        <button class="home-bell-btn" onclick="openInboxScreen()" title="Athlete Inbox">
-          <i class="fa-regular fa-comment-dots"></i>
-        </button>
+        ${(state.permissions?.hisher !== false) ? `<button class="home-bell-btn" onclick="switchTab('hisher')" title="His-Her Care"><i class="fa-solid fa-heart" style="color:#EF4444;"></i></button>` : ''}
+        ${(state.permissions?.inbox !== false) ? `<button class="home-bell-btn" onclick="openInboxScreen()" title="Athlete Inbox"><i class="fa-regular fa-comment-dots"></i></button>` : ''}
         <button class="home-bell-btn" onclick="openSheet('coach')" title="Coach & Alerts">
           <i class="fa-regular fa-bell"></i>
           <span class="home-bell-dot"></span>
         </button>
-        <img class="home-avatar-img" src="${avatarImg}" alt="Athlete" onclick="switchTab('settings')" />
+        <img class="home-avatar-img" src="${avatarImg}" alt="Athlete" onclick="openSheet('view_avatar')" title="View profile photo" />
       </div>
     </div>
 
@@ -1174,10 +1170,10 @@ function renderSettingsTab(area) {
     </div>
 
     <div class="studio-card" style="display:flex;align-items:center;gap:14px;padding:14px;">
-      <img src="${curAv}" alt="Profile" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid var(--accent-lime);" />
+      <img src="${curAv}" alt="Profile" onclick="openSheet('view_avatar')" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid var(--accent-lime);cursor:zoom-in;" />
       <div style="flex:1;">
         <div style="font-weight:700;font-size:14px;">${state.profile.name}</div>
-        <div style="font-size:11.5px;color:#6E6E6A;margin:2px 0 8px;">Update profile photo for mobile &amp; desktop</div>
+        <div style="font-size:11.5px;color:#6E6E6A;margin:2px 0 8px;">Tap photo to preview • Updates desktop &amp; mobile</div>
         <label class="mini-pill-btn" style="background:var(--accent-lime);color:var(--accent-ink);padding:8px 14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
           <i class="fa-solid fa-camera"></i> Change Photo
           <input type="file" accept="image/*" style="display:none;" onchange="uploadMobileProfilePhoto(this)" />
@@ -1227,6 +1223,7 @@ function renderSettingsTab(area) {
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
 
+    ${(state.permissions?.inbox !== false) ? `
     <div class="mybod-row" onclick="openInboxScreen()">
       <div class="mybod-row-icon"><i class="fa-solid fa-comments"></i></div>
       <div class="mybod-row-body">
@@ -1234,17 +1231,17 @@ function renderSettingsTab(area) {
         <div class="mybod-row-sub">Message, send photos &amp; videos (DB synced)</div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
-    </div>
-    <div class="mybod-row" onclick="logoutMobileUser()">
-      <div class="mybod-row-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fa-solid fa-right-from-bracket"></i></div>
+    </div>` : ''}
+
+    <span class="mybod-section-lbl">Data &amp; Offline Sync</span>
+    <div class="mybod-row" onclick="flushMobOfflineSync(true)">
+      <div class="mybod-row-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
       <div class="mybod-row-body">
-        <div class="mybod-row-title" style="color:#DC2626;">Logout / Switch User</div>
-        <div class="mybod-row-sub">Signed in as ${state.profile.name} (${localStorage.getItem('mybod_user_id') || 'local'})</div>
+        <div class="mybod-row-title">Offline Storage &amp; Cloud Sync</div>
+        <div class="mybod-row-sub">${localStorage.getItem('mybod_pending_sync_' + uid) ? 'Changes queued offline — will sync automatically when online' : 'All device logs synced with server'}</div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
-
-    <span class="mybod-section-lbl">Data & Backup</span>
     <div class="mybod-row" onclick="exportBackupJSON()">
       <div class="mybod-row-icon"><i class="fa-solid fa-download"></i></div>
       <div class="mybod-row-body">
@@ -1262,12 +1259,14 @@ function renderSettingsTab(area) {
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
 
-    <span class="mybod-section-lbl">Danger Zone</span>
-    <div class="mybod-row danger" onclick="wipeAllData()">
-      <div class="mybod-row-icon"><i class="fa-regular fa-trash-can"></i></div>
+    <div class="mybod-row" onclick="logoutMobileUser()" style="margin-top:14px;">
+      <div class="mybod-row-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fa-solid fa-right-from-bracket"></i></div>
       <div class="mybod-row-body">
-        <div class="mybod-row-title">Delete All Local Data</div>
-        <div class="mybod-row-sub">Permanently wipe profile, records, and photos</div>
+        <div class="mybod-row-title" style="color:#DC2626;">Logout / Switch User</div>
+        <div class="mybod-row-sub">Signed in as ${state.profile.name} (${uid})</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
@@ -3077,7 +3076,7 @@ function openSheet(type) {
     c.innerHTML = `
       <div class="sc-header"><span class="sc-title">Overwrite Today (${info.dateLabel})</span><span class="sc-badge">Scheduled: ${info.scheduledTag}</span></div>
       ${opts.map(([tag, desc]) => `
-        <div class="record-row" onclick="overwriteTodayPlan('${tag}')" style="cursor:pointer;${info.activeTag === tag ? 'border-color:var(--ink);background:var(--accent-lime);' : ''}">
+        <div class="record-row" onclick="overwriteTodayPlan('${tag}')" style="cursor:pointer;${info.activeTag === tag ? 'border-color:var(--accent-lime);background:var(--accent-lime);color:var(--accent-ink);' : ''}">
           <div><strong>${tag} Day</strong><div style="font-size:11px;opacity:0.75;">${desc}</div></div>
           <span class="sc-badge">${info.activeTag === tag ? 'Active' : 'Select'}</span>
         </div>
@@ -3146,15 +3145,27 @@ function openSheet(type) {
         <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
       </div>
 
-      <span class="mybod-section-lbl">Danger Zone</span>
-      <div class="mybod-row danger" onclick="wipeAllData()">
-        <div class="mybod-row-icon"><i class="fa-regular fa-trash-can"></i></div>
+      <div class="mybod-row" onclick="logoutMobileUser()" style="margin-top:10px;">
+        <div class="mybod-row-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fa-solid fa-right-from-bracket"></i></div>
         <div class="mybod-row-body">
-          <div class="mybod-row-title">Delete All Local Data</div>
-          <div class="mybod-row-sub">Permanently wipe profile, records, and photos</div>
+          <div class="mybod-row-title" style="color:#DC2626;">Logout / Switch User</div>
+          <div class="mybod-row-sub">Offline data stays safely synced</div>
         </div>
         <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
       </div>
+    `;
+  } else if (type === 'view_avatar') {
+    const uid = localStorage.getItem('mybod_user_id') || '';
+    const curAv = state.profile.avatarUrl ? mobAuthMediaUrl(state.profile.avatarUrl) : (uid === 'momo' ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png');
+    c.innerHTML = `
+      <div class="sheet-title">${mobEscHtml(state.profile.name)}'s Profile Photo</div>
+      <div style="text-align:center;margin:10px 0 14px;">
+        <img src="${curAv}" alt="${mobEscHtml(state.profile.name)}" style="width:100%;max-height:55vh;object-fit:contain;border-radius:18px;background:var(--bg-warm);" />
+      </div>
+      <label class="mini-pill-btn" style="width:100%;padding:12px;background:var(--accent-lime);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;">
+        <i class="fa-solid fa-camera"></i> Update Profile Photo
+        <input type="file" accept="image/*" style="display:none;" onchange="closeSheet();uploadMobileProfilePhoto(this)" />
+      </label>
     `;
   } else if (type === 'card_images') {
     c.innerHTML = `
@@ -3433,8 +3444,8 @@ function openSheet(type) {
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
     const isAndroidApk = Boolean(window.MYBODNativeNotify);
     const permTxt = isAndroidApk ? 'Android Native Bridge Active' : (('Notification' in window) ? Notification.permission : 'Home Screen App Required on iOS');
-    content.innerHTML = `
-      <div class="sheet-title">🔔 App Notifications (Android / iPhone)</div>
+    c.innerHTML = `
+      <div class="sheet-title" style="font-size:16px;font-weight:700;margin-bottom:6px;">🔔 App Notifications (Android / iPhone)</div>
       <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">
         Status: <strong>${permTxt}</strong>
       </div>
@@ -3759,12 +3770,7 @@ function handleImportJSON(e) {
 }
 
 function wipeAllData() {
-  if (!confirm('Delete all personal measurements, photos, and workout records?')) return;
-  localStorage.removeItem(STORAGE_KEY);
-  state = createInitialState();
-  closeSheet();
-  goScreen('splash-screen');
-  showToast('All local data deleted');
+  showToast('Only Admin can wipe user data. Your offline logs auto-sync when online.');
 }
 
 // ============================================================================
@@ -3903,39 +3909,88 @@ function mobEscHtml(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+function applyMobPermissions(perms) {
+  state.permissions = perms || state.permissions || {};
+  const p = state.permissions;
+  document.querySelectorAll('.btab-item[data-tab]').forEach(b => {
+    const t = b.getAttribute('data-tab');
+    const key = t === 'workout' ? 'workouts' : (t === 'recovery' ? 'nutrition' : t);
+    if (key && key !== 'home' && key !== 'settings') {
+      b.style.display = p[key] === false ? 'none' : 'flex';
+    }
+  });
+}
+
+async function flushMobOfflineSync(showMsg = false) {
+  const uid = localStorage.getItem('mybod_user_id');
+  const tok = localStorage.getItem('mybod_token');
+  if (!uid || !tok || !navigator.onLine) {
+    if (showMsg) showToast('Offline — changes saved on device & will sync when online');
+    return;
+  }
+  const key = `mybod_pending_sync_${uid}`;
+  const raw = localStorage.getItem(key);
+  if (!raw) {
+    if (showMsg) showToast('All device data is already synced ✓');
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}/sync`, {
+      method: 'POST',
+      headers: mobAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: raw
+    });
+    if (res.ok) {
+      localStorage.removeItem(key);
+      if (showMsg) showToast('Offline changes synced to server ✓');
+    }
+  } catch {
+    if (showMsg) showToast('Waiting for network — changes kept safe on phone');
+  }
+}
+
+window.addEventListener('online', () => { flushMobOfflineSync(false); });
+
 const _origSaveState = saveState;
 saveState = function () {
   _origSaveState();
   const uid = localStorage.getItem('mybod_user_id');
   const tok = localStorage.getItem('mybod_token');
   if (!uid || !tok) return;
+  const payloadStr = JSON.stringify({
+    profile: state.profile,
+    measurements: state.measurements,
+    dailyLogs: state.dailyLogs,
+    workoutLogs: state.workoutLogs,
+    measurementHistory: state.measurementHistory,
+    routines: state.routines
+  });
+  localStorage.setItem(`mybod_pending_sync_${uid}`, payloadStr);
   clearTimeout(_syncTimer);
-  _syncTimer = setTimeout(() => {
-    fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}/sync`, {
-      method: 'POST',
-      headers: mobAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        profile: state.profile,
-        measurements: state.measurements,
-        dailyLogs: state.dailyLogs,
-        workoutLogs: state.workoutLogs,
-        measurementHistory: state.measurementHistory,
-        routines: state.routines
-      })
-    }).catch(() => {});
-  }, 800);
+  _syncTimer = setTimeout(() => { flushMobOfflineSync(false); }, 800);
 };
 
 function pickLoginIdentity(id) {
   const el = document.getElementById('mob-login-id');
   if (el) el.value = id;
+  document.getElementById('mob-pick-lian')?.classList.toggle('active', id === 'lian');
+  document.getElementById('mob-pick-momo')?.classList.toggle('active', id === 'momo');
+  document.body.classList.toggle('theme-momo', id === 'momo');
+  const bg = document.getElementById('mob-login-bg-img');
+  if (bg) {
+    bg.src = id === 'momo' ? '/assets/Momo%20in%20Gym.png' : '/assets/Lian%20in%20Black%20Tank%20Top.png';
+    bg.style.opacity = '0.35';
+  }
+  const errEl = document.getElementById('mob-login-err');
+  if (errEl) errEl.style.display = 'none';
+  document.getElementById('mob-login-pin')?.focus();
 }
 
 async function precacheUserAssetsOffline(routines) {
   try {
     if ('caches' in window) {
-      const cache = await caches.open('mybod-offline-v1');
-      const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/AppLogo.jpeg']);
+      const cache = await caches.open('mybod-offline-v6');
+      const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/AppLogo.jpeg']);
       (routines || []).forEach(r => {
         if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
         if (r.modePhotos) Object.values(r.modePhotos).forEach(p => urls.add(p.startsWith('/') ? p : '/' + p));
@@ -3952,7 +4007,12 @@ async function submitMobileLogin() {
   const identity = (idEl?.value || '').trim().toLowerCase();
   const pin = (pinEl?.value || '').trim();
   if (!identity) {
-    errEl.textContent = 'Enter your User ID (lian or momo)';
+    errEl.textContent = 'Select Lian, Momo, or enter your User ID.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if (!pin) {
+    errEl.textContent = 'Please enter your password.';
     errEl.style.display = 'block';
     return;
   }
@@ -3965,15 +4025,17 @@ async function submitMobileLogin() {
     });
     const data = await res.json();
     if (!res.ok || !data.user || !data.token) {
-      errEl.textContent = data.error || 'Login failed';
+      errEl.textContent = data.error || 'Wrong password. Please try again.';
       errEl.style.display = 'block';
       return;
     }
     const u = data.user;
     localStorage.setItem('mybod_token', data.token);
     localStorage.setItem('mybod_user_id', u.id);
+    if (u.wipedAt) localStorage.setItem(`mybod_wiped_at_${u.id}`, u.wipedAt);
     state.profile = { ...state.profile, ...u.profile };
     state.measurements = { ...state.measurements, ...u.measurements };
+    state.permissions = u.permissions || {};
     if (Array.isArray(u.routines) && u.routines.length) state.routines = u.routines;
     if (Array.isArray(u.schedule) && u.schedule.length) state.schedule = u.schedule;
     if (u.dailyLogs) state.dailyLogs = u.dailyLogs;
@@ -3982,6 +4044,7 @@ async function submitMobileLogin() {
     state.onboarding.completed = true;
     document.body.classList.toggle('theme-momo', u.id === 'momo' || u.gender === 'female');
     _origSaveState();
+    applyMobPermissions(state.permissions);
     precacheUserAssetsOffline(state.routines);
     startMobNotifPoller();
     goScreen('main-shell');
@@ -4586,22 +4649,22 @@ async function renderMobHisHerTab(area, fetchFresh = true) {
     ${_mobHhSubTab === 'dates' ? `
       <div class="studio-card" style="padding:14px;">
         <div class="sc-title" style="font-size:13px;margin-bottom:8px;">Plan a Date &amp; Gift Ideas</div>
-        <select id="mhh-type" style="width:100%;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;">
+        <select id="mhh-type" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;">
           <option value="planned">💌 Planned Date Proposal</option>
           <option value="surprise">🎁 Surprise Date (Lock Location &amp; Gifts)</option>
         </select>
-        <input id="mhh-title" placeholder="Date title" style="width:100%;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;" />
+        <input id="mhh-title" placeholder="Date title" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-          <input id="mhh-date" type="date" value="${new Date().toISOString().slice(0,10)}" style="padding:9px;border-radius:10px;border:1px solid #DDD;font-size:13px;" />
-          <input id="mhh-time" type="time" value="19:30" style="padding:9px;border-radius:10px;border:1px solid #DDD;font-size:13px;" />
+          <input id="mhh-date" type="date" value="${new Date().toISOString().slice(0,10)}" style="width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;font-size:13px;" />
+          <input id="mhh-time" type="time" value="19:30" style="width:100%;min-width:0;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;font-size:13px;" />
         </div>
-        <input id="mhh-place" placeholder="Place / Venue" style="width:100%;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;" />
-        <input id="mhh-food" placeholder="Food / Cuisine" style="width:100%;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;" />
-        <input id="mhh-bring" placeholder="Things to bring / Dress code" style="width:100%;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;" />
-        <textarea id="mhh-plans" rows="2" placeholder="Date plans &amp; notes..." style="width:100%;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;"></textarea>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
-          <input id="mhh-g-name" placeholder="Gift idea" style="padding:8px;border-radius:10px;border:1px solid #DDD;font-size:12px;" />
-          <input id="mhh-g-url" placeholder="Buy link (https://)" style="padding:8px;border-radius:10px;border:1px solid #DDD;font-size:12px;" />
+        <input id="mhh-place" placeholder="Place / Venue" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;" />
+        <input id="mhh-food" placeholder="Food / Cuisine" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;" />
+        <input id="mhh-bring" placeholder="Things to bring / Dress code" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;" />
+        <textarea id="mhh-plans" rows="2" placeholder="Date plans &amp; notes..." style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;margin-bottom:6px;font-size:13px;"></textarea>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
+          <input id="mhh-g-name" placeholder="Gift idea" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;font-size:13px;" />
+          <input id="mhh-g-url" type="url" placeholder="Buy link (https://...)" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #DDD;font-size:13px;" />
         </div>
         <button class="ob-continue-btn" style="width:100%;" onclick="saveMobHisHerDate()">Save Date &amp; Notify Partner →</button>
       </div>
@@ -4761,7 +4824,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.4.0';
+const MYBOD_CLIENT_VERSION = '2.5.0';
 let _latestServerInfo = null;
 
 async function checkLatestVersionQuiet() {
@@ -4841,14 +4904,26 @@ window.addEventListener('DOMContentLoaded', () => {
         if (r.status === 401) { logoutMobileUser(); return null; }
         return r.ok ? r.json() : null;
       })
-      .then(data => {
+      .then(async data => {
         if (!data || !data.user) return;
         const u = data.user;
+        const lastWipe = localStorage.getItem(`mybod_wiped_at_${u.id}`) || '';
+        if (u.wipedAt && u.wipedAt > lastWipe) {
+          localStorage.setItem(`mybod_wiped_at_${u.id}`, u.wipedAt);
+          localStorage.removeItem(`mybod_pending_sync_${u.id}`);
+          state.dailyLogs = u.dailyLogs || {};
+          state.workoutLogs = u.workoutLogs || [];
+          state.measurementHistory = u.measurementHistory || [];
+        } else {
+          await flushMobOfflineSync(false);
+        }
         state.profile = { ...state.profile, ...u.profile };
         state.measurements = { ...state.measurements, ...u.measurements };
+        state.permissions = u.permissions || {};
         if (Array.isArray(u.routines) && u.routines.length) state.routines = u.routines;
         if (Array.isArray(u.schedule) && u.schedule.length) state.schedule = u.schedule;
         _origSaveState();
+        applyMobPermissions(state.permissions);
         renderActiveTab();
       }).catch(() => {});
   }

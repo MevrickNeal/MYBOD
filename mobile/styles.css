@@ -53,9 +53,13 @@ body.theme-momo .studio-card.lime .sc-badge {
   background: rgba(255, 255, 255, 0.2);
   color: #FFFFFF;
 }
-body.theme-momo .home-start-btn {
+body.theme-momo .home-start-btn,
+body.theme-momo .ob-continue-btn {
   background: #6D28D9;
   color: #FFFFFF;
+}
+body.theme-momo .ob-shell::before {
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.22) 0%, rgba(167, 139, 250, 0.04) 100%);
 }
 body.theme-momo .home-start-play {
   color: #EDE9FE;

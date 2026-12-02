@@ -393,8 +393,9 @@
 
   <!-- 2. LOGIN STAGE (GLASSMORPHISM CARDS + THEME HOVER) -->
   <section id="login-stage" class="login-stage">
-    <div class="login-hero">
-      <div style="display:flex;align-items:center;gap:10px;">
+    <div class="login-hero" style="overflow:hidden;">
+      <img id="desk-login-bg-portrait" src="" alt="" style="position:absolute;right:-10px;bottom:0;height:82%;max-width:60%;object-fit:contain;opacity:0;pointer-events:none;transition:opacity .24s ease, transform .28s ease;filter:drop-shadow(0 20px 40px rgba(0,0,0,0.45));" />
+      <div style="display:flex;align-items:center;gap:10px;position:relative;z-index:2;">
         <img src="/assets/AppLogo.jpeg" alt="MYBOD" style="width:38px;height:38px;border-radius:10px;object-fit:cover;" />
         <span style="font-size:24px;font-weight:800;">MYBOD<span style="color:var(--accent);transition:color .18s;">.</span></span>
       </div>
@@ -476,20 +477,20 @@
         </div>
 
         <div class="nav-list">
-          <button class="nav-item active" onclick="setDeskTab('dashboard', this)"><i class="fa-solid fa-house"></i> Dashboard</button>
-          <button class="nav-item" onclick="setDeskTab('workouts', this)"><i class="fa-solid fa-dumbbell"></i> Workouts</button>
-          <button class="nav-item" onclick="setDeskTab('tutorials', this)"><i class="fa-solid fa-circle-play"></i> Tutorials</button>
-          <button class="nav-item" onclick="setDeskTab('progress', this)"><i class="fa-solid fa-chart-line"></i> Progress</button>
-          <button class="nav-item" onclick="setDeskTab('nutrition', this)"><i class="fa-solid fa-apple-whole"></i> Nutrition</button>
-          <button class="nav-item" onclick="setDeskTab('couple', this)"><i class="fa-regular fa-calendar-check"></i> Plan Maker</button>
-          <button class="nav-item" onclick="setDeskTab('hisher', this)"><i class="fa-solid fa-heart"></i> His-Her</button>
-          <button class="nav-item" onclick="setDeskTab('inbox', this)" style="justify-content:space-between;">
+          <button class="nav-item active" data-perm="dashboard" onclick="setDeskTab('dashboard', this)"><i class="fa-solid fa-house"></i> Dashboard</button>
+          <button class="nav-item" data-perm="workouts" onclick="setDeskTab('workouts', this)"><i class="fa-solid fa-dumbbell"></i> Workouts</button>
+          <button class="nav-item" data-perm="tutorials" onclick="setDeskTab('tutorials', this)"><i class="fa-solid fa-circle-play"></i> Tutorials</button>
+          <button class="nav-item" data-perm="progress" onclick="setDeskTab('progress', this)"><i class="fa-solid fa-chart-line"></i> Progress</button>
+          <button class="nav-item" data-perm="nutrition" onclick="setDeskTab('nutrition', this)"><i class="fa-solid fa-apple-whole"></i> Nutrition</button>
+          <button class="nav-item" data-perm="couple" onclick="setDeskTab('couple', this)"><i class="fa-regular fa-calendar-check"></i> Plan Maker</button>
+          <button class="nav-item" data-perm="hisher" onclick="setDeskTab('hisher', this)"><i class="fa-solid fa-heart"></i> His-Her</button>
+          <button class="nav-item" data-perm="inbox" onclick="setDeskTab('inbox', this)" style="justify-content:space-between;">
             <span><i class="fa-regular fa-comments" style="margin-right:10px;"></i>Messages</span>
             <span id="nav-msg-badge" class="msg-unread-dot" style="display:none;">0</span>
           </button>
           <button class="nav-item" onclick="setDeskTab('settings', this)"><i class="fa-solid fa-gear"></i> Settings</button>
           <button id="nav-admin-modules" class="nav-item" style="display:none;" onclick="setDeskTab('modules', this)"><i class="fa-solid fa-cubes"></i> Modules &amp; Creator</button>
-          <button id="nav-admin-users" class="nav-item" style="display:none;" onclick="setDeskTab('users', this)"><i class="fa-solid fa-user-shield"></i> Users &amp; Images</button>
+          <button id="nav-admin-users" class="nav-item" style="display:none;" onclick="setDeskTab('users', this)"><i class="fa-solid fa-user-shield"></i> Users &amp; Permissions</button>
           <button class="nav-item" style="color:#DC2626;" onclick="desktopLogout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
         </div>
       </div>
@@ -512,9 +513,9 @@
           <button class="btn" style="padding:8px 10px;border-radius:50%;" onclick="setDeskTab('hisher')" title="His-Her"><i class="fa-solid fa-heart" style="color:#EF4444;"></i></button>
           <button id="desk-notif-perm-btn" class="btn soft" style="padding:7px 11px;font-size:11.5px;border-radius:999px;" onclick="requestDeskNotifications()" title="Enable Push Notifications"><i class="fa-regular fa-bell"></i> Alerts</button>
           <button class="btn" style="padding:8px 10px;border-radius:50%;" onclick="setDeskTab('inbox')" title="Notifications & Messages"><i class="fa-regular fa-comment-dots"></i></button>
-          <div class="avatar-pill" style="cursor:pointer;" onclick="setDeskTab('settings')">
-            <img id="top-avatar-img" src="/assets/model-bicep-curls.jpg" alt="Avatar" style="width:30px;height:30px;border-radius:50%;object-fit:cover;" />
-            <span id="top-user-name">Lian</span>
+          <div class="avatar-pill" style="cursor:pointer;">
+            <img id="top-avatar-img" src="/assets/model-bicep-curls.jpg" alt="Avatar" onclick="event.stopPropagation();openDeskAvatarPreview()" title="View profile photo" style="width:30px;height:30px;border-radius:50%;object-fit:cover;cursor:zoom-in;" />
+            <span id="top-user-name" onclick="setDeskTab('settings')">Lian</span>
           </div>
         </div>
       </div>
@@ -590,10 +591,25 @@
     let selectedLoginRole = '';
     let isAdminLoginMode = false;
 
+    function updateLoginBgPortrait(role) {
+      const bgImg = document.getElementById('desk-login-bg-portrait');
+      if (!bgImg) return;
+      if (role === 'momo') {
+        bgImg.src = '/assets/Momo%20in%20Gym.png';
+        bgImg.style.opacity = '0.26';
+      } else if (role === 'lian') {
+        bgImg.src = '/assets/Lian%20in%20Black%20Tank%20Top.png';
+        bgImg.style.opacity = '0.24';
+      } else {
+        bgImg.style.opacity = '0';
+      }
+    }
+
     function hoverLoginTheme(role) {
-      if (isAdminLoginMode) { document.body.classList.remove('theme-momo'); return; }
+      if (isAdminLoginMode) { document.body.classList.remove('theme-momo'); updateLoginBgPortrait(''); return; }
       const effective = role === 'none' ? selectedLoginRole : role;
       document.body.classList.toggle('theme-momo', effective === 'momo');
+      updateLoginBgPortrait(effective);
     }
 
     function selectAthleteCard(uid) {
@@ -602,6 +618,7 @@
       document.getElementById('card-lian')?.classList.toggle('selected', uid === 'lian');
       document.getElementById('card-momo')?.classList.toggle('selected', uid === 'momo');
       document.body.classList.toggle('theme-momo', uid === 'momo');
+      updateLoginBgPortrait(uid);
       document.getElementById('login-id').value = uid;
       document.getElementById('login-id-wrap').style.display = 'none';
       document.getElementById('login-pass-wrap').style.display = 'block';
@@ -871,11 +888,31 @@
       startDeskNotifPoller();
     }
 
+    function openDeskAvatarPreview() {
+      const img = document.getElementById('top-avatar-img');
+      if (img && img.src) openMsgPreview(`${(session && session.name) || 'Profile'} Photo`, img.src, 'image');
+    }
+
+    function applyDeskPermissions() {
+      if (!session || session.isAdmin || !overview || !overview.users) return;
+      const me = overview.users.find(u => u.id === session.userId) || overview.users[0];
+      const perms = (me && me.permissions) || {};
+      document.querySelectorAll('.nav-item[data-perm]').forEach(btn => {
+        const key = btn.getAttribute('data-perm');
+        btn.style.display = perms[key] === false ? 'none' : 'flex';
+      });
+      if (activeTab && perms[activeTab] === false) {
+        const firstAllowed = Object.keys(perms).find(k => perms[k] !== false) || 'settings';
+        activeTab = firstAllowed;
+      }
+    }
+
     async function loadOverview(forceNetwork = false) {
       const cached = localStorage.getItem('mybod_desk_cache');
       if (cached && !forceNetwork) {
         try {
           overview = JSON.parse(cached);
+          applyDeskPermissions();
           renderTab();
         } catch {}
       }
@@ -884,10 +921,11 @@
         if (res.ok) {
           overview = await res.json();
           localStorage.setItem('mybod_desk_cache', JSON.stringify(overview));
+          applyDeskPermissions();
           renderTab();
         }
       } catch {
-        if (cached && session && session.token) { overview = JSON.parse(cached); renderTab(); }
+        if (cached && session && session.token) { overview = JSON.parse(cached); applyDeskPermissions(); renderTab(); }
       }
     }
 
@@ -1310,7 +1348,7 @@
         el.innerHTML = `
           <h2 style="margin-bottom:14px;">${me.name}'s Profile &amp; Settings</h2>
           <div class="card" style="max-width:680px;margin-bottom:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-            <img src="${curAv}" alt="${me.name}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);" />
+            <img src="${curAv}" alt="${me.name}" onclick="openMsgPreview('${me.name} Profile Photo','${curAv}','image')" title="Tap to view profile photo" style="width:74px;height:74px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);cursor:zoom-in;" />
             <div style="flex:1;min-width:200px;">
               <strong style="font-size:15px;">Profile Photo</strong>
               <p class="sub" style="margin:2px 0 10px;">Updates your avatar across dashboard, messages, and mobile app.</p>
@@ -1412,6 +1450,11 @@
           </div>
         `;
       } else if (activeTab === 'users' && session.isAdmin) {
+        const permKeys = [
+          ['dashboard', 'Dashboard'], ['workouts', 'Workouts'], ['tutorials', 'Tutorials'],
+          ['progress', 'Progress'], ['nutrition', 'Nutrition'], ['couple', 'Plan Maker'],
+          ['hisher', 'His-Her'], ['inbox', 'Messages']
+        ];
         el.innerHTML = `
           <div class="card" style="margin-bottom:16px;">
             <h3 style="margin-bottom:10px;">+ Create New User</h3>
@@ -1423,26 +1466,58 @@
             </div>
             <button class="btn accent" style="margin-top:10px;" onclick="adminCreateUser()">Create User</button>
           </div>
-          <div class="card">
-            <table>
-              <thead><tr><th>ID</th><th>Name</th><th>Gender</th><th>Weight</th><th>Password &amp; Actions</th></tr></thead>
-              <tbody>
-                ${users.map(u => `<tr>
-                  <td><code>${u.id}</code></td>
-                  <td><strong>${u.name}</strong></td>
-                  <td>${u.gender}</td>
-                  <td>${u.weight} kg</td>
-                  <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button class="btn accent" onclick="adminSetUserPass('${u.id}','${u.name}')"><i class="fa-solid fa-key"></i> Set Password</button>
-                    <button class="btn soft" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Modules &amp; Images</button>
-                    <button class="btn danger" onclick="adminDeleteUser('${u.id}')">Delete</button>
-                  </td>
-                </tr>`).join('')}
-              </tbody>
-            </table>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            ${users.map(u => {
+              const p = u.permissions || {};
+              return `
+                <div class="card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                    <div>
+                      <strong style="font-size:16px;">${u.name}</strong> <span class="badge">${u.id} • ${u.gender} • ${u.weight} kg</span>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <button class="btn accent" onclick="adminSetUserPass('${u.id}','${u.name}')"><i class="fa-solid fa-key"></i> Set Password</button>
+                      <button class="btn soft" onclick="selectedAdminUserId='${u.id}';setDeskTab('modules')">Modules &amp; Images</button>
+                      <button class="btn danger" onclick="adminWipeUserData('${u.id}','${u.name}')"><i class="fa-solid fa-eraser"></i> Wipe User Data</button>
+                      <button class="btn danger" onclick="adminDeleteUser('${u.id}')">Delete User</button>
+                    </div>
+                  </div>
+                  <div class="sub" style="margin-bottom:8px;">Dynamic Access Permissions (choose what ${u.name} can see):</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    ${permKeys.map(([k, lbl]) => {
+                      const on = p[k] !== false;
+                      return `
+                        <label class="badge" style="cursor:pointer;padding:6px 12px;background:${on ? 'var(--accent-soft)' : '#F1F2F4'};border:1px solid ${on ? 'var(--accent)' : 'var(--line)'};">
+                          <input type="checkbox" ${on ? 'checked' : ''} onchange="adminToggleUserPerm('${u.id}','${k}',this.checked)" style="margin-right:5px;" /> ${lbl}
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         `;
       }
+    }
+
+    async function adminToggleUserPerm(uid, key, val) {
+      const u = overview.users.find(x => x.id === uid);
+      if (!u) return;
+      const next = { ...(u.permissions || {}), [key]: val };
+      u.permissions = next;
+      const res = await authFetch(`/api/users/${uid}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ permissions: next })
+      });
+      if (res.ok) await loadOverview(true);
+    }
+
+    async function adminWipeUserData(uid, name) {
+      if (!confirm(`Permanently wipe ${name}'s workout logs, daily logs, and synced local device cache?`)) return;
+      const res = await authFetch(`/api/users/${uid}/wipe`, { method: 'POST' });
+      if (res.ok) { await loadOverview(true); alert(`${name}'s data wiped.`); }
+      else alert('Failed to wipe user data.');
     }
 
     async function adminSetUserPass(uid, name) {

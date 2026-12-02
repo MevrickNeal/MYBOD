@@ -39,7 +39,10 @@
          ========================================================= -->
     <section id="login-screen" class="screen active">
       <div class="ob-shell" style="justify-content:center;padding:28px 22px;">
-        <div class="ob-hero-block" style="margin-bottom:18px;">
+        <img id="mob-login-bg-img" src="" alt=""
+             style="position:absolute;right:-24px;bottom:0;height:66vh;max-width:78%;object-fit:contain;object-position:bottom right;opacity:0;pointer-events:none;z-index:0;mix-blend-mode:multiply;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0.65) 55%,rgba(0,0,0,0) 100%);mask-image:linear-gradient(180deg,rgba(0,0,0,0.65) 55%,rgba(0,0,0,0) 100%);transition:opacity .22s ease;" />
+
+        <div class="ob-hero-block" style="margin-bottom:18px;position:relative;z-index:2;">
           <div class="ob-icon-tile">
             <i class="fa-solid fa-fingerprint"></i>
             <span class="ob-tile-dot"></span>
@@ -49,19 +52,19 @@
           <p class="ob-sub">Sign in with your MYBOD identity to load your personal plan, weights &amp; inbox.</p>
         </div>
 
-        <div style="display:flex;gap:8px;margin-bottom:14px;">
-          <button type="button" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('lian')">Lian (Male)</button>
-          <button type="button" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('momo')">Momo (Female)</button>
+        <div style="display:flex;gap:8px;margin-bottom:14px;position:relative;z-index:2;">
+          <button type="button" id="mob-pick-lian" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('lian')">Lian (Male)</button>
+          <button type="button" id="mob-pick-momo" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('momo')">Momo (Female)</button>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;position:relative;z-index:2;">
           <input id="mob-login-id" type="text" placeholder="User ID (e.g. lian or momo)"
-                 style="padding:14px 16px;border-radius:16px;border:1px solid #E2E4DF;font-size:15px;font-family:inherit;background:#FFF;" />
-          <input id="mob-login-pin" type="password" placeholder="Password"
-                 style="padding:14px 16px;border-radius:16px;border:1px solid #E2E4DF;font-size:15px;font-family:inherit;background:#FFF;" />
+                 style="padding:14px 16px;border-radius:16px;border:1px solid #E2E4DF;font-size:15px;font-family:inherit;background:rgba(255,255,255,0.92);" />
+          <input id="mob-login-pin" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')submitMobileLogin()"
+                 style="padding:14px 16px;border-radius:16px;border:1px solid #E2E4DF;font-size:15px;font-family:inherit;background:rgba(255,255,255,0.92);" />
         </div>
-        <div id="mob-login-err" style="color:#DC2626;font-size:12px;margin-bottom:10px;display:none;"></div>
-        <button class="ob-next-btn" style="width:100%;" onclick="submitMobileLogin()">Enter Studio →</button>
+        <div id="mob-login-err" style="background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA;padding:10px 12px;border-radius:12px;font-size:12.5px;font-weight:600;margin-bottom:12px;display:none;position:relative;z-index:2;"></div>
+        <button id="mob-enter-btn" class="ob-continue-btn" style="width:100%;position:relative;z-index:2;" onclick="submitMobileLogin()">Enter Studio →</button>
       </div>
     </section>
 
