@@ -128,10 +128,11 @@ function applyGenderVideos(routines, gender = 'male') {
       next.modes = ['Dumbbell', 'Barbell', 'Reverse', 'Cable', 'Bodyweight'];
     }
     if (entry) {
-      if (!next.videoUrl || next.videoUrl.includes('male-barbell-bench-press-side_KciuhbB')) {
+      const wrongGender = gender === 'female' && next.videoUrl && next.videoUrl.includes('/male-');
+      if (!next.videoUrl || next.videoUrl.includes('male-barbell-bench-press-side_KciuhbB') || wrongGender) {
         next.videoUrl = entry.default;
       }
-      if (entry.modes) next.modeVideos = { ...entry.modes, ...(next.modeVideos || {}) };
+      if (entry.modes) next.modeVideos = { ...(next.modeVideos || {}), ...entry.modes };
     }
     return next;
   });
@@ -315,7 +316,7 @@ function createDefaultRoutines(gender = 'male') {
       weight: 10, targetSets: 1, targetReps: 25, tillFailure: false,
       bwEquivalent: 'High-Knees / Mountain Climbers', videoUrl: ''
     }
-  ]);
+  ], gender);
 }
 
 function createDefaultSchedule() {
