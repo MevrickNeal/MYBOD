@@ -1173,6 +1173,7 @@ function renderHomeTab(area) {
 }
 
 function renderSettingsTab(area) {
+  const uid = localStorage.getItem('mybod_user_id') || 'local';
   const curAv = getMobProfileAvatarUrl();
   area.innerHTML = `
     <div class="tab-head-bar">
@@ -1275,9 +1276,6 @@ function renderSettingsTab(area) {
       <div class="mybod-row-body">
         <div class="mybod-row-title" style="color:#DC2626;">Logout / Switch User</div>
         <div class="mybod-row-sub">Signed in as ${state.profile.name} (${uid})</div>
-      </div>
-      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
-    </div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
@@ -3051,27 +3049,8 @@ function openSheet(type) {
   const c = document.getElementById('sheet-content');
 
   if (type === 'inbox') {
-    const myId = localStorage.getItem('mybod_user_id') || 'lian';
-    const peerId = myId === 'lian' ? 'momo' : 'lian';
-    c.innerHTML = `
-      <div class="sheet-head-block">
-        <div>
-          <h3 class="sheet-title-lg">Athlete Inbox</h3>
-          <p class="sheet-sub">${myId} ↔ ${peerId} (Saved in Database)</p>
-        </div>
-        <button class="mini-pill-btn" onclick="loadMobileInbox('${myId}','${peerId}')">↻</button>
-      </div>
-      <div id="mob-inb-list" style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px;background:#F6F7F5;padding:10px;border-radius:14px;">Loading...</div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <input id="mob-inb-txt" type="text" placeholder="Type message..." style="padding:10px 12px;border-radius:12px;border:1px solid #E2E4DF;" />
-        <div style="display:flex;gap:8px;align-items:center;">
-          <input id="mob-inb-file" type="file" accept="image/*,video/*" style="flex:1;font-size:11px;" />
-          <button class="ob-next-btn" style="padding:10px 16px;" onclick="sendMobileInbox('${myId}','${peerId}')">Send →</button>
-        </div>
-      </div>
-    `;
-    document.getElementById('sheet-backdrop').classList.add('open');
-    loadMobileInbox(myId, peerId);
+    closeSheet();
+    openInboxScreen();
     return;
   }
 
@@ -3557,6 +3536,30 @@ function openSheet(type) {
 
       <button class="ob-continue-btn" onclick="exportBackupJSON()">Export Monthly JSON <i class="fa-solid fa-download"></i></button>
     `;
+  } else if (type === 'ex_records') {
+    const ex = state.routines[ui.player.activeIdx] || state.routines[0];
+    const exLogs = ex ? state.workoutLogs.filter(l => l.title === ex.title || l.routineId === ex.id).slice().reverse() : [];
+    const bestKg = exLogs.length ? Math.max(...exLogs.map(l => Number(l.weight || 0))) : 0;
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">${ex ? mobEscHtml(ex.title) : 'Exercise'} Records</h3>
+          <p class="sheet-sub">${exLogs.length} logged sets • Best: ${bestKg} kg</p>
+        </div>
+        <span class="sc-badge">${ex ? mobEscHtml(ex.mode) : ''}</span>
+      </div>
+      ${exLogs.length === 0
+        ? '<div class="empty-state">No sets logged for this exercise yet. Complete a set below to set your first record!</div>'
+        : exLogs.slice(0, 20).map(l => {
+            const z = getRepZone(l.reps || 10);
+            return `<div class="record-row">
+              <div><strong>${l.date || todayISO()}</strong><div style="font-size:11px;color:#6E6E6A;">${mobEscHtml(l.note || 'Logged set')}</div></div>
+              <span class="rep-badge" style="background:${l.repColor || z.color};color:${l.repText || z.text};">${l.rawWeight || l.weight}${l.unit || 'kg'} × ${l.reps}</span>
+            </div>`;
+          }).join('')}
+    `;
+  } else {
+    c.innerHTML = `<div class="empty-state">Panel unavailable</div>`;
   }
 
   document.getElementById('sheet-backdrop').classList.add('open');
@@ -4018,7 +4021,7 @@ function pickLoginIdentity(id) {
 async function precacheUserAssetsOffline(routines) {
   try {
     if ('caches' in window) {
-      const cache = await caches.open('mybod-offline-v8');
+      const cache = await caches.open('mybod-offline-v9');
       const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/lian-welcome.png', '/assets/momo-welcome.png', '/assets/AppLogo.jpeg']);
       (routines || []).forEach(r => {
         if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
@@ -4985,7 +4988,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.7.0';
+const MYBOD_CLIENT_VERSION = '2.7.1';
 let _wrTimer = null;
 
 function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {

@@ -668,7 +668,7 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/version') {
       return sendJSON(res, 200, {
-        version: '2.7.0',
+        version: '2.7.1',
         apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
         webUrl: 'https://mybod.vercel.app/mobile/',
         notes: 'Messenger sound & sender notifications, per-user avatar isolation, clean desktop login cards, and Let\'s Go welcome screen'

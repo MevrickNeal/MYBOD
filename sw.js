@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mybod-offline-v8';
+const CACHE_NAME = 'mybod-offline-v9';
 const SHELL_URLS = [
   '/mobile/',
   '/mobile/index.html',
