@@ -758,9 +758,10 @@
         if (buf.length <= 12) return '';
         const key = await deriveE2eeKey();
         const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+        const isMp4Voice = (msg.mediaName || '').toLowerCase().endsWith('.m4a') || (msg.mediaName || '').toLowerCase().endsWith('.mp4');
         const mime = msg.mediaType === 'image' ? 'image/jpeg'
           : (msg.mediaType === 'video' ? 'video/mp4'
-          : (msg.mediaType === 'voice' ? 'audio/webm' : 'application/pdf'));
+          : (msg.mediaType === 'voice' ? (isMp4Voice ? 'audio/mp4' : 'audio/webm') : 'application/pdf'));
         const objUrl = URL.createObjectURL(new Blob([plainBuf], { type: mime }));
         e2eeMediaUrlCache.set(msg.id, objUrl);
         return objUrl;
@@ -1573,12 +1574,39 @@
       alert('Profile photo updated!');
     }
 
+    async function subscribeDeskWebPush() {
+      try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+        const reg = await navigator.serviceWorker.ready;
+        if (!reg || !reg.pushManager) return;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          const vRes = await authFetch('/api/push/vapid');
+          const vData = await vRes.json();
+          if (!vData.publicKey) return;
+          const b64 = vData.publicKey.replace(/-/g, '+').replace(/_/g, '/');
+          const pad = b64 + '='.repeat((4 - b64.length % 4) % 4);
+          const raw = atob(pad);
+          const arr = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: arr });
+        }
+        await authFetch('/api/push/subscribe', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: sub })
+        });
+      } catch {}
+    }
+
     async function requestDeskNotifications() {
       if (!('Notification' in window)) return alert('Desktop notifications are not supported in this browser.');
       const perm = await Notification.requestPermission();
       const btn = document.getElementById('desk-notif-perm-btn');
       if (btn) btn.innerHTML = perm === 'granted' ? '<i class="fa-solid fa-bell"></i> Alerts On' : '<i class="fa-regular fa-bell-slash"></i> Blocked';
-      if (perm === 'granted') showDeskBrowserNotif('MYBOD Alerts Enabled', 'You will receive live chat, date plan, and hydration alerts.');
+      if (perm === 'granted') {
+        await subscribeDeskWebPush();
+        showDeskBrowserNotif('MYBOD Alerts Enabled', 'You will receive live chat, date plan, and hydration alerts.');
+      }
     }
 
     async function showDeskBrowserNotif(title, body) {

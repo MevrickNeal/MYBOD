@@ -1,7 +1,8 @@
-const CACHE_NAME = 'mybod-offline-v2';
+const CACHE_NAME = 'mybod-offline-v3';
 const SHELL_URLS = [
   '/mobile/',
   '/mobile/index.html',
+  '/mobile/manifest.json',
   '/mobile/styles.css',
   '/mobile/app.js',
   '/assets/muscle-map.js',
@@ -54,6 +55,27 @@ self.addEventListener('fetch', (e) => {
         return resp;
       }).catch(() => cached);
     })
+  );
+});
+
+self.addEventListener('push', (e) => {
+  let payload = { title: 'MYBOD', body: 'You have a new update 💕' };
+  try {
+    if (e.data) payload = { ...payload, ...e.data.json() };
+  } catch {
+    try { if (e.data) payload.body = e.data.text(); } catch {}
+  }
+  e.waitUntil(
+    Promise.allSettled([
+      self.registration.showNotification(payload.title || 'MYBOD', {
+        body: payload.body || '',
+        icon: '/assets/AppLogo.jpeg',
+        badge: '/assets/AppLogo.jpeg',
+        vibrate: [200, 100, 200],
+        tag: payload.tag || 'mybod-push'
+      }),
+      (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge(1) : Promise.resolve()
+    ])
   );
 });
 

@@ -1,0 +1,25 @@
+{
+  "name": "MYBOD — Personal Athlete & His-Her",
+  "short_name": "MYBOD",
+  "description": "End-to-end encrypted workouts, tutorials, wellness cycles, dates, and partner care.",
+  "start_url": "/mobile/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F8FC",
+  "theme_color": "#6D28D9",
+  "icons": [
+    {
+      "src": "/assets/AppLogo.jpeg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/AppLogo.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

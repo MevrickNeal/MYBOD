@@ -48,6 +48,97 @@ function sanitizeUserForClient(u, includePin = false) {
   return copy;
 }
 
+// ── PURE-NODE WEB PUSH (RFC 8291 aes128gcm + RFC 8292 VAPID ES256) FOR iOS 16.4+ & DESKTOP ──
+function ensureVapidKeys(db) {
+  if (!db.vapidKeys || !db.vapidKeys.publicKey || !db.vapidKeys.jwk) {
+    const ecdh = crypto.createECDH('prime256v1');
+    ecdh.generateKeys();
+    const pubRaw = ecdh.getPublicKey();
+    const privRaw = ecdh.getPrivateKey();
+    db.vapidKeys = {
+      publicKey: pubRaw.toString('base64url'),
+      jwk: {
+        kty: 'EC', crv: 'P-256',
+        x: pubRaw.subarray(1, 33).toString('base64url'),
+        y: pubRaw.subarray(33, 65).toString('base64url'),
+        d: privRaw.toString('base64url')
+      }
+    };
+    return { keys: db.vapidKeys, created: true };
+  }
+  return { keys: db.vapidKeys, created: false };
+}
+
+function buildVapidJwt(aud, sub, jwk) {
+  const hdr = Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })).toString('base64url');
+  const exp = Math.floor(Date.now() / 1000) + 12 * 3600;
+  const pay = Buffer.from(JSON.stringify({ aud, exp, sub })).toString('base64url');
+  const keyObj = crypto.createPrivateKey({ key: jwk, format: 'jwk' });
+  const sig = crypto.sign('sha256', Buffer.from(`${hdr}.${pay}`), { key: keyObj, dsaEncoding: 'ieee-p1363' });
+  return `${hdr}.${pay}.${sig.toString('base64url')}`;
+}
+
+function hkdfSha256(salt, ikm, info, len) {
+  const prk = crypto.createHmac('sha256', salt).update(ikm).digest();
+  let t = Buffer.alloc(0), out = Buffer.alloc(0), i = 1;
+  while (out.length < len) {
+    t = crypto.createHmac('sha256', prk).update(Buffer.concat([t, info, Buffer.from([i++])])).digest();
+    out = Buffer.concat([out, t]);
+  }
+  return out.subarray(0, len);
+}
+
+function encryptWebPushPayload(sub, payloadStr) {
+  const uaPublic = Buffer.from(sub.keys.p256dh, 'base64url');
+  const authSecret = Buffer.from(sub.keys.auth, 'base64url');
+  const asEcdh = crypto.createECDH('prime256v1');
+  asEcdh.generateKeys();
+  const asPublic = asEcdh.getPublicKey();
+  const shared = asEcdh.computeSecret(uaPublic);
+  const infoPrk = Buffer.concat([Buffer.from('WebPush: info\x00'), uaPublic, asPublic]);
+  const ikm = hkdfSha256(authSecret, shared, infoPrk, 32);
+  const salt = crypto.randomBytes(16);
+  const cek = hkdfSha256(salt, ikm, Buffer.from('Content-Encoding: aes128gcm\x00'), 16);
+  const nonce = hkdfSha256(salt, ikm, Buffer.from('Content-Encoding: nonce\x00'), 12);
+  const plain = Buffer.concat([Buffer.from(payloadStr, 'utf8'), Buffer.from([2])]);
+  const cipher = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+  const enc = Buffer.concat([cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
+  const rs = Buffer.alloc(4);
+  rs.writeUInt32BE(4096, 0);
+  return Buffer.concat([salt, rs, Buffer.from([asPublic.length]), asPublic, enc]);
+}
+
+async function sendWebPushToUser(db, targetUid, title, body) {
+  try {
+    const subs = (db.pushSubs && db.pushSubs[targetUid]) || [];
+    if (!subs.length) return;
+    const { keys } = ensureVapidKeys(db);
+    const payload = JSON.stringify({ title, body, tag: 'mybod-' + Date.now() });
+    const alive = [];
+    await Promise.all(subs.map(async (sub) => {
+      try {
+        const u = new URL(sub.endpoint);
+        const jwt = buildVapidJwt(`${u.protocol}//${u.host}`, 'mailto:alerts@mybod.vercel.app', keys.jwk);
+        const encBody = encryptWebPushPayload(sub, payload);
+        const r = await fetch(sub.endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'Content-Encoding': 'aes128gcm',
+            'TTL': '86400',
+            'Authorization': `vapid t=${jwt}, k=${keys.publicKey}`
+          },
+          body: encBody
+        });
+        if (r.status !== 404 && r.status !== 410) alive.push(sub);
+      } catch {
+        alive.push(sub);
+      }
+    }));
+    db.pushSubs[targetUid] = alive;
+  } catch {}
+}
+
 async function saveMediaFile(db, fileName, buf, contentType) {
   if (BLOB_TOKEN) {
     try {
@@ -864,6 +955,11 @@ module.exports = async (req, res) => {
       };
       if (!Array.isArray(db.messages)) db.messages = [];
       db.messages.push(msg);
+      const senderName = (db.users[senderId] && db.users[senderId].profile.name) || senderId;
+      const pushBody = msg.encrypted
+        ? `Sent an encrypted ${mediaType || 'message'}`
+        : (text || `Sent ${mediaType || 'an attachment'}`);
+      await sendWebPushToUser(db, receiverId, `💬 ${senderName}`, pushBody);
       await writeDB(db);
       return sendJSON(res, 201, { message: msg, kvConfigured: Boolean(KV_URL && KV_TOKEN) });
     }
@@ -1049,6 +1145,7 @@ module.exports = async (req, res) => {
         replyTo: null, reactions: {}, edited: false, status: 'sent',
         createdAt: new Date().toISOString()
       });
+      await sendWebPushToUser(db, partnerId, isSurprise ? '🎁 Surprise Date!' : '💌 Date Proposal', notifText);
       await writeDB(db);
       return sendJSON(res, 201, { date: item });
     }
@@ -1192,8 +1289,31 @@ module.exports = async (req, res) => {
         replyTo: null, reactions: {}, edited: false, status: 'sent', createdAt: new Date().toISOString()
       };
       db.messages.push(msg);
+      await sendWebPushToUser(db, targetId, 'MYBOD • Care Reminder', text);
       await writeDB(db);
       return sendJSON(res, 201, { message: msg });
+    }
+
+    if (pathname === '/api/push/vapid' && req.method === 'GET') {
+      const db = await readDB();
+      const { keys, created } = ensureVapidKeys(db);
+      if (created) await writeDB(db);
+      return sendJSON(res, 200, { publicKey: keys.publicKey });
+    }
+
+    if (pathname === '/api/push/subscribe' && req.method === 'POST') {
+      const db = await readDB();
+      const body = await parseBody(req);
+      const sub = body.subscription;
+      if (!sub || !sub.endpoint || !sub.keys) return sendJSON(res, 400, { error: 'Invalid PushSubscription' });
+      const uid = auth.isAdmin ? String(body.userId || 'lian').toLowerCase() : auth.userId;
+      if (!db.pushSubs) db.pushSubs = {};
+      const list = db.pushSubs[uid] || [];
+      const filtered = list.filter(x => x.endpoint !== sub.endpoint);
+      filtered.push(sub);
+      db.pushSubs[uid] = filtered.slice(-6);
+      await writeDB(db);
+      return sendJSON(res, 200, { ok: true, count: db.pushSubs[uid].length });
     }
 
     const userMatch = pathname.match(/^\/api\/users\/([a-z0-9-]+)(\/sync)?$/i);

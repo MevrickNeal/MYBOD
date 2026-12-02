@@ -974,6 +974,9 @@ function renderHomeTab(area) {
     </div>
 
     <!-- Hero Greeting + Portrait -->
+    ${(/iPhone|iPad|iPod/i.test(navigator.userAgent) && !(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone))
+      ? `<div onclick="openSheet('ios_install')" style="background:var(--accent-lime);color:var(--ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>📱 Add MYBOD to iPhone 15 Home Screen for App Mode &amp; Push</span><i class="fa-solid fa-chevron-right"></i></div>`
+      : ''}
     <div class="home-hero-block">
       <div class="home-hero-copy">
         <h1 class="home-greeting">${getGreetingTime()},<br>${p.name}.</h1>
@@ -1180,6 +1183,14 @@ function renderSettingsTab(area) {
     </div>
 
     <span class="mybod-section-lbl">Personalization</span>
+    <div class="mybod-row" onclick="openSheet('ios_install')">
+      <div class="mybod-row-icon"><i class="fa-brands fa-apple"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">iPhone 15 App Install &amp; Alerts</div>
+        <div class="mybod-row-sub">Add to Home Screen for full-screen &amp; lock-screen push</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
     <div class="mybod-row" onclick="requestMobNotifications()">
       <div class="mybod-row-icon"><i class="fa-solid fa-bell"></i></div>
       <div class="mybod-row-body">
@@ -3414,6 +3425,17 @@ function openSheet(type) {
       </div>
       <button class="ob-continue-btn" onclick="saveMealLog()">Save Meal <i class="fa-solid fa-check"></i></button>
     `;
+  } else if (type === 'ios_install') {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    content.innerHTML = `
+      <div class="sheet-title">📱 MYBOD on iPhone 15</div>
+      <div style="font-size:13px;line-height:1.55;color:#4B4D49;margin-bottom:14px;">
+        ${isStandalone
+          ? '<strong>✅ Installed as iPhone Home Screen App!</strong><br>Tap the button below to enable iOS Lock-Screen Push Notifications so messages, date plans, and hydration reminders arrive even when MYBOD is closed.'
+          : '<strong>Install in 2 taps (No App Store needed):</strong><br>1. Open <code>mybod.vercel.app/mobile/</code> in <strong>Safari</strong>.<br>2. Tap the <strong>Share</strong> icon (square with ↑) → <strong>Add to Home Screen</strong>.<br>3. Open <strong>MYBOD</strong> from your iPhone Home Screen, then tap below to enable iPhone Lock-Screen Notifications.'}
+      </div>
+      <button class="ob-continue-btn" style="width:100%;" onclick="requestMobNotifications()">🔔 Enable iPhone Lock-Screen Alerts</button>
+    `;
   } else if (type === 'report') {
     const thisMonth = todayISO().slice(0, 7);
     const monthName = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -3825,9 +3847,10 @@ async function mobE2eeResolveMedia(m) {
     if (buf.length <= 12) return '';
     const key = await mobDeriveE2eeKey();
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+    const isMp4Voice = (m.mediaName || '').toLowerCase().endsWith('.m4a') || (m.mediaName || '').toLowerCase().endsWith('.mp4');
     const mime = m.mediaType === 'image' ? 'image/jpeg'
       : (m.mediaType === 'video' ? 'video/mp4'
-      : (m.mediaType === 'voice' ? 'audio/webm' : 'application/pdf'));
+      : (m.mediaType === 'voice' ? (isMp4Voice ? 'audio/mp4' : 'audio/webm') : 'application/pdf'));
     const u = URL.createObjectURL(new Blob([pt], { type: mime }));
     _mobE2eeBlobCache.set(m.id, u);
     return u;
@@ -4025,16 +4048,22 @@ async function toggleMobVoice() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     _mobRecChunks = [];
     _mobRecStart = Date.now();
-    _mobRecorder = new MediaRecorder(stream);
+    const recOpts = {};
+    let recMime = 'audio/webm', ext = 'webm';
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+      if (MediaRecorder.isTypeSupported('audio/mp4')) { recMime = 'audio/mp4'; ext = 'm4a'; recOpts.mimeType = recMime; }
+      else if (MediaRecorder.isTypeSupported('audio/webm')) { recMime = 'audio/webm'; ext = 'webm'; recOpts.mimeType = recMime; }
+    }
+    _mobRecorder = new MediaRecorder(stream, recOpts);
     _mobRecorder.ondataavailable = e => { if (e.data.size > 0) _mobRecChunks.push(e.data); };
     _mobRecorder.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
       const sec = Math.max(1, Math.round((Date.now() - _mobRecStart) / 1000));
       const dur = `0:${String(sec).padStart(2, '0')}`;
-      const blob = new Blob(_mobRecChunks, { type: 'audio/webm' });
+      const blob = new Blob(_mobRecChunks, { type: recMime });
       const rd = new FileReader();
       rd.onload = () => {
-        _stagedMedia = { base64: rd.result, name: `voice_${sec}s.webm`, type: 'voice', size: Math.round(blob.size/1024) + ' KB', voiceDuration: dur };
+        _stagedMedia = { base64: rd.result, name: `voice_${sec}s.${ext}`, type: 'voice', size: Math.round(blob.size/1024) + ' KB', voiceDuration: dur };
         const bar = document.getElementById('inb-attach-bar');
         bar.innerHTML = `<span><i class="fa-solid fa-microphone"></i> Voice (${dur}) 🔒</span><button style="border:none;background:transparent;font-weight:700;" onclick="clearStagedMedia()">✕</button>`;
         bar.style.display = 'flex';
@@ -4281,6 +4310,31 @@ async function uploadMobileProfilePhoto(input) {
   }
 }
 
+async function subscribeMobWebPush() {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+    const reg = await navigator.serviceWorker.ready;
+    if (!reg || !reg.pushManager) return false;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const vRes = await fetch(`${API_BASE}/api/push/vapid`, { headers: mobAuthHeaders() });
+      const vData = await vRes.json();
+      if (!vData.publicKey) return false;
+      const b64 = vData.publicKey.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64 + '='.repeat((4 - b64.length % 4) % 4);
+      const raw = atob(pad);
+      const keyArr = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) keyArr[i] = raw.charCodeAt(i);
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyArr });
+    }
+    await fetch(`${API_BASE}/api/push/subscribe`, {
+      method: 'POST', headers: mobAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ subscription: sub })
+    });
+    return true;
+  } catch { return false; }
+}
+
 async function requestMobNotifications() {
   if (window.MYBODNativeNotify) {
     showMobPushNotif('MYBOD Alerts Active', 'Phone push notifications are ready.');
@@ -4290,13 +4344,14 @@ async function requestMobNotifications() {
   if ('Notification' in window) {
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
-      showMobPushNotif('MYBOD Alerts Enabled', 'You will receive chat, date & hydration alerts.');
+      await subscribeMobWebPush();
+      showMobPushNotif('MYBOD Alerts Enabled', 'You will receive chat, date & hydration alerts on your phone.');
       showToast('Push alerts enabled ✓');
     } else {
-      showToast('Notification permission denied in browser');
+      showToast('Allow Notifications in iOS Settings / Safari after Add to Home Screen');
     }
   } else {
-    showToast('In-app alerts active');
+    openSheet('ios_install');
   }
 }
 
@@ -4321,6 +4376,7 @@ async function showMobPushNotif(title, body) {
 
 function startMobNotifPoller() {
   clearInterval(_mobAlertTimer);
+  if ('Notification' in window && Notification.permission === 'granted') subscribeMobWebPush();
   const poll = async () => {
     const myId = localStorage.getItem('mybod_user_id');
     const tok = localStorage.getItem('mybod_token');
@@ -4329,6 +4385,11 @@ function startMobNotifPoller() {
       const res = await fetch(`${API_BASE}/api/messages?userId=${encodeURIComponent(myId)}`, { headers: mobAuthHeaders() });
       if (!res.ok) return;
       const data = await res.json();
+      const unreadCount = (data.unreadChats || 0) + (data.unreadNotifications || 0);
+      if (navigator.setAppBadge) {
+        if (unreadCount > 0) navigator.setAppBadge(unreadCount).catch(() => {});
+        else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+      }
       const seenKey = `mybod_mob_notified_${myId}`;
       const lastSeen = localStorage.getItem(seenKey) || '';
       const incoming = (data.messages || []).filter(m => m.receiverId === myId && (m.createdAt || '') > lastSeen);
