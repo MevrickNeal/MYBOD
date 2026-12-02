@@ -380,26 +380,43 @@ async function kvGet(key) {
 
 async function kvSet(key, val) {
   if (!KV_URL || !KV_TOKEN) return false;
-  await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
+  const payload = typeof val === 'string' ? val : JSON.stringify(val);
+  await fetch(`${KV_URL}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(typeof val === 'string' ? val : JSON.stringify(val))
+    body: JSON.stringify(['SET', key, payload])
   });
   return true;
+}
+
+function normalizeDB(raw) {
+  let db = raw;
+  while (typeof db === 'string') {
+    db = JSON.parse(db);
+  }
+  if (!db || typeof db !== 'object' || !db.users) {
+    return createSeedDB();
+  }
+  if (!Array.isArray(db.messages)) db.messages = [];
+  if (db.users) {
+    Object.values(db.users).forEach(u => {
+      if (Array.isArray(u.routines)) u.routines = applyGenderVideos(u.routines, u.gender);
+    });
+  }
+  return db;
 }
 
 async function readDB() {
   if (KV_URL && KV_TOKEN) {
     const raw = await kvGet('mybod_db_v1');
     if (raw) {
-      const db = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (!Array.isArray(db.messages)) db.messages = [];
-      if (db.users) {
-        Object.values(db.users).forEach(u => {
-          if (Array.isArray(u.routines)) u.routines = applyGenderVideos(u.routines, u.gender);
-        });
+      try {
+        return normalizeDB(raw);
+      } catch {
+        const seed = createSeedDB();
+        await kvSet('mybod_db_v1', JSON.stringify(seed));
+        return seed;
       }
-      return db;
     }
     const seed = createSeedDB();
     await kvSet('mybod_db_v1', JSON.stringify(seed));
@@ -410,14 +427,7 @@ async function readDB() {
     fs.writeFileSync(TMP_DB_PATH, JSON.stringify(seed));
     return seed;
   }
-  const db = JSON.parse(fs.readFileSync(TMP_DB_PATH, 'utf8'));
-  if (!Array.isArray(db.messages)) db.messages = [];
-  if (db.users) {
-    Object.values(db.users).forEach(u => {
-      if (Array.isArray(u.routines)) u.routines = applyGenderVideos(u.routines, u.gender);
-    });
-  }
-  return db;
+  return normalizeDB(fs.readFileSync(TMP_DB_PATH, 'utf8'));
 }
 
 async function writeDB(db) {
@@ -761,6 +771,7 @@ module.exports = async (req, res) => {
         status: 'sent',
         createdAt: new Date().toISOString()
       };
+      if (!Array.isArray(db.messages)) db.messages = [];
       db.messages.push(msg);
       await writeDB(db);
       return sendJSON(res, 201, { message: msg, kvConfigured: Boolean(KV_URL && KV_TOKEN) });
