@@ -61,6 +61,108 @@ body.theme-momo .ob-continue-btn {
 body.theme-momo .ob-shell::before {
   background: linear-gradient(180deg, rgba(139, 92, 246, 0.22) 0%, rgba(167, 139, 250, 0.04) 100%);
 }
+
+/* Compact Enter Studio Button (Matches Lian / Momo pill size) */
+.mob-enter-pill {
+  flex: 1;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: none;
+  background: #171717;
+  color: #DFF553;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .18s ease, color .18s ease, transform .12s ease;
+}
+.mob-enter-pill:active { transform: scale(0.97); }
+body.theme-momo .mob-enter-pill {
+  background: #6D28D9;
+  color: #FFFFFF;
+}
+
+/* Post-Splash Athlete Welcome Ready Screen */
+#welcome-ready-screen {
+  background: linear-gradient(155deg, #FFFFFF 0%, #ECF8B4 58%, #DFF553 100%);
+  align-items: center;
+  justify-content: center;
+  transition: opacity .45s ease, transform .45s ease;
+}
+body.theme-momo #welcome-ready-screen {
+  background: linear-gradient(155deg, #FFFFFF 0%, #EDE9FE 58%, #DDD6FE 100%);
+}
+#welcome-ready-screen.leaving {
+  opacity: 0;
+  transform: translateY(-16px) scale(1.02);
+  pointer-events: none;
+}
+.wr-stage {
+  width: 100%;
+  max-width: 520px;
+  height: 100dvh;
+  padding: calc(34px + env(safe-area-inset-top, 0px)) 24px 0 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  overflow: hidden;
+}
+.wr-badge {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  color: var(--ink);
+}
+.wr-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-lime);
+  margin-left: 3px;
+}
+.wr-copy { margin-top: 10px; animation: wrFadeIn .55s var(--ease-spring) both; }
+.wr-hi { font-size: 16px; font-weight: 700; color: var(--accent-soft-ink); margin-bottom: 6px; }
+.wr-title { font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.8px; color: var(--ink); }
+.wr-split-pill {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--accent-lime);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.wr-img-wrap {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 0;
+}
+.wr-img {
+  max-height: 54vh;
+  max-width: 92%;
+  object-fit: contain;
+  object-position: bottom center;
+  animation: wrSlideUp .65s var(--ease-spring) both;
+}
+@keyframes wrFadeIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes wrSlideUp {
+  from { opacity: 0; transform: translateY(36px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 body.theme-momo .home-start-play {
   color: #EDE9FE;
   background: transparent;

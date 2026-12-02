@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mybod-offline-v6';
+const CACHE_NAME = 'mybod-offline-v7';
 const SHELL_URLS = [
   '/mobile/',
   '/mobile/index.html',
@@ -6,6 +6,8 @@ const SHELL_URLS = [
   '/mobile/styles.css',
   '/mobile/app.js',
   '/assets/muscle-map.js',
+  '/assets/lian-welcome.png',
+  '/assets/momo-welcome.png',
   '/assets/AppLogo.jpeg',
   '/assets/model-lat-pulldown.jpg',
   '/assets/model-bicep-curls.jpg'

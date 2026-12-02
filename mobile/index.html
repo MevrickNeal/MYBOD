@@ -53,18 +53,37 @@
         </div>
 
         <div style="display:flex;gap:8px;margin-bottom:14px;position:relative;z-index:2;">
-          <button type="button" id="mob-pick-lian" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('lian')">Lian (Male)</button>
-          <button type="button" id="mob-pick-momo" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('momo')">Momo (Female)</button>
+          <button type="button" id="mob-pick-lian" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('lian')">Lian</button>
+          <button type="button" id="mob-pick-momo" class="filter-pill" style="flex:1;" onclick="pickLoginIdentity('momo')">Momo</button>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;position:relative;z-index:2;">
-          <input id="mob-login-id" type="text" placeholder="User ID (e.g. lian or momo)"
+          <input id="mob-login-id" type="text" placeholder="User ID"
                  style="padding:14px 16px;border-radius:16px;border:1px solid #E2E4DF;font-size:15px;font-family:inherit;background:rgba(255,255,255,0.92);" />
           <input id="mob-login-pin" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')submitMobileLogin()"
                  style="padding:14px 16px;border-radius:16px;border:1px solid #E2E4DF;font-size:15px;font-family:inherit;background:rgba(255,255,255,0.92);" />
         </div>
         <div id="mob-login-err" style="background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA;padding:10px 12px;border-radius:12px;font-size:12.5px;font-weight:600;margin-bottom:12px;display:none;position:relative;z-index:2;"></div>
-        <button id="mob-enter-btn" class="ob-continue-btn" style="width:100%;position:relative;z-index:2;" onclick="submitMobileLogin()">Enter Studio →</button>
+        <div style="display:flex;gap:8px;position:relative;z-index:2;">
+          <button id="mob-enter-btn" class="mob-enter-pill" onclick="submitMobileLogin()">Enter Studio →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         0C. POST-SPLASH ATHLETE WELCOME SCREEN
+         ========================================================= -->
+    <section id="welcome-ready-screen" class="screen" onclick="finishWelcomeReady()">
+      <div class="wr-stage">
+        <div class="wr-badge">MYBOD<span class="wr-dot"></span></div>
+        <div class="wr-copy">
+          <div id="wr-hi" class="wr-hi">Hey Athlete,</div>
+          <h2 class="wr-title">Excited for today's workout?</h2>
+          <div id="wr-split-pill" class="wr-split-pill">Let's get to work →</div>
+        </div>
+        <div class="wr-img-wrap">
+          <img id="wr-portrait" src="/assets/lian-welcome.png" alt="Ready" class="wr-img" />
+        </div>
       </div>
     </section>
 

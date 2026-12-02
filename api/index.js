@@ -663,7 +663,7 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/version') {
       return sendJSON(res, 200, {
-        version: '2.5.0',
+        version: '2.6.0',
         apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
         webUrl: 'https://mybod.vercel.app/mobile/',
         notes: 'Avatar lightbox, dynamic admin permissions, offline sync queue & login UI'

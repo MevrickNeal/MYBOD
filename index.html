@@ -367,6 +367,18 @@
     .msg-preview-modal.open { display: grid; }
     @media (max-width: 960px) { .msg-shell { grid-template-columns: 1fr; height: auto; } }
 
+    .desk-ready-overlay {
+      position: fixed; inset: 0; z-index: 9998; display: none; flex-direction: column;
+      align-items: center; justify-content: space-between; text-align: center;
+      padding: 46px 24px 0; cursor: pointer;
+      background: linear-gradient(155deg, #FFFFFF 0%, #ECF8B4 58%, #DFF553 100%);
+      transition: opacity .45s ease, transform .45s ease;
+    }
+    body.theme-momo .desk-ready-overlay {
+      background: linear-gradient(155deg, #FFFFFF 0%, #EDE9FE 58%, #DDD6FE 100%);
+    }
+    .desk-ready-overlay.active { display: flex; }
+    .desk-ready-overlay.leaving { opacity: 0; transform: translateY(-16px) scale(1.02); pointer-events: none; }
     @media (max-width: 1100px) {
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       .mid-grid, .bot-grid { grid-template-columns: 1fr; }
@@ -389,6 +401,17 @@
       <span class="boot-logo-text" style="display:block;">MYBOD<span class="boot-logo-dot"></span></span>
       <span class="boot-logo-sub">PERSONAL ATHLETE SYSTEM</span>
     </div>
+  </div>
+
+  <!-- 1B. POST-SPLASH ATHLETE WELCOME SCREEN -->
+  <div id="desk-ready-overlay" class="desk-ready-overlay" onclick="finishDeskWelcomeReady()">
+    <div style="font-size:20px;font-weight:800;">MYBOD<span style="color:var(--accent);">.</span></div>
+    <div>
+      <div id="dwr-hi" style="font-size:18px;font-weight:700;color:var(--ink);opacity:0.8;margin-bottom:6px;">Hey Athlete,</div>
+      <h1 style="font-size:40px;font-weight:800;letter-spacing:-1px;color:var(--ink);">Excited for today's workout?</h1>
+      <div class="badge accent" style="margin-top:12px;font-size:13px;padding:6px 14px;">Preparing your workspace →</div>
+    </div>
+    <img id="dwr-portrait" src="/assets/lian-welcome.png" alt="Welcome" style="max-height:52vh;max-width:85%;object-fit:contain;object-position:bottom center;" />
   </div>
 
   <!-- 2. LOGIN STAGE (GLASSMORPHISM CARDS + THEME HOVER) -->
@@ -866,10 +889,35 @@
       if (topAv) topAv.src = customAv || (isMomo ? '/assets/momo-card.jpg' : '/assets/Lian%20in%20Black%20Tank%20Top.png');
     }
 
-    async function enterDesktopWorkspace(forceNetwork = false) {
+    let _deskWrTimer = null;
+    function showDeskWelcomeReady(isMomo, name, delayMs = 0) {
+      clearTimeout(_deskWrTimer);
+      const run = () => {
+        const ov = document.getElementById('desk-ready-overlay');
+        if (!ov) return;
+        ov.classList.remove('leaving');
+        document.getElementById('dwr-hi').textContent = `Hey ${name || (isMomo ? 'Momo' : 'Lian')},`;
+        document.getElementById('dwr-portrait').src = isMomo ? '/assets/momo-welcome.png' : '/assets/lian-welcome.png';
+        ov.classList.add('active');
+        _deskWrTimer = setTimeout(finishDeskWelcomeReady, 1900);
+      };
+      if (delayMs > 0) _deskWrTimer = setTimeout(run, delayMs);
+      else run();
+    }
+    function finishDeskWelcomeReady() {
+      clearTimeout(_deskWrTimer);
+      const ov = document.getElementById('desk-ready-overlay');
+      if (ov && ov.classList.contains('active')) {
+        ov.classList.add('leaving');
+        setTimeout(() => { ov.classList.remove('active', 'leaving'); }, 400);
+      }
+    }
+
+    async function enterDesktopWorkspace(forceNetwork = false, fromBoot = false) {
       if (!session || !session.token) { desktopLogout(); return; }
       const isMomo = !session.isAdmin && (session.userId === 'momo' || session.gender === 'female');
       document.body.classList.toggle('theme-momo', isMomo);
+      if (!session.isAdmin) showDeskWelcomeReady(isMomo, session.name, fromBoot ? 1550 : 0);
       document.getElementById('login-stage').classList.remove('active');
       document.getElementById('desk-shell').classList.add('active');
       document.getElementById('top-user-name').textContent = session.name;
@@ -2586,7 +2634,7 @@
       if (saved) {
         try {
           session = JSON.parse(saved);
-          if (session && session.token) { enterDesktopWorkspace(false); return; }
+          if (session && session.token) { enterDesktopWorkspace(false, true); return; }
           localStorage.removeItem('mybod_desk_session');
           session = null;
         } catch {}

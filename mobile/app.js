@@ -3989,8 +3989,8 @@ function pickLoginIdentity(id) {
 async function precacheUserAssetsOffline(routines) {
   try {
     if ('caches' in window) {
-      const cache = await caches.open('mybod-offline-v6');
-      const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/AppLogo.jpeg']);
+      const cache = await caches.open('mybod-offline-v7');
+      const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/lian-welcome.png', '/assets/momo-welcome.png', '/assets/AppLogo.jpeg']);
       (routines || []).forEach(r => {
         if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
         if (r.modePhotos) Object.values(r.modePhotos).forEach(p => urls.add(p.startsWith('/') ? p : '/' + p));
@@ -4047,10 +4047,9 @@ async function submitMobileLogin() {
     applyMobPermissions(state.permissions);
     precacheUserAssetsOffline(state.routines);
     startMobNotifPoller();
-    goScreen('main-shell');
-    renderActiveTab();
-    showToast(`Signed in: ${state.profile.name} (Offline ready)`);
+    showToast(`Signed in: ${state.profile.name}`);
     autoAskNotificationPermission();
+    showWelcomeReadyThenDashboard(u.id === 'momo' || u.gender === 'female', state.profile.name, 0);
   } catch {
     errEl.textContent = 'Network error — check connection';
     errEl.style.display = 'block';
@@ -4824,7 +4823,50 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.5.0';
+const MYBOD_CLIENT_VERSION = '2.6.0';
+let _wrTimer = null;
+
+function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {
+  clearTimeout(_wrTimer);
+  const startWelcome = () => {
+    const scr = document.getElementById('welcome-ready-screen');
+    if (!scr) { goScreen('main-shell'); renderActiveTab(); return; }
+    scr.classList.remove('leaving');
+    const port = document.getElementById('wr-portrait');
+    if (port) port.src = isFemale ? '/assets/momo-welcome.png' : '/assets/lian-welcome.png';
+    const hi = document.getElementById('wr-hi');
+    if (hi) hi.textContent = `Hey ${name || (isFemale ? 'Momo' : 'Lian')},`;
+    const pill = document.getElementById('wr-split-pill');
+    if (pill && typeof getTodayPlanInfo === 'function') {
+      const info = getTodayPlanInfo();
+      pill.textContent = `Today: ${info.label} →`;
+    }
+    goScreen('welcome-ready-screen');
+    _wrTimer = setTimeout(finishWelcomeReady, 2000);
+  };
+  if (afterSplashMs > 0) _wrTimer = setTimeout(startWelcome, afterSplashMs);
+  else startWelcome();
+}
+
+function finishWelcomeReady() {
+  clearTimeout(_wrTimer);
+  const scr = document.getElementById('welcome-ready-screen');
+  if (scr && scr.classList.contains('active')) {
+    scr.classList.add('leaving');
+    setTimeout(() => {
+      scr.classList.remove('leaving');
+      goScreen('main-shell');
+      renderActiveTab();
+      if (localStorage.getItem('mybod_notif_prompted') !== '1') {
+        setTimeout(() => {
+          if (window.MYBODNativeNotify || ('Notification' in window && Notification.permission === 'default')) {
+            openSheet('app_notif');
+          }
+        }, 700);
+      }
+    }, 380);
+  }
+}
 let _latestServerInfo = null;
 
 async function checkLatestVersionQuiet() {
@@ -4890,15 +4932,10 @@ window.addEventListener('DOMContentLoaded', () => {
     goScreen('login-screen');
   } else {
     startMobNotifPoller();
-    goScreen('main-shell');
-    renderActiveTab();
-    if (localStorage.getItem('mybod_notif_prompted') !== '1') {
-      setTimeout(() => {
-        if (window.MYBODNativeNotify || ('Notification' in window && Notification.permission === 'default')) {
-          openSheet('app_notif');
-        }
-      }, 2200);
-    }
+    const isMomo = uid === 'momo' || state.profile.gender === 'female';
+    document.body.classList.toggle('theme-momo', isMomo);
+    applyMobPermissions(state.permissions);
+    showWelcomeReadyThenDashboard(isMomo, state.profile.name || (isMomo ? 'Momo' : 'Lian'), 1550);
     fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}`, { headers: mobAuthHeaders() })
       .then(r => {
         if (r.status === 401) { logoutMobileUser(); return null; }
