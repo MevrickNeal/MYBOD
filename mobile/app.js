@@ -3647,6 +3647,20 @@ function pickLoginIdentity(id) {
   if (el) el.value = id;
 }
 
+async function precacheUserAssetsOffline(routines) {
+  try {
+    if ('caches' in window) {
+      const cache = await caches.open('mybod-offline-v1');
+      const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/styles.css', '/mobile/app.js', '/assets/AppLogo.jpeg']);
+      (routines || []).forEach(r => {
+        if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
+        if (r.modePhotos) Object.values(r.modePhotos).forEach(p => urls.add(p.startsWith('/') ? p : '/' + p));
+      });
+      await Promise.allSettled([...urls].map(u => cache.add(u)));
+    }
+  } catch {}
+}
+
 async function submitMobileLogin() {
   const idEl = document.getElementById('mob-login-id');
   const pinEl = document.getElementById('mob-login-pin');
@@ -3682,9 +3696,10 @@ async function submitMobileLogin() {
     if (Array.isArray(u.measurementHistory)) state.measurementHistory = u.measurementHistory;
     state.onboarding.completed = true;
     _origSaveState();
+    precacheUserAssetsOffline(state.routines);
     goScreen('main-shell');
     renderActiveTab();
-    showToast(`Welcome, ${state.profile.name}!`);
+    showToast(`Signed in: ${state.profile.name} (Offline ready)`);
   } catch {
     errEl.textContent = 'Network error — check connection';
     errEl.style.display = 'block';
@@ -3740,6 +3755,9 @@ async function sendMobileInbox(myId, peerId) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
   const boot = document.getElementById('boot-intro');
   if (boot) {
     setTimeout(() => boot.classList.add('white-phase'), 720);

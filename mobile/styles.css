@@ -31,7 +31,7 @@
 
 body {
   background: var(--bg-warm);
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--ink);
   min-height: 100vh;
   overflow-x: hidden;

@@ -445,6 +445,26 @@ module.exports = async (req, res) => {
       return sendJSON(res, 200, { users, appConfig: db.appConfig });
     }
 
+    if (pathname === '/api/couple-plan' && req.method === 'POST') {
+      const db = await readDB();
+      const body = await parseBody(req);
+      const day = String(body.day || 'SAT').toUpperCase();
+      const tag = String(body.tag || 'Push');
+      const label = String(body.label || 'Couple Session').trim();
+      const exerciseIds = Array.isArray(body.exerciseIds) ? body.exerciseIds : [];
+      ['lian', 'momo'].forEach(uid => {
+        const u = db.users[uid];
+        if (!u || !Array.isArray(u.schedule)) return;
+        const idx = u.schedule.findIndex(s => s.day === day);
+        if (idx >= 0) {
+          u.schedule[idx] = { day, tag, label, exerciseIds };
+          u.updatedAt = new Date().toISOString();
+        }
+      });
+      await writeDB(db);
+      return sendJSON(res, 200, { ok: true });
+    }
+
     if (pathname === '/api/upload' && req.method === 'POST') {
       const body = await parseBody(req);
       if (!body.mediaBase64) return sendJSON(res, 400, { error: 'mediaBase64 required' });

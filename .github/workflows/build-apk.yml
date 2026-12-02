@@ -34,6 +34,17 @@ jobs:
           s = s.replace("android:label=\"mybod_athlete\"", "android:label=\"MYBOD\" android:usesCleartextTraffic=\"true\"", 1)
           open(p, "w").write(s)
           '
+          pip3 install --quiet Pillow
+          python3 -c '
+          from PIL import Image
+          import os
+          img = Image.open("assets/AppLogo.jpeg").convert("RGBA")
+          sizes = {"mipmap-mdpi":48, "mipmap-hdpi":72, "mipmap-xhdpi":96, "mipmap-xxhdpi":144, "mipmap-xxxhdpi":192}
+          for folder, sz in sizes.items():
+              out = f"android/app/src/main/res/{folder}/ic_launcher.png"
+              os.makedirs(os.path.dirname(out), exist_ok=True)
+              img.resize((sz, sz), Image.LANCZOS).save(out, "PNG")
+          '
       - name: Install dependencies
         working-directory: flutter_app
         run: flutter pub get
