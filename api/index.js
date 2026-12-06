@@ -217,88 +217,94 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+const MW_CDN_BASE = 'https://media.musclewiki.com/media/uploads/videos/branded/';
+function normalizeMwVideoUrl(u) {
+  if (!u || typeof u !== 'string') return '';
+  return u.replace(/^https?:\/\/(?:www\.)?musclewiki\.com\/api-next\/videos\//i, MW_CDN_BASE);
+}
+
 const VIDEO_CATALOG = {
   male: {
     'chest-press': {
-      default: 'https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4',
+      default: MW_CDN_BASE + 'male-Smithmachine-bench-press-side.mp4',
       modes: {
-        Smith: 'https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4',
-        Machine: 'https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4',
-        Dumbbell: 'https://musclewiki.com/api-next/videos/male-dumbbell-bench-press-side_rqe1iTe.mp4'
+        Smith: MW_CDN_BASE + 'male-Smithmachine-bench-press-side.mp4',
+        Machine: MW_CDN_BASE + 'male-Smithmachine-bench-press-side.mp4',
+        Dumbbell: MW_CDN_BASE + 'male-dumbbell-bench-press-side_rqe1iTe.mp4'
       }
     },
-    'shoulder-press': { default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-overhead-press-front.mp4' },
-    'lateral-raise': { default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-lateral-raise-front.mp4' },
-    'front-raise': { default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-front-raise-side.mp4' },
-    'pec-deck': { default: 'https://musclewiki.com/api-next/videos/male-Machine-machine-pec-fly-side.mp4' },
-    'triceps-pulldown': { default: 'https://musclewiki.com/api-next/videos/male-Cables-cable-push-down-side.mp4' },
-    'lat-pulldown': { default: 'https://musclewiki.com/api-next/videos/male-machine-pulldown-side.mp4' },
-    'assisted-pullup': { default: 'https://musclewiki.com/api-next/videos/male-Machine-machine-assisted-pull-up-side.mp4' },
-    'cable-row': { default: 'https://musclewiki.com/api-next/videos/male-machine-seated-cable-row-side.mp4' },
-    'preacher-curl': { default: 'https://musclewiki.com/api-next/videos/male-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4' },
+    'shoulder-press': { default: MW_CDN_BASE + 'male-Dumbbells-dumbbell-overhead-press-front.mp4' },
+    'lateral-raise': { default: MW_CDN_BASE + 'male-Dumbbells-dumbbell-lateral-raise-front.mp4' },
+    'front-raise': { default: MW_CDN_BASE + 'male-Dumbbells-dumbbell-front-raise-side.mp4' },
+    'pec-deck': { default: MW_CDN_BASE + 'male-Machine-machine-pec-fly-side.mp4' },
+    'triceps-pulldown': { default: MW_CDN_BASE + 'male-Cables-cable-push-down-side.mp4' },
+    'lat-pulldown': { default: MW_CDN_BASE + 'male-machine-pulldown-side.mp4' },
+    'assisted-pullup': { default: MW_CDN_BASE + 'male-Machine-machine-assisted-pull-up-side.mp4' },
+    'cable-row': { default: MW_CDN_BASE + 'male-machine-seated-cable-row-side.mp4' },
+    'preacher-curl': { default: MW_CDN_BASE + 'male-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4' },
     'bicep-curls': {
-      default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-curl-side.mp4',
+      default: MW_CDN_BASE + 'male-Dumbbells-dumbbell-curl-side.mp4',
       modes: {
-        Dumbbell: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-curl-side.mp4',
-        Barbell: 'https://musclewiki.com/api-next/videos/male-Barbell-ez-bar-curl-side.mp4',
-        Reverse: 'https://musclewiki.com/api-next/videos/male-Barbell-ez-bar-reverse-curl-side.mp4'
+        Dumbbell: MW_CDN_BASE + 'male-Dumbbells-dumbbell-curl-side.mp4',
+        Barbell: MW_CDN_BASE + 'male-Barbell-ez-bar-curl-side.mp4',
+        Reverse: MW_CDN_BASE + 'male-Barbell-ez-bar-reverse-curl-side.mp4'
       }
     },
-    'hammer-curls': { default: 'https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-hammer-curl-front.mp4' },
-    'deadlift': { default: 'https://musclewiki.com/api-next/videos/male-Smithmachine-staggered-deadlift-side.mp4' },
+    'hammer-curls': { default: MW_CDN_BASE + 'male-Dumbbells-dumbbell-hammer-curl-front.mp4' },
+    'deadlift': { default: MW_CDN_BASE + 'male-Smithmachine-staggered-deadlift-side.mp4' },
     'smith-squat': {
-      default: 'https://musclewiki.com/api-next/videos/male-Smithmachine-squat-side.mp4',
+      default: MW_CDN_BASE + 'male-Smithmachine-squat-side.mp4',
       modes: {
-        Smith: 'https://musclewiki.com/api-next/videos/male-Smithmachine-squat-side.mp4',
-        Dumbbell: 'https://musclewiki.com/api-next/videos/male-dumbbell-goblet-squat-front.mp4'
+        Smith: MW_CDN_BASE + 'male-Smithmachine-squat-side.mp4',
+        Dumbbell: MW_CDN_BASE + 'male-dumbbell-goblet-squat-front.mp4'
       }
     },
-    'leg-press': { default: 'https://musclewiki.com/api-next/videos/male-Machine-machine-leg-press-front.mp4' },
-    'leg-extension': { default: 'https://musclewiki.com/api-next/videos/male-machine-leg-extension-front.mp4' },
-    'hamstring-curl': { default: 'https://musclewiki.com/api-next/videos/male-machine-hamstring-curl-side.mp4' },
-    'jumping-jacks': { default: 'https://musclewiki.com/api-next/videos/male-Cardio-cardio-jumping-jacks-front.mp4' },
-    'spin-bike': { default: 'https://musclewiki.com/api-next/videos/male-Cardio-stationary-bike-side.mp4' }
+    'leg-press': { default: MW_CDN_BASE + 'male-Machine-machine-leg-press-front.mp4' },
+    'leg-extension': { default: MW_CDN_BASE + 'male-machine-leg-extension-front.mp4' },
+    'hamstring-curl': { default: MW_CDN_BASE + 'male-machine-hamstring-curl-side.mp4' },
+    'jumping-jacks': { default: MW_CDN_BASE + 'male-Cardio-cardio-jumping-jacks-front.mp4' },
+    'spin-bike': { default: MW_CDN_BASE + 'male-Cardio-stationary-bike-side.mp4' }
   },
   female: {
     'chest-press': {
-      default: 'https://musclewiki.com/api-next/videos/female-Smithmachine-bench-press-side.mp4',
+      default: MW_CDN_BASE + 'female-Smithmachine-bench-press-side.mp4',
       modes: {
-        Smith: 'https://musclewiki.com/api-next/videos/female-Smithmachine-bench-press-side.mp4',
-        Machine: 'https://musclewiki.com/api-next/videos/female-Smithmachine-bench-press-side.mp4',
-        Dumbbell: 'https://musclewiki.com/api-next/videos/female-dumbbell-bench-press-side_5wGWrBA.mp4'
+        Smith: MW_CDN_BASE + 'female-Smithmachine-bench-press-side.mp4',
+        Machine: MW_CDN_BASE + 'female-Smithmachine-bench-press-side.mp4',
+        Dumbbell: MW_CDN_BASE + 'female-dumbbell-bench-press-side_5wGWrBA.mp4'
       }
     },
-    'shoulder-press': { default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-overhead-press-side.mp4' },
-    'lateral-raise': { default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-lateral-raise-front.mp4' },
-    'front-raise': { default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-front-raise-side.mp4' },
-    'pec-deck': { default: 'https://musclewiki.com/api-next/videos/female-Machine-machine-pec-fly-side.mp4' },
-    'triceps-pulldown': { default: 'https://musclewiki.com/api-next/videos/female-Cables-cable-push-down-front.mp4' },
-    'lat-pulldown': { default: 'https://musclewiki.com/api-next/videos/female-machine-pulldown-side.mp4' },
-    'assisted-pullup': { default: 'https://musclewiki.com/api-next/videos/female-Machine-machine-assisted-pull-up-front.mp4' },
-    'cable-row': { default: 'https://musclewiki.com/api-next/videos/female-machine-seated-cable-row-front.mp4' },
-    'preacher-curl': { default: 'https://musclewiki.com/api-next/videos/female-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4' },
+    'shoulder-press': { default: MW_CDN_BASE + 'female-Dumbbells-dumbbell-overhead-press-side.mp4' },
+    'lateral-raise': { default: MW_CDN_BASE + 'female-Dumbbells-dumbbell-lateral-raise-front.mp4' },
+    'front-raise': { default: MW_CDN_BASE + 'female-Dumbbells-dumbbell-front-raise-side.mp4' },
+    'pec-deck': { default: MW_CDN_BASE + 'female-Machine-machine-pec-fly-side.mp4' },
+    'triceps-pulldown': { default: MW_CDN_BASE + 'female-Cables-cable-push-down-front.mp4' },
+    'lat-pulldown': { default: MW_CDN_BASE + 'female-machine-pulldown-side.mp4' },
+    'assisted-pullup': { default: MW_CDN_BASE + 'female-Machine-machine-assisted-pull-up-front.mp4' },
+    'cable-row': { default: MW_CDN_BASE + 'female-machine-seated-cable-row-front.mp4' },
+    'preacher-curl': { default: MW_CDN_BASE + 'female-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4' },
     'bicep-curls': {
-      default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-curl-side.mp4',
+      default: MW_CDN_BASE + 'female-Dumbbells-dumbbell-curl-side.mp4',
       modes: {
-        Dumbbell: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-curl-side.mp4',
-        Barbell: 'https://musclewiki.com/api-next/videos/female-Barbell-ez-bar-curl-side.mp4',
-        Reverse: 'https://musclewiki.com/api-next/videos/female-Barbell-ez-bar-reverse-curl-side.mp4'
+        Dumbbell: MW_CDN_BASE + 'female-Dumbbells-dumbbell-curl-side.mp4',
+        Barbell: MW_CDN_BASE + 'female-Barbell-ez-bar-curl-side.mp4',
+        Reverse: MW_CDN_BASE + 'female-Barbell-ez-bar-reverse-curl-side.mp4'
       }
     },
-    'hammer-curls': { default: 'https://musclewiki.com/api-next/videos/female-Dumbbells-dumbbell-hammer-curl-side.mp4' },
-    'deadlift': { default: 'https://musclewiki.com/api-next/videos/female-Smithmachine-staggered-deadlift-side.mp4' },
+    'hammer-curls': { default: MW_CDN_BASE + 'female-Dumbbells-dumbbell-hammer-curl-side.mp4' },
+    'deadlift': { default: MW_CDN_BASE + 'female-Smithmachine-staggered-deadlift-side.mp4' },
     'smith-squat': {
-      default: 'https://musclewiki.com/api-next/videos/female-Smithmachine-squat-side.mp4',
+      default: MW_CDN_BASE + 'female-Smithmachine-squat-side.mp4',
       modes: {
-        Smith: 'https://musclewiki.com/api-next/videos/female-Smithmachine-squat-side.mp4',
-        Dumbbell: 'https://musclewiki.com/api-next/videos/female-dumbbell-goblet-squat-side.mp4'
+        Smith: MW_CDN_BASE + 'female-Smithmachine-squat-side.mp4',
+        Dumbbell: MW_CDN_BASE + 'female-dumbbell-goblet-squat-side.mp4'
       }
     },
-    'leg-press': { default: 'https://musclewiki.com/api-next/videos/female-Machine-machine-leg-press-front.mp4' },
-    'leg-extension': { default: 'https://musclewiki.com/api-next/videos/female-machine-leg-extension-side.mp4' },
-    'hamstring-curl': { default: 'https://musclewiki.com/api-next/videos/female-machine-hamstring-curl-front.mp4' },
-    'jumping-jacks': { default: 'https://musclewiki.com/api-next/videos/female-Cardio-cardio-jumping-jacks-front.mp4' },
-    'spin-bike': { default: 'https://musclewiki.com/api-next/videos/female-Cardio-stationary-bike-side.mp4' }
+    'leg-press': { default: MW_CDN_BASE + 'female-Machine-machine-leg-press-front.mp4' },
+    'leg-extension': { default: MW_CDN_BASE + 'female-machine-leg-extension-side.mp4' },
+    'hamstring-curl': { default: MW_CDN_BASE + 'female-machine-hamstring-curl-front.mp4' },
+    'jumping-jacks': { default: MW_CDN_BASE + 'female-Cardio-cardio-jumping-jacks-front.mp4' },
+    'spin-bike': { default: MW_CDN_BASE + 'female-Cardio-stationary-bike-side.mp4' }
   }
 };
 
@@ -312,6 +318,12 @@ function applyGenderVideos(routines, gender = 'male') {
   return (routines || []).map(r => {
     const entry = cat[r.id];
     const next = { ...r };
+    if (next.videoUrl) next.videoUrl = normalizeMwVideoUrl(next.videoUrl);
+    if (next.modeVideos && typeof next.modeVideos === 'object') {
+      const cleaned = {};
+      Object.entries(next.modeVideos).forEach(([k, v]) => { cleaned[k] = normalizeMwVideoUrl(v); });
+      next.modeVideos = cleaned;
+    }
     if (gender === 'female' && femalePhotos[r.id] && (!next.defaultPhoto || next.defaultPhoto.startsWith('assets/model-'))) {
       next.defaultPhoto = femalePhotos[r.id];
     }
@@ -327,6 +339,109 @@ function applyGenderVideos(routines, gender = 'male') {
     }
     return next;
   });
+}
+
+function estimateLogDurationSec(l) {
+  if (!l) return 0;
+  if (l.exerciseId === 'treadmill' || l.unit === 'km') return Math.max(60, Number(l.reps || 1) * 60);
+  if (l.unit === 'sec') return Math.max(30, Number(l.rawWeight || l.reps * 60 || 60));
+  const brk = Number(l.breakSec || 90);
+  return 45 + Math.min(240, Math.max(30, brk));
+}
+
+function estimateLogBurnKcal(l, bodyWeightKg = 70) {
+  if (!l) return 0;
+  if (l.exerciseId === 'treadmill' || l.unit === 'km') return Math.max(5, Math.round(Number(l.kcal || l.volume || (l.reps || 10) * 8)));
+  const bw = Number(bodyWeightKg) > 25 ? Number(bodyWeightKg) : 70;
+  if (l.unit === 'sec') {
+    const sec = Math.max(30, Number(l.rawWeight || 60));
+    const met = l.exerciseId === 'full-stretch' ? 3.0 : 7.2;
+    return Math.max(4, Math.round((met * bw * 3.5 / 200) * (sec / 60)));
+  }
+  const durMin = estimateLogDurationSec(l) / 60;
+  const volFactor = Math.min(18, Math.round(Number(l.volume || 0) * 0.01));
+  return Math.max(6, Math.round((5.2 * bw * 3.5 / 200) * durMin + volFactor));
+}
+
+function computeUserWorkoutAnalytics(u, today) {
+  const bw = Number((u.measurements && u.measurements.weight) || 70);
+  const wLogs = u.workoutLogs || [];
+  const routines = u.routines || [];
+  const sched = u.schedule || [];
+  const dayIdx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+  const todayPlan = sched[dayIdx] || sched[0] || { tag: 'Push', label: 'Workout', exerciseIds: [] };
+  const todayLogs = wLogs.filter(l => l.date === today);
+
+  let totalGymSec = 0, totalKcalBurned = 0;
+  let todayGymSec = 0, todayKcalBurned = 0;
+  const byDate = {};
+  wLogs.forEach(l => {
+    const sec = estimateLogDurationSec(l);
+    const kc = estimateLogBurnKcal(l, bw);
+    totalGymSec += sec;
+    totalKcalBurned += kc;
+    if (l.date === today) { todayGymSec += sec; todayKcalBurned += kc; }
+    if (l.date) {
+      if (!byDate[l.date]) byDate[l.date] = { sec: 0, kcal: 0, sets: 0 };
+      byDate[l.date].sec += sec;
+      byDate[l.date].kcal += kc;
+      byDate[l.date].sets += 1;
+    }
+  });
+
+  const plannedList = (todayPlan.exerciseIds || []).map(id => routines.find(r => r.id === id)).filter(Boolean);
+  const seenIds = new Set(plannedList.map(r => r.id));
+  todayLogs.forEach(l => {
+    const ex = routines.find(r => r.id === l.exerciseId || r.title === l.title);
+    if (ex && !seenIds.has(ex.id)) { seenIds.add(ex.id); plannedList.push(ex); }
+  });
+
+  let plannedTargetSum = 0, plannedDoneSum = 0;
+  const exercisesBreakdown = plannedList.map(r => {
+    const logsForEx = todayLogs.filter(l => l.exerciseId === r.id || l.title === r.title);
+    const isTimed = Boolean(r.isTimed || r.split === 'warmup' || r.split === 'cardio');
+    const targetSets = isTimed ? 1 : Math.max(1, Number(r.targetSets || 3));
+    const setsDone = logsForEx.length;
+    plannedTargetSum += targetSets;
+    plannedDoneSum += Math.min(targetSets, setsDone);
+    const pct = Math.min(100, Math.round((setsDone / targetSets) * 100));
+    const status = setsDone >= targetSets ? 'done' : (setsDone > 0 ? 'partial' : 'pending');
+    const kcalBurned = logsForEx.reduce((s, l) => s + estimateLogBurnKcal(l, bw), 0);
+    const minSpent = Math.round(logsForEx.reduce((s, l) => s + estimateLogDurationSec(l), 0) / 60);
+    return { id: r.id, title: r.title, defaultPhoto: r.defaultPhoto, targetSets, setsDone, pct, status, kcalBurned, minSpent };
+  });
+
+  const completionPct = plannedTargetSum > 0 ? Math.min(100, Math.round((plannedDoneSum / plannedTargetSum) * 100)) : (todayLogs.length ? 100 : 0);
+  const doneCount = exercisesBreakdown.filter(x => x.status === 'done').length;
+
+  const recent7Gym = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const iso = d.toISOString().slice(0, 10);
+    const info = byDate[iso] || { sec: 0, kcal: 0, sets: 0 };
+    recent7Gym.push({
+      date: iso,
+      day: d.toLocaleDateString('en-US', { weekday: 'short' }),
+      min: Math.round(info.sec / 60),
+      kcal: Math.round(info.kcal),
+      sets: info.sets
+    });
+  }
+
+  return {
+    todayKcalBurned: Math.round(todayKcalBurned),
+    totalKcalBurned: Math.round(totalKcalBurned),
+    todayGymMin: Math.round(todayGymSec / 60),
+    totalGymMin: Math.round(totalGymSec / 60),
+    totalSessions: Object.keys(byDate).length,
+    completionPct,
+    doneCount,
+    totalPlanned: exercisesBreakdown.length,
+    todayPlanLabel: todayPlan.label || `${todayPlan.tag || 'Workout'} Day`,
+    exercisesBreakdown,
+    recent7Gym
+  };
 }
 
 function createDefaultRoutines(gender = 'male') {
@@ -668,10 +783,10 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/version') {
       return sendJSON(res, 200, {
-        version: '2.7.1',
+        version: '2.8.0',
         apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
         webUrl: 'https://mybod.vercel.app/mobile/',
-        notes: 'Messenger sound & sender notifications, per-user avatar isolation, clean desktop login cards, and Let\'s Go welcome screen'
+        notes: 'Working MuscleWiki CDN form videos, daily workout completion %, calories burned & gym time visual reports'
       });
     }
 
@@ -777,6 +892,7 @@ module.exports = async (req, res) => {
           totalSets: wLogs.length,
           todaySets,
           activeDays,
+          workoutAnalytics: computeUserWorkoutAnalytics(u, today),
           permissions: getUserPerms(u),
           wipedAt: u.wipedAt || '',
           schedule: u.schedule || [],

@@ -925,6 +925,9 @@ function renderHomeTab(area) {
   const m = state.measurements;
   const p = state.profile;
   const avatarImg = getMobProfileAvatarUrl();
+  const rep = computeMobWorkoutReport();
+  const totalHrsStr = rep.totalGymMin >= 60 ? `${Math.floor(rep.totalGymMin / 60)}h ${rep.totalGymMin % 60}m` : `${rep.totalGymMin}m`;
+  const max7Min = Math.max(20, ...rep.recent7Gym.map(x => x.min));
   const heroPortrait = 'assets/model-lat-pulldown.jpg';
   const waterL = (log.waterMl / 1000).toFixed(1);
   const waterTargetL = (p.dailyWaterTargetMl / 1000).toFixed(1);
@@ -1099,14 +1102,93 @@ function renderHomeTab(area) {
           ${info.label}
         </div>
         <div style="font-size:12px;color:#6E6E6A;margin:4px 0 12px 0;">
-          ${splitRoutines.length || state.routines.length} exercises • ${info.todaySets} sets today
+          ${rep.doneCount}/${rep.totalPlanned} exercises done • <strong>${rep.completionPct}%</strong> report • ${rep.todayKcalBurned} kcal burned
         </div>
         <button class="home-start-btn" style="padding:10px 16px;" onclick="switchTab('workout')">
-          <span>View Workout</span>
+          <span>${rep.completionPct >= 100 ? 'Workout Complete 🏆' : (rep.todaySets > 0 ? 'Continue Workout' : 'View Workout')}</span>
           <i class="fa-solid fa-arrow-right" style="font-size:11px;"></i>
         </button>
       </div>
       <img class="tw-img" src="${todayImg}" alt="Today's Workout" />
+    </div>
+
+    <!-- Visual Dashboard: Calories Burned + Overall Time Spent in Gym + Done Exercises -->
+    <div class="bento-2-grid">
+      <div class="bento-card" onclick="switchTab('workout')" style="cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-fire-flame-curved" style="color:#F97316;"></i> Calories Burned
+          </span>
+          <span style="font-size:10.5px;font-weight:700;background:#FFF7ED;color:#EA580C;padding:2px 8px;border-radius:999px;">Today</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:6px;margin-top:8px;">
+          <strong style="font-size:24px;letter-spacing:-0.5px;">${rep.todayKcalBurned}</strong>
+          <span style="font-size:12px;color:#6E6E6A;font-weight:600;">kcal</span>
+        </div>
+        <div style="height:6px;background:#ECECE8;border-radius:999px;overflow:hidden;margin:8px 0 6px;">
+          <div style="height:100%;width:${Math.min(100, Math.round((rep.todayKcalBurned / 450) * 100))}%;background:linear-gradient(90deg,#FB923C,#EF4444);border-radius:999px;"></div>
+        </div>
+        <div style="font-size:11px;color:#6E6E6A;">All-time burned: <strong style="color:#171717;">${rep.totalKcalBurned.toLocaleString()} kcal</strong></div>
+      </div>
+
+      <div class="bento-card" onclick="switchTab('progress')" style="cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-stopwatch" style="color:#16A34A;"></i> Gym Time
+          </span>
+          <span style="font-size:10.5px;font-weight:700;background:#ECFDF5;color:#059669;padding:2px 8px;border-radius:999px;">${rep.totalSessions} days</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:6px;margin-top:8px;">
+          <strong style="font-size:24px;letter-spacing:-0.5px;">${rep.todayGymMin}</strong>
+          <span style="font-size:12px;color:#6E6E6A;font-weight:600;">min today</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:36px;margin:6px 0 4px;">
+          ${rep.recent7Gym.map(d => {
+            const h = d.min > 0 ? Math.max(8, Math.round((d.min / max7Min) * 32)) : 4;
+            return `<div title="${d.day}: ${d.min}m • ${d.kcal} kcal" style="height:${h}px;border-radius:4px;background:${d.isToday ? 'var(--accent-lime)' : (d.min > 0 ? '#171717' : '#E5E7EB')};"></div>`;
+          }).join('')}
+        </div>
+        <div style="font-size:11px;color:#6E6E6A;">Overall total: <strong style="color:#171717;">${totalHrsStr}</strong></div>
+      </div>
+    </div>
+
+    <!-- Daily Exercises Done Visual Tracker -->
+    <div class="studio-card" style="padding:14px 16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+        <div>
+          <div style="font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-list-check" style="color:var(--accent-strong);"></i> Daily Exercises Report
+          </div>
+          <div style="font-size:11.5px;color:#6E6E6A;margin-top:2px;">
+            ${rep.doneCount} of ${rep.totalPlanned} done • ${rep.completionPct}% workout complete
+          </div>
+        </div>
+        <div style="position:relative;width:46px;height:46px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg width="46" height="46" viewBox="0 0 46 46" style="transform:rotate(-90deg);">
+            <circle cx="23" cy="23" r="18" fill="none" stroke="#ECECE8" stroke-width="5" />
+            <circle cx="23" cy="23" r="18" fill="none" stroke="${rep.completionPct >= 100 ? '#16A34A' : 'var(--accent-strong)'}" stroke-width="5" stroke-linecap="round"
+                    stroke-dasharray="113.1" stroke-dashoffset="${(113.1 * (1 - rep.completionPct / 100)).toFixed(1)}" />
+          </svg>
+          <span style="position:absolute;font-size:10.5px;font-weight:800;">${rep.completionPct}%</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        ${rep.exercisesBreakdown.length === 0
+          ? `<div style="font-size:12px;color:#6E6E6A;padding:6px 0;">Rest day or open Workouts to start an exercise.</div>`
+          : rep.exercisesBreakdown.map(item => `
+            <div onclick="${item.routineIdx >= 0 ? `openPlayer(${item.routineIdx})` : `switchTab('workout')`}"
+                 style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;cursor:pointer;background:${item.status === 'done' ? '#ECFDF5' : (item.status === 'partial' ? '#FEFCE8' : '#F6F7F4')};border:1px solid ${item.status === 'done' ? '#A7F3D0' : (item.status === 'partial' ? '#FDE68A' : 'rgba(23,23,23,0.06)')};">
+              <img src="${item.img}" alt="" style="width:32px;height:32px;border-radius:8px;object-fit:cover;flex-shrink:0;" />
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mobEscHtml(item.title)}</div>
+                <div style="font-size:10.5px;color:#6E6E6A;">${item.setsDone}/${item.targetSets} sets${item.kcalBurned > 0 ? ` • ${item.kcalBurned} kcal • ${item.minSpent}m` : ''}</div>
+              </div>
+              <span style="font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:${item.status === 'done' ? '#16A34A' : (item.status === 'partial' ? '#F59E0B' : '#E5E7EB')};color:${item.status === 'pending' ? '#4B5563' : '#FFFFFF'};">
+                ${item.status === 'done' ? '✓ Done' : (item.status === 'partial' ? `${item.pct}%` : 'Pending')}
+              </span>
+            </div>
+          `).join('')}
+      </div>
     </div>
 
     <!-- Interactive Muscle Group Selected Exercise Plans -->
@@ -1307,6 +1389,114 @@ function getTodayPlanInfo() {
   };
 }
 
+function estimateMobLogDurationSec(l) {
+  if (!l) return 0;
+  if (l.exerciseId === 'treadmill' || l.unit === 'km') return Math.max(60, Number(l.reps || 1) * 60);
+  if (l.unit === 'sec') return Math.max(30, Number(l.rawWeight || l.reps * 60 || 60));
+  const brk = Number(l.breakSec || 90);
+  return 45 + Math.min(240, Math.max(30, brk));
+}
+
+function estimateMobLogBurnKcal(l, bodyWeightKg) {
+  if (!l) return 0;
+  if (l.exerciseId === 'treadmill' || l.unit === 'km') return Math.max(5, Math.round(Number(l.kcal || l.volume || (l.reps || 10) * 8)));
+  const bw = Number(bodyWeightKg) > 25 ? Number(bodyWeightKg) : 70;
+  if (l.unit === 'sec') {
+    const sec = Math.max(30, Number(l.rawWeight || 60));
+    const met = l.exerciseId === 'full-stretch' ? 3.0 : 7.2;
+    return Math.max(4, Math.round((met * bw * 3.5 / 200) * (sec / 60)));
+  }
+  const durMin = estimateMobLogDurationSec(l) / 60;
+  const volFactor = Math.min(18, Math.round(Number(l.volume || 0) * 0.01));
+  return Math.max(6, Math.round((5.2 * bw * 3.5 / 200) * durMin + volFactor));
+}
+
+function computeMobWorkoutReport(dayIdxOverride) {
+  const bw = Number((state.measurements && state.measurements.weight) || 70);
+  const today = todayISO();
+  const wLogs = state.workoutLogs || [];
+  const routines = state.routines || [];
+  const todayLogs = wLogs.filter(l => l.date === today);
+
+  let totalGymSec = 0, totalKcalBurned = 0;
+  let todayGymSec = 0, todayKcalBurned = 0;
+  const byDate = {};
+  wLogs.forEach(l => {
+    const sec = estimateMobLogDurationSec(l);
+    const kc = estimateMobLogBurnKcal(l, bw);
+    totalGymSec += sec;
+    totalKcalBurned += kc;
+    if (l.date === today) { todayGymSec += sec; todayKcalBurned += kc; }
+    if (l.date) {
+      if (!byDate[l.date]) byDate[l.date] = { sec: 0, kcal: 0, sets: 0 };
+      byDate[l.date].sec += sec;
+      byDate[l.date].kcal += kc;
+      byDate[l.date].sets += 1;
+    }
+  });
+
+  const curDow = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+  const dIdx = dayIdxOverride !== undefined ? dayIdxOverride : curDow;
+  const sched = (state.schedule && state.schedule[dIdx]) || (state.schedule && state.schedule[0]) || { tag: 'Push', exerciseIds: [] };
+  const activeTag = ((state.dailyOverrides || {})[today] || sched.tag || 'Push').toLowerCase();
+  const planned = (sched.exerciseIds || []).map(id => routines.find(r => r.id === id)).filter(Boolean);
+  const baseList = planned.length ? planned : routines.filter(r => r.split === activeTag);
+  const seen = new Set(baseList.map(r => r.id));
+  todayLogs.forEach(l => {
+    const ex = routines.find(r => r.id === l.exerciseId || r.title === l.title);
+    if (ex && !seen.has(ex.id)) { seen.add(ex.id); baseList.push(ex); }
+  });
+
+  let plannedTargetSum = 0, plannedDoneSum = 0;
+  const exercisesBreakdown = baseList.map(r => {
+    const logsForEx = todayLogs.filter(l => l.exerciseId === r.id || l.title === r.title);
+    const isTimed = isTimedExercise(r);
+    const targetSets = isTimed ? 1 : Math.max(1, Number(r.targetSets || 3));
+    const setsDone = logsForEx.length;
+    plannedTargetSum += targetSets;
+    plannedDoneSum += Math.min(targetSets, setsDone);
+    const pct = Math.min(100, Math.round((setsDone / targetSets) * 100));
+    const status = setsDone >= targetSets ? 'done' : (setsDone > 0 ? 'partial' : 'pending');
+    const kcalBurned = logsForEx.reduce((s, l) => s + estimateMobLogBurnKcal(l, bw), 0);
+    const minSpent = Math.round(logsForEx.reduce((s, l) => s + estimateMobLogDurationSec(l), 0) / 60);
+    const routineIdx = routines.findIndex(x => x.id === r.id);
+    return { id: r.id, title: r.title, img: getCardImage(r), targetSets, setsDone, pct, status, kcalBurned, minSpent, routineIdx };
+  });
+
+  const completionPct = plannedTargetSum > 0 ? Math.min(100, Math.round((plannedDoneSum / plannedTargetSum) * 100)) : (todayLogs.length ? 100 : 0);
+  const doneCount = exercisesBreakdown.filter(x => x.status === 'done').length;
+
+  const recent7Gym = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const iso = d.toISOString().slice(0, 10);
+    const cell = byDate[iso] || { sec: 0, kcal: 0, sets: 0 };
+    recent7Gym.push({
+      date: iso,
+      day: d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2),
+      min: Math.round(cell.sec / 60),
+      kcal: Math.round(cell.kcal),
+      sets: cell.sets,
+      isToday: i === 0
+    });
+  }
+
+  return {
+    todayKcalBurned: Math.round(todayKcalBurned),
+    totalKcalBurned: Math.round(totalKcalBurned),
+    todayGymMin: Math.round(todayGymSec / 60),
+    totalGymMin: Math.round(totalGymSec / 60),
+    totalSessions: Object.keys(byDate).length,
+    completionPct,
+    doneCount,
+    totalPlanned: exercisesBreakdown.length,
+    exercisesBreakdown,
+    byId: Object.fromEntries(exercisesBreakdown.map(x => [x.id, x])),
+    recent7Gym
+  };
+}
+
 function stickOrContinueToday() {
   const info = getTodayPlanInfo();
   const splitKey = info.activeTag.toLowerCase();
@@ -1485,8 +1675,9 @@ function renderProgressivePlanCard() {
 
 function renderRoutinesTab(area) {
   const info = getTodayPlanInfo();
-  const isDateView = (ui.routinesView || 'date') === 'date';
   const selIdx = Math.min(6, Math.max(0, ui.selectedDayIdx || 0));
+  const rep = computeMobWorkoutReport(selIdx);
+  const isDateView = (ui.routinesView || 'date') === 'date';
   const selPlan = state.schedule[selIdx] || state.schedule[0];
   const dateSuggested = (selPlan.exerciseIds || [])
     .map(id => state.routines.find(r => r.id === id))
@@ -1523,21 +1714,27 @@ function renderRoutinesTab(area) {
     </div>
   `;
 
+  const isDone100 = rep.completionPct >= 100 && rep.totalPlanned > 0;
   const bannerHtml = `
     <div class="studio-card lime" style="padding:16px 18px;">
       <div class="sc-header" style="margin-bottom:6px;">
         <span class="sc-title" style="font-size:13px;text-transform:uppercase;letter-spacing:0.06em;">${info.dateLabel}</span>
-        <span class="sc-badge" style="background:rgba(0,0,0,0.1);">${info.isOverwritten ? 'Overwritten' : 'Scheduled'} • ${info.todaySets} sets today</span>
+        <span class="sc-badge" style="background:${isDone100 ? '#16A34A' : 'rgba(0,0,0,0.12)'};color:${isDone100 ? '#FFFFFF' : 'inherit'};">
+          ${isDone100 ? '🏆 100% Complete' : `${rep.completionPct}% Workout Report`}
+        </span>
       </div>
-      <div style="font-size:20px;font-weight:600;letter-spacing:-0.3px;margin-bottom:4px;">
-        Today is ${info.label}
+      <div style="font-size:20px;font-weight:700;letter-spacing:-0.3px;margin-bottom:4px;">
+        ${isDone100 ? `All Workouts Done! 🏆` : `Today is ${info.label}`}
       </div>
-      <p style="font-size:12px;opacity:0.85;margin-bottom:12px;">
-        ${info.todaySets > 0 ? 'Session in progress — wanna continue or overwrite today?' : 'Wanna stick to your plan, continue, or overwrite for today?'}
+      <p style="font-size:12px;opacity:0.88;margin-bottom:8px;">
+        ${rep.doneCount}/${rep.totalPlanned} exercises done • <strong>${rep.completionPct}% daily report</strong> • ${rep.todayKcalBurned} kcal burned • ${rep.todayGymMin}m in gym
       </p>
+      <div style="height:8px;background:rgba(0,0,0,0.12);border-radius:999px;overflow:hidden;margin-bottom:12px;">
+        <div style="height:100%;width:${rep.completionPct}%;background:${isDone100 ? '#16A34A' : '#171717'};border-radius:999px;transition:width .35s ease;"></div>
+      </div>
       <div class="pill-btn-row">
         <button class="mini-pill-btn" style="background:#171717;color:#FFF;" onclick="stickOrContinueToday()">
-          ${info.todaySets > 0 ? 'Continue Session →' : 'Stick to Plan →'}
+          ${isDone100 ? 'Review Workout →' : (info.todaySets > 0 ? 'Continue Session →' : 'Stick to Plan →')}
         </button>
         <button class="mini-pill-btn" style="background:#FFFFFF;" onclick="openSheet('overwrite_today')">
           Overwrite Today
@@ -1550,7 +1747,7 @@ function renderRoutinesTab(area) {
   `;
 
   const sectionLabel = isDateView
-    ? `<div class="sc-header" style="margin:6px 2px 10px;"><span class="sc-title">Suggested Cards • ${selPlan.day} (${selPlan.tag})</span><span class="sc-badge" style="cursor:pointer;" onclick="ui.routinesView='all';ui.filter='all';renderActiveTab()">Access All Modules →</span></div>`
+    ? `<div class="sc-header" style="margin:6px 2px 10px;"><span class="sc-title">Daily Exercises • ${rep.completionPct}% Report</span><span class="sc-badge" style="cursor:pointer;" onclick="ui.routinesView='all';ui.filter='all';renderActiveTab()">Access All Modules →</span></div>`
     : `<div class="sc-header" style="margin:6px 2px 10px;"><span class="sc-title">All Exercise Modules (${filtered.length})</span><span class="sc-badge" style="cursor:pointer;" onclick="ui.routinesView='date';renderActiveTab()">← Date Plan</span></div>`;
 
   area.innerHTML = headerHtml + bannerHtml + (isDateView ? renderProgressivePlanCard() : '') + sectionLabel + filtered.map(r => {
@@ -1558,13 +1755,19 @@ function renderRoutinesTab(area) {
     const img = getCardImage(r);
     const loadTxt = r.mode === 'Bodyweight' ? 'Bodyweight' : `${r.mode} • ${r.weight} kg`;
     const logsCount = state.workoutLogs.filter(l => l.exerciseId === r.id).length;
+    const exRep = rep.byId[r.id];
+    const exStatusTxt = exRep && exRep.setsDone > 0
+      ? (exRep.status === 'done' ? `✓ Done (${exRep.pct}%)` : `${exRep.setsDone}/${exRep.targetSets} • ${exRep.pct}%`)
+      : '';
     return `
       <div class="workout-photo-card ${ui.compactCards ? 'compact' : ''}" onclick="openPlayer(${idx})">
         <img class="wpc-img" src="${img}" alt="${r.title}" />
         <div class="wpc-gradient"></div>
         <div class="wpc-top">
           <span class="wpc-badge-glass">${r.badge} • ${logsCount} rec</span>
-          <span class="wpc-badge-white"><i class="fa-regular fa-clock"></i> ${r.duration}</span>
+          <span class="wpc-badge-white" style="${exRep && exRep.status === 'done' ? 'background:#16A34A;color:#FFF;' : (exRep && exRep.status === 'partial' ? 'background:#F59E0B;color:#FFF;' : '')}">
+            ${exStatusTxt || `<i class="fa-regular fa-clock"></i> ${r.duration}`}
+          </span>
         </div>
         <div class="wpc-bottom">
           <div>
@@ -2426,67 +2629,125 @@ async function saveVideoBlobToDB(key, blob) {
   } catch { return false; }
 }
 
-async function ensureBlobLoadedForAngle(exId, angleIdx, remoteUrl) {
+const MOB_MW_CDN = 'https://media.musclewiki.com/media/uploads/videos/branded/';
+function normalizeMobVideoUrl(u) {
+  if (!u || typeof u !== 'string') return '';
+  return u.replace(/^https?:\/\/(?:www\.)?musclewiki\.com\/api-next\/videos\//i, MOB_MW_CDN);
+}
+
+async function ensureBlobLoadedForAngle(exId, mode, angleIdx, remoteUrl) {
   if (!ui.mwBlobUrls) ui.mwBlobUrls = {};
-  const key = `${exId}_a${angleIdx}`;
+  const key = `${exId}_${mode}_v2_a${angleIdx}`;
   if (ui.mwBlobUrls[key]) return;
 
-  // 1. Check IndexedDB first
+  // 1. Check IndexedDB first (ignore any corrupted/non-video cached blobs)
   const existingBlob = await getVideoBlobFromDB(key);
-  if (existingBlob) {
+  if (existingBlob && existingBlob.size > 4000 && (!existingBlob.type || existingBlob.type.startsWith('video/'))) {
     ui.mwBlobUrls[key] = URL.createObjectURL(existingBlob);
-    if (state.routines[ui.player.activeIdx]?.id === exId) syncPlayerUI();
+    const active = state.routines[ui.player.activeIdx];
+    if (active && active.id === exId && active.mode === mode) {
+      const vEl = document.getElementById('tut-video-el');
+      const badgeEl = document.getElementById('tut-video-badge');
+      if (vEl && !vEl.src.startsWith('blob:')) {
+        vEl.src = ui.mwBlobUrls[key];
+        vEl.play().catch(() => {});
+      }
+      if (badgeEl) { badgeEl.textContent = 'Saved Offline ✓'; badgeEl.style.background = '#ECF8B4'; badgeEl.style.color = '#171717'; }
+    }
     return;
   }
 
-  // 2. First time playing: download MP4 and store in IndexedDB database
+  // 2. Download verified MP4 and store in IndexedDB database
   if (!remoteUrl) return;
   try {
     const resp = await fetch(remoteUrl);
     if (!resp.ok) return;
     const blob = await resp.blob();
+    if (!blob || blob.size < 4000 || (blob.type && !blob.type.startsWith('video/'))) return;
     await saveVideoBlobToDB(key, blob);
     ui.mwBlobUrls[key] = URL.createObjectURL(blob);
-    if (state.routines[ui.player.activeIdx]?.id === exId) syncPlayerUI();
-  } catch { /* fallback to remote stream URL if CORS blocks blob fetch */ }
+    const badgeEl = document.getElementById('tut-video-badge');
+    if (badgeEl) { badgeEl.textContent = 'Saved Offline ✓'; badgeEl.style.background = '#ECF8B4'; badgeEl.style.color = '#171717'; }
+  } catch { /* stream directly via <video src> */ }
 }
 
-// Direct MuscleWiki MP4 video links (per exercise & equipment mode)
+function onMobTutVideoError(el, fallbackUrl) {
+  if (!el) return;
+  const fixed = normalizeMobVideoUrl(fallbackUrl || '');
+  if (fixed && el.src !== fixed && !el.dataset.retried) {
+    el.dataset.retried = '1';
+    el.src = fixed;
+    el.load();
+    el.play().catch(() => {});
+  }
+}
+
+// Direct MuscleWiki CDN MP4 video links (200 OK CORS-enabled per exercise & equipment mode)
 const DIRECT_TUTORIAL_VIDEOS = {
-  'chest-press:Smith': ['https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4'],
-  'chest-press:Machine': ['https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4'],
-  'chest-press:Dumbbell': ['https://musclewiki.com/api-next/videos/male-dumbbell-bench-press-side_rqe1iTe.mp4'],
-  'chest-press': ['https://musclewiki.com/api-next/videos/male-Smithmachine-bench-press-side.mp4'],
-  'shoulder-press': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-overhead-press-front.mp4'],
-  'lateral-raise': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-lateral-raise-front.mp4'],
-  'front-raise': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-front-raise-side.mp4'],
-  'pec-deck': ['https://musclewiki.com/api-next/videos/male-Machine-machine-pec-fly-side.mp4'],
-  'triceps-pulldown': ['https://musclewiki.com/api-next/videos/male-Cables-cable-push-down-side.mp4'],
-  'lat-pulldown': ['https://musclewiki.com/api-next/videos/male-machine-pulldown-side.mp4'],
-  'assisted-pullup': ['https://musclewiki.com/api-next/videos/male-Machine-machine-assisted-pull-up-side.mp4'],
-  'cable-row': ['https://musclewiki.com/api-next/videos/male-machine-seated-cable-row-side.mp4'],
-  'preacher-curl': ['https://musclewiki.com/api-next/videos/male-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4'],
-  'bicep-curls': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-curl-side.mp4'],
-  'bicep-curls:Barbell': ['https://musclewiki.com/api-next/videos/male-Barbell-ez-bar-curl-side.mp4'],
-  'bicep-curls:Reverse': ['https://musclewiki.com/api-next/videos/male-Barbell-ez-bar-reverse-curl-side.mp4'],
-  'hammer-curls': ['https://musclewiki.com/api-next/videos/male-Dumbbells-dumbbell-hammer-curl-front.mp4'],
-  'deadlift': ['https://musclewiki.com/api-next/videos/male-Smithmachine-staggered-deadlift-side.mp4'],
-  'smith-squat': ['https://musclewiki.com/api-next/videos/male-Smithmachine-squat-side.mp4'],
-  'smith-squat:Dumbbell': ['https://musclewiki.com/api-next/videos/male-dumbbell-goblet-squat-front.mp4'],
-  'leg-press': ['https://musclewiki.com/api-next/videos/male-Machine-machine-leg-press-front.mp4'],
-  'leg-extension': ['https://musclewiki.com/api-next/videos/male-machine-leg-extension-front.mp4'],
-  'hamstring-curl': ['https://musclewiki.com/api-next/videos/male-machine-hamstring-curl-side.mp4'],
-  'jumping-jacks': ['https://musclewiki.com/api-next/videos/male-Cardio-cardio-jumping-jacks-front.mp4'],
-  'spin-bike': ['https://musclewiki.com/api-next/videos/male-Cardio-stationary-bike-side.mp4']
+  'chest-press:Smith': [MOB_MW_CDN + 'male-Smithmachine-bench-press-side.mp4'],
+  'chest-press:Machine': [MOB_MW_CDN + 'male-Smithmachine-bench-press-side.mp4'],
+  'chest-press:Dumbbell': [MOB_MW_CDN + 'male-dumbbell-bench-press-side_rqe1iTe.mp4'],
+  'chest-press': [MOB_MW_CDN + 'male-Smithmachine-bench-press-side.mp4'],
+  'shoulder-press': [MOB_MW_CDN + 'male-Dumbbells-dumbbell-overhead-press-front.mp4'],
+  'lateral-raise': [MOB_MW_CDN + 'male-Dumbbells-dumbbell-lateral-raise-front.mp4'],
+  'front-raise': [MOB_MW_CDN + 'male-Dumbbells-dumbbell-front-raise-side.mp4'],
+  'pec-deck': [MOB_MW_CDN + 'male-Machine-machine-pec-fly-side.mp4'],
+  'triceps-pulldown': [MOB_MW_CDN + 'male-Cables-cable-push-down-side.mp4'],
+  'lat-pulldown': [MOB_MW_CDN + 'male-machine-pulldown-side.mp4'],
+  'assisted-pullup': [MOB_MW_CDN + 'male-Machine-machine-assisted-pull-up-side.mp4'],
+  'cable-row': [MOB_MW_CDN + 'male-machine-seated-cable-row-side.mp4'],
+  'preacher-curl': [MOB_MW_CDN + 'male-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4'],
+  'bicep-curls': [MOB_MW_CDN + 'male-Dumbbells-dumbbell-curl-side.mp4'],
+  'bicep-curls:Barbell': [MOB_MW_CDN + 'male-Barbell-ez-bar-curl-side.mp4'],
+  'bicep-curls:Reverse': [MOB_MW_CDN + 'male-Barbell-ez-bar-reverse-curl-side.mp4'],
+  'hammer-curls': [MOB_MW_CDN + 'male-Dumbbells-dumbbell-hammer-curl-front.mp4'],
+  'deadlift': [MOB_MW_CDN + 'male-Smithmachine-staggered-deadlift-side.mp4'],
+  'smith-squat': [MOB_MW_CDN + 'male-Smithmachine-squat-side.mp4'],
+  'smith-squat:Dumbbell': [MOB_MW_CDN + 'male-dumbbell-goblet-squat-front.mp4'],
+  'leg-press': [MOB_MW_CDN + 'male-Machine-machine-leg-press-front.mp4'],
+  'leg-extension': [MOB_MW_CDN + 'male-machine-leg-extension-front.mp4'],
+  'hamstring-curl': [MOB_MW_CDN + 'male-machine-hamstring-curl-side.mp4'],
+  'jumping-jacks': [MOB_MW_CDN + 'male-Cardio-cardio-jumping-jacks-front.mp4'],
+  'spin-bike': [MOB_MW_CDN + 'male-Cardio-stationary-bike-side.mp4']
+};
+
+const DIRECT_TUTORIAL_VIDEOS_FEMALE = {
+  'chest-press:Smith': [MOB_MW_CDN + 'female-Smithmachine-bench-press-side.mp4'],
+  'chest-press:Machine': [MOB_MW_CDN + 'female-Smithmachine-bench-press-side.mp4'],
+  'chest-press:Dumbbell': [MOB_MW_CDN + 'female-dumbbell-bench-press-side_5wGWrBA.mp4'],
+  'chest-press': [MOB_MW_CDN + 'female-Smithmachine-bench-press-side.mp4'],
+  'shoulder-press': [MOB_MW_CDN + 'female-Dumbbells-dumbbell-overhead-press-side.mp4'],
+  'lateral-raise': [MOB_MW_CDN + 'female-Dumbbells-dumbbell-lateral-raise-front.mp4'],
+  'front-raise': [MOB_MW_CDN + 'female-Dumbbells-dumbbell-front-raise-side.mp4'],
+  'pec-deck': [MOB_MW_CDN + 'female-Machine-machine-pec-fly-side.mp4'],
+  'triceps-pulldown': [MOB_MW_CDN + 'female-Cables-cable-push-down-front.mp4'],
+  'lat-pulldown': [MOB_MW_CDN + 'female-machine-pulldown-side.mp4'],
+  'assisted-pullup': [MOB_MW_CDN + 'female-Machine-machine-assisted-pull-up-front.mp4'],
+  'cable-row': [MOB_MW_CDN + 'female-machine-seated-cable-row-front.mp4'],
+  'preacher-curl': [MOB_MW_CDN + 'female-Machine-machine-standing-plate-loaded-preacher-curl-side.mp4'],
+  'bicep-curls': [MOB_MW_CDN + 'female-Dumbbells-dumbbell-curl-side.mp4'],
+  'bicep-curls:Barbell': [MOB_MW_CDN + 'female-Barbell-ez-bar-curl-side.mp4'],
+  'bicep-curls:Reverse': [MOB_MW_CDN + 'female-Barbell-ez-bar-reverse-curl-side.mp4'],
+  'hammer-curls': [MOB_MW_CDN + 'female-Dumbbells-dumbbell-hammer-curl-side.mp4'],
+  'deadlift': [MOB_MW_CDN + 'female-Smithmachine-staggered-deadlift-side.mp4'],
+  'smith-squat': [MOB_MW_CDN + 'female-Smithmachine-squat-side.mp4'],
+  'smith-squat:Dumbbell': [MOB_MW_CDN + 'female-dumbbell-goblet-squat-side.mp4'],
+  'leg-press': [MOB_MW_CDN + 'female-Machine-machine-leg-press-front.mp4'],
+  'leg-extension': [MOB_MW_CDN + 'female-machine-leg-extension-side.mp4'],
+  'hamstring-curl': [MOB_MW_CDN + 'female-machine-hamstring-curl-front.mp4'],
+  'jumping-jacks': [MOB_MW_CDN + 'female-Cardio-cardio-jumping-jacks-front.mp4'],
+  'spin-bike': [MOB_MW_CDN + 'female-Cardio-stationary-bike-side.mp4']
 };
 
 function getDirectVideosForExercise(ex) {
   const custom = state.videoUrls || {};
-  if (custom[`${ex.id}:${ex.mode}`]) return [custom[`${ex.id}:${ex.mode}`]];
-  if (custom[ex.id]) return [custom[ex.id]];
-  if (ex.modeVideos && ex.modeVideos[ex.mode]) return [ex.modeVideos[ex.mode]];
-  if (ex.videoUrl) return [ex.videoUrl];
-  return DIRECT_TUTORIAL_VIDEOS[`${ex.id}:${ex.mode}`] || DIRECT_TUTORIAL_VIDEOS[ex.id] || null;
+  if (custom[`${ex.id}:${ex.mode}`]) return [normalizeMobVideoUrl(custom[`${ex.id}:${ex.mode}`])];
+  if (custom[ex.id]) return [normalizeMobVideoUrl(custom[ex.id])];
+  if (ex.modeVideos && ex.modeVideos[ex.mode]) return [normalizeMobVideoUrl(ex.modeVideos[ex.mode])];
+  if (ex.videoUrl) return [normalizeMobVideoUrl(ex.videoUrl)];
+  const isFemale = (localStorage.getItem('mybod_user_id') === 'momo') || (state.profile && state.profile.gender === 'female');
+  const map = isFemale ? DIRECT_TUTORIAL_VIDEOS_FEMALE : DIRECT_TUTORIAL_VIDEOS;
+  return map[`${ex.id}:${ex.mode}`] || map[ex.id] || null;
 }
 
 function renderVideoTutorialCard(ex) {
@@ -2494,20 +2755,20 @@ function renderVideoTutorialCard(ex) {
   const isMuted = ui.mwMuted !== false;
   const isPaused = Boolean(ui.mwPaused);
   const angleIdx = directVids?.length ? Math.min(ui.mwAngleIdx || 0, directVids.length - 1) : 0;
-  const blobKey = `${ex.id}_${ex.mode}_a${angleIdx}`;
+  const blobKey = `${ex.id}_${ex.mode}_v2_a${angleIdx}`;
   const localBlobUrl = ui.mwBlobUrls ? ui.mwBlobUrls[blobKey] : null;
   const remoteUrl = directVids?.length ? directVids[angleIdx] : '';
   const playSrc = localBlobUrl || remoteUrl;
 
   if (remoteUrl && !localBlobUrl) {
-    setTimeout(() => ensureBlobLoadedForAngle(`${ex.id}_${ex.mode}`, angleIdx, remoteUrl), 25);
+    setTimeout(() => ensureBlobLoadedForAngle(ex.id, ex.mode, angleIdx, remoteUrl), 25);
   }
 
   if (playSrc && !isPaused) {
     setTimeout(() => {
       const vid = document.getElementById('tut-video-el');
       if (vid && vid.paused) vid.play().catch(() => {});
-    }, 60);
+    }, 80);
   }
 
   return `
@@ -2515,8 +2776,8 @@ function renderVideoTutorialCard(ex) {
       <div class="sc-header" style="margin-bottom:8px;">
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="sc-title" style="font-size:13px;"><i class="fa-solid fa-circle-play"></i> Form Video</span>
-          <span class="sc-badge" style="font-size:10px;padding:2px 8px;${localBlobUrl ? 'background:#ECF8B4;' : ''}">
-            ${localBlobUrl ? 'Saved Offline ✓' : (playSrc ? 'Direct URL' : 'No Video URL')}
+          <span id="tut-video-badge" class="sc-badge" style="font-size:10px;padding:2px 8px;${localBlobUrl ? 'background:#ECF8B4;color:#171717;' : ''}">
+            ${localBlobUrl ? 'Saved Offline ✓' : (playSrc ? 'HD Ready' : 'No Video URL')}
           </span>
         </div>
         <div style="display:flex;gap:4px;align-items:center;">
@@ -2533,9 +2794,10 @@ function renderVideoTutorialCard(ex) {
 
       <div style="position:relative;border-radius:14px;overflow:hidden;background:#141517;min-height:145px;display:flex;align-items:center;justify-content:center;">
         ${playSrc ? `
-          <video id="tut-video-el" src="${playSrc}" ${isPaused ? '' : 'autoplay'} ${isMuted ? 'muted' : ''} loop playsinline
-                 style="width:100%;max-height:210px;object-fit:cover;display:block;"></video>
-          <div style="position:absolute;bottom:8px;right:8px;display:flex;gap:6px;">
+          <video id="tut-video-el" src="${playSrc}" ${isPaused ? '' : 'autoplay'} ${isMuted ? 'muted' : ''} controls loop playsinline preload="metadata"
+                 onerror="onMobTutVideoError(this, '${remoteUrl.replace(/'/g, '')}')"
+                 style="width:100%;max-height:220px;object-fit:contain;background:#141517;display:block;"></video>
+          <div style="position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2;">
             <button class="ex-nav-icon" style="width:32px;height:32px;background:rgba(20,21,23,0.75);color:#FFF;border:none;" onclick="toggleTutPlay()" title="Play / Pause">
               <i class="fa-solid fa-${isPaused ? 'play' : 'pause'}" id="tut-play-ico"></i>
             </button>
@@ -4021,7 +4283,7 @@ function pickLoginIdentity(id) {
 async function precacheUserAssetsOffline(routines) {
   try {
     if ('caches' in window) {
-      const cache = await caches.open('mybod-offline-v9');
+      const cache = await caches.open('mybod-offline-v10');
       const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/lian-welcome.png', '/assets/momo-welcome.png', '/assets/AppLogo.jpeg']);
       (routines || []).forEach(r => {
         if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
@@ -4988,7 +5250,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.7.1';
+const MYBOD_CLIENT_VERSION = '2.8.0';
 let _wrTimer = null;
 
 function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {

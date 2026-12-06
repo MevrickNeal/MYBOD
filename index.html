@@ -1013,6 +1013,11 @@
       `;
     }
 
+    function normalizeDeskVideoUrl(u) {
+      if (!u || typeof u !== 'string') return '';
+      return u.replace(/^https?:\/\/(?:www\.)?musclewiki\.com\/api-next\/videos\//i, 'https://media.musclewiki.com/media/uploads/videos/branded/');
+    }
+
     function renderAthleteDashboard(u) {
       const isFemale = u.gender === 'female';
       const bmi = u.height ? (u.weight / Math.pow(u.height / 100, 2)).toFixed(1) : '21.4';
@@ -1020,20 +1025,30 @@
       const todaySched = (u.schedule && u.schedule[dayIdx]) || { tag: 'Push', label: 'Workout', exerciseIds: [] };
       const spotEx = (u.routines || []).find(r => r.id === 'lateral-raise') || (u.routines || []).find(r => (todaySched.exerciseIds || []).includes(r.id) && r.split !== 'warmup') || (u.routines || [])[0] || {};
       const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+      const wa = u.workoutAnalytics || {
+        todayKcalBurned: 0, totalKcalBurned: 0,
+        todayGymMin: 0, totalGymMin: Math.round((u.totalSets || 0) * 2.5),
+        totalSessions: u.activeDays || 0,
+        completionPct: 0, doneCount: 0, totalPlanned: (todaySched.exerciseIds || []).length,
+        todayPlanLabel: todaySched.label || 'Workout',
+        exercisesBreakdown: [], recent7Gym: []
+      };
+      const exStatusMap = Object.fromEntries((wa.exercisesBreakdown || []).map(x => [x.id, x]));
       const modIds = isFemale ? ['bicep-curls', 'shoulder-press', 'lateral-raise'] : (todaySched.exerciseIds || []).slice(1, 4);
       const recentList = modIds.map(id => (u.routines || []).find(r => r.id === id)).filter(Boolean);
       const dispList = recentList.length ? recentList : (u.routines || []).slice(0, 3);
-      const estHrs = Math.max(0.5, +((u.totalSets || 0) * 0.08).toFixed(1));
+      const totalGymHrsStr = wa.totalGymMin >= 60 ? `${Math.floor(wa.totalGymMin / 60)}h ${wa.totalGymMin % 60}m` : `${wa.totalGymMin}m`;
+      const max7GymMin = Math.max(20, ...(wa.recent7Gym || []).map(x => x.min || 0));
       const spotImg = isFemale ? '/assets/momo-focus-photo.jpg' : (spotEx.defaultPhoto || '/assets/model-lateral-raise.jpg');
 
       return `
         <div class="greet-row">
           <div>
             <h1 style="font-size:28px;font-weight:800;letter-spacing:-0.6px;">Welcome back, <span style="color:${isFemale ? 'var(--accent)' : 'var(--ink)'};${!isFemale ? 'background:var(--accent-soft);padding:0 8px;border-radius:8px;' : ''}">${u.name}!</span></h1>
-            <p class="sub">${u.phase} • Week ${u.planWeek}</p>
+            <p class="sub">${u.phase} • Week ${u.planWeek} • ${wa.completionPct}% Daily Workout Report (${wa.doneCount}/${wa.totalPlanned} done)</p>
           </div>
           <div class="streak-pill">
-            <span>🔥 ${u.activeDays || 1} Day Streak</span>
+            <span>🔥 ${u.activeDays || 0} Active Days</span>
             <span style="color:var(--line);">|</span>
             <span><i class="fa-regular fa-calendar" style="color:${isFemale ? 'var(--accent)' : 'var(--ink)'};"></i> ${dateStr}</span>
           </div>
@@ -1044,9 +1059,9 @@
             <div style="display:flex;align-items:center;gap:12px;">
               <div class="kpi-ico" style="background:var(--accent-soft);color:${isFemale ? 'var(--accent)' : 'var(--ink)'};"><i class="fa-solid fa-dumbbell"></i></div>
               <div>
-                <div class="kpi-lbl">Total Sets</div>
-                <div class="kpi-val">${u.totalSets}</div>
-                <div class="kpi-delta" style="color:var(--teal);">↑ ${u.todaySets} today</div>
+                <div class="kpi-lbl">Daily Report</div>
+                <div class="kpi-val">${wa.completionPct}%</div>
+                <div class="kpi-delta" style="color:var(--teal);">${wa.doneCount}/${wa.totalPlanned} exercises • ${u.todaySets} sets</div>
               </div>
             </div>
             ${miniSparkSVG(isFemale ? '#8B5CF6' : '#171717', [24,18,22,12,8], 'g1')}
@@ -1055,23 +1070,23 @@
             <div style="display:flex;align-items:center;gap:12px;">
               <div class="kpi-ico" style="background:#D1FAE5;color:#059669;"><i class="fa-solid fa-stopwatch"></i></div>
               <div>
-                <div class="kpi-lbl">Workout Time</div>
-                <div class="kpi-val">${estHrs} hrs</div>
-                <div class="kpi-delta" style="color:var(--teal);">Avg sleep ${u.avgSleep7d}h</div>
+                <div class="kpi-lbl">Gym Time Spent</div>
+                <div class="kpi-val">${totalGymHrsStr}</div>
+                <div class="kpi-delta" style="color:var(--teal);">Today ${wa.todayGymMin}m • ${wa.totalSessions} sessions</div>
               </div>
             </div>
             ${miniSparkSVG('#10B981', [22,20,14,16,10], 'g2')}
           </div>
           <div class="kpi-card">
             <div style="display:flex;align-items:center;gap:12px;">
-              <div class="kpi-ico" style="background:#FEF3C7;color:#D97706;"><i class="fa-solid fa-fire"></i></div>
+              <div class="kpi-ico" style="background:#FFF7ED;color:#EA580C;"><i class="fa-solid fa-fire-flame-curved"></i></div>
               <div>
-                <div class="kpi-lbl">Calories</div>
-                <div class="kpi-val">${u.todayLog.calories}</div>
-                <div class="kpi-delta" style="color:var(--muted);">Target ${u.dailyCalorieTarget}</div>
+                <div class="kpi-lbl">Calories Burned</div>
+                <div class="kpi-val">${wa.todayKcalBurned} kcal</div>
+                <div class="kpi-delta" style="color:#EA580C;">All-time ${wa.totalKcalBurned.toLocaleString()} kcal</div>
               </div>
             </div>
-            ${miniSparkSVG('#F59E0B', [26,20,18,12,9], 'g3')}
+            ${miniSparkSVG('#F97316', [26,20,18,12,9], 'g3')}
           </div>
           <div class="kpi-card">
             <div style="display:flex;align-items:center;gap:12px;">
@@ -1079,10 +1094,58 @@
               <div>
                 <div class="kpi-lbl">Current Weight</div>
                 <div class="kpi-val">${u.weight} kg</div>
-                <div class="kpi-delta" style="color:var(--blue);">Goal ${u.goalWeightKg} kg</div>
+                <div class="kpi-delta" style="color:var(--blue);">Goal ${u.goalWeightKg} kg • Food ${u.todayLog.calories}</div>
               </div>
             </div>
             ${miniSparkSVG('#3B82F6', [12,15,14,18,16], 'g4')}
+          </div>
+        </div>
+
+        <!-- Visual Gym Time, Calorie Burn & Exercises Completed Report -->
+        <div class="mid-grid" style="margin-bottom:16px;">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><i class="fa-solid fa-stopwatch" style="color:#059669;"></i> Overall Time Spent in Gym &amp; Burn (7 Days)</span>
+              <span class="badge accent">${totalGymHrsStr} total • ${wa.totalKcalBurned.toLocaleString()} kcal</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:10px;align-items:end;height:120px;background:var(--bg);padding:12px 14px;border-radius:14px;">
+              ${(wa.recent7Gym || []).map(d => {
+                const h = d.min > 0 ? Math.max(14, Math.min(76, Math.round((d.min / max7GymMin) * 76))) : 6;
+                return `<div style="text-align:center;">
+                  <div style="font-size:10px;color:#EA580C;font-weight:700;margin-bottom:2px;">${d.kcal > 0 ? d.kcal : ''}</div>
+                  <div style="height:${h}px;background:${d.min > 0 ? 'var(--chart-stroke)' : '#E5E7EB'};border-radius:6px;transition:height .3s;"></div>
+                  <div style="font-size:10.5px;font-weight:700;margin-top:4px;">${d.day}</div>
+                  <div style="font-size:9.5px;color:var(--muted);">${d.min}m</div>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title"><i class="fa-solid fa-list-check" style="color:var(--accent);"></i> Exercises Done Today</span>
+              <span class="badge ${wa.completionPct >= 100 ? 'green' : 'accent'}">${wa.completionPct}% Complete</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:16px;">
+              <div style="position:relative;width:78px;height:78px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+                <svg width="78" height="78" viewBox="0 0 78 78" style="transform:rotate(-90deg);">
+                  <circle cx="39" cy="39" r="32" fill="none" stroke="#ECECE8" stroke-width="8" />
+                  <circle cx="39" cy="39" r="32" fill="none" stroke="${wa.completionPct >= 100 ? '#16A34A' : 'var(--chart-stroke)'}" stroke-width="8" stroke-linecap="round"
+                          stroke-dasharray="201.1" stroke-dashoffset="${(201.1 * (1 - wa.completionPct / 100)).toFixed(1)}" />
+                </svg>
+                <strong style="position:absolute;font-size:16px;">${wa.completionPct}%</strong>
+              </div>
+              <div style="flex:1;max-height:112px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
+                ${(wa.exercisesBreakdown || []).length === 0
+                  ? '<div class="sub">No exercises logged for today yet.</div>'
+                  : (wa.exercisesBreakdown || []).map(item => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:4px 8px;border-radius:8px;background:${item.status === 'done' ? '#ECFDF5' : (item.status === 'partial' ? '#FEFCE8' : 'var(--bg)')};">
+                      <span style="font-weight:700;">${item.status === 'done' ? '✓' : (item.status === 'partial' ? '⏳' : '○')} ${escHtml(item.title)}</span>
+                      <span class="sub">${item.setsDone}/${item.targetSets} • ${item.kcalBurned} kcal</span>
+                    </div>
+                  `).join('')}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1117,19 +1180,24 @@
         <div class="bot-grid">
           <div class="card">
             <div class="card-head">
-              <span class="card-title">Today's Modules</span>
+              <span class="card-title">Today's Modules (${wa.completionPct}%)</span>
               <button class="btn soft" style="padding:4px 10px;font-size:11px;" onclick="setDeskTab('workouts')">View All →</button>
             </div>
-            ${dispList.map(r => `
+            ${dispList.map(r => {
+              const st = exStatusMap[r.id];
+              const isDone = st && st.status === 'done';
+              const isPart = st && st.status === 'partial';
+              return `
               <div class="recent-row" style="cursor:pointer;" onclick="openDeskLogModal('${u.id}','${r.id}')">
                 <img class="recent-thumb" src="${r.defaultPhoto}" alt="${r.title}" />
                 <div style="flex:1;">
                   <div style="font-size:13px;font-weight:700;">${r.title}</div>
-                  <div class="sub">${r.targetSets} Sets • ${r.targetReps} Reps • ${r.weight} kg</div>
+                  <div class="sub">${st ? `${st.setsDone}/${st.targetSets} sets (${st.pct}%)` : `${r.targetSets} Sets • ${r.targetReps} Reps`} • ${r.weight} kg</div>
                 </div>
-                <span class="badge green"><i class="fa-solid fa-check"></i></span>
+                <span class="badge ${isDone ? 'green' : (isPart ? 'accent' : '')}">${isDone ? '<i class="fa-solid fa-check"></i>' : (isPart ? `${st.pct}%` : 'Start')}</span>
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
 
           <div class="card mm-card-span ${(muscleGenderOverride || (isFemale ? 'female' : 'male')) === 'female' ? 'mm-momo' : ''}" id="mm-card-${u.id}">
@@ -1221,7 +1289,7 @@
                     <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.title}</div>
                     <div class="sub" style="font-size:11px;">${r.targetSets} × ${r.targetReps} • ${r.weight} kg</div>
                   </div>
-                  ${r.videoUrl ? `<button type="button" class="btn soft" style="padding:4px 7px;font-size:10.5px;" title="Form Video" onclick="event.stopPropagation();openMsgPreview('${r.title}','${r.videoUrl}','video')"><i class="fa-solid fa-play"></i></button>` : ''}
+                  ${r.videoUrl ? `<button type="button" class="btn soft" style="padding:4px 7px;font-size:10.5px;" title="Form Video" onclick="event.stopPropagation();openMsgPreview('${r.title}','${normalizeDeskVideoUrl(r.videoUrl)}','video')"><i class="fa-solid fa-play"></i></button>` : ''}
                 </div>
               `).join('')}
             </div>
@@ -1294,18 +1362,42 @@
       } else if (activeTab === 'workouts') {
         const q = (document.getElementById('search-inp')?.value || '').toLowerCase();
         const list = (me.routines || []).filter(r => r.title.toLowerCase().includes(q) || r.split.toLowerCase().includes(q));
+        const wa = me.workoutAnalytics || { completionPct: 0, doneCount: 0, totalPlanned: 0, todayKcalBurned: 0, todayGymMin: 0, exercisesBreakdown: [] };
+        const exMap = Object.fromEntries((wa.exercisesBreakdown || []).map(x => [x.id, x]));
         el.innerHTML = `
-          <div class="card-head"><h2>${me.name}'s Workouts (${list.length})</h2><a href="/mobile/" class="btn accent">Open Mobile Tracker →</a></div>
+          <div class="card-head" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2>${me.name}'s Workouts (${list.length})</h2>
+              <p class="sub">${wa.completionPct}% Daily Workout Report • ${wa.doneCount}/${wa.totalPlanned} done • ${wa.todayKcalBurned} kcal burned • ${wa.todayGymMin}m in gym</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="badge ${wa.completionPct >= 100 ? 'green' : 'accent'}" style="font-size:12px;padding:6px 12px;">${wa.completionPct}% Complete</span>
+              <a href="/mobile/" class="btn accent">Open Mobile Tracker →</a>
+            </div>
+          </div>
+          <div style="height:8px;background:#ECECE8;border-radius:999px;overflow:hidden;margin-bottom:14px;">
+            <div style="height:100%;width:${wa.completionPct}%;background:${wa.completionPct >= 100 ? '#16A34A' : 'var(--chart-stroke)'};border-radius:999px;"></div>
+          </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;">
-            ${list.map(r => `
+            ${list.map(r => {
+              const st = exMap[r.id];
+              const vUrl = normalizeDeskVideoUrl(r.videoUrl);
+              return `
               <div class="card" style="padding:14px;">
                 <img src="${r.defaultPhoto}" style="width:100%;height:140px;object-fit:contain;background:var(--bg);border-radius:10px;margin-bottom:10px;" />
-                <div class="badge accent">${r.badge}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <span class="badge accent">${r.badge}</span>
+                  ${st && st.setsDone > 0 ? `<span class="badge ${st.status === 'done' ? 'green' : ''}">${st.status === 'done' ? '✓ 100%' : `${st.setsDone}/${st.targetSets} (${st.pct}%)`}</span>` : ''}
+                </div>
                 <div style="font-size:15px;font-weight:700;margin:6px 0 2px;">${r.title}</div>
                 <div class="sub" style="margin-bottom:10px;">${r.targetSets} Sets × ${r.targetReps} Reps • ${r.weight} kg • ${r.mode}</div>
-                <button class="btn soft" style="width:100%;padding:7px;" onclick="openDeskLogModal('${me.id}','${r.id}')">+ Log Set</button>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn soft" style="flex:1;padding:7px;" onclick="openDeskLogModal('${me.id}','${r.id}')">+ Log Set</button>
+                  ${vUrl ? `<button class="btn soft" style="padding:7px 10px;" title="Watch Form Video" onclick="openMsgPreview('${escHtml(r.title)}','${vUrl}','video')"><i class="fa-solid fa-play"></i></button>` : ''}
+                </div>
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         `;
       } else if (activeTab === 'tutorials') {
@@ -1313,27 +1405,30 @@
         const list = (me.routines || []).filter(r => r.title.toLowerCase().includes(q) || r.split.toLowerCase().includes(q));
         el.innerHTML = `
           <div class="card-head">
-            <div><h2>Workout Form Tutorials</h2><p class="sub">Form videos &amp; execution guides for ${me.name}'s exercises.</p></div>
+            <div><h2>Workout Form Tutorials</h2><p class="sub">HD Form videos &amp; execution guides for ${me.name}'s exercises.</p></div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;">
-            ${list.map((r, i) => `
+            ${list.map((r, i) => {
+              const vUrl = normalizeDeskVideoUrl(r.videoUrl);
+              return `
               <div class="card" style="padding:14px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                   <strong>${r.title}</strong>
                   <span class="badge accent">${r.split}</span>
                 </div>
-                ${r.videoUrl
-                  ? `<video src="${r.videoUrl}" controls muted loop playsinline style="width:100%;height:175px;border-radius:10px;background:#141517;object-fit:cover;"></video>`
+                ${vUrl
+                  ? `<video src="${vUrl}" controls muted loop playsinline preload="metadata" style="width:100%;height:185px;border-radius:10px;background:#141517;object-fit:contain;"></video>`
                   : `<div style="height:120px;background:var(--bg);border-radius:10px;display:grid;place-items:center;text-align:center;padding:12px;">
                       <img src="${r.defaultPhoto}" style="height:84px;object-fit:contain;" />
                     </div>`
                 }
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;">
-                  <span class="sub">${r.videoUrl ? 'Direct MP4 Linked' : 'No video URL yet'}</span>
-                  <button class="btn soft" style="padding:5px 10px;font-size:11px;" onclick="setTutorialUrl('${me.id}','${r.id}')">${r.videoUrl ? 'Edit URL' : '+ Add Video URL'}</button>
+                  <span class="sub">${vUrl ? 'HD MP4 Ready ✓' : 'No video URL yet'}</span>
+                  <button class="btn soft" style="padding:5px 10px;font-size:11px;" onclick="setTutorialUrl('${me.id}','${r.id}')">${vUrl ? 'Edit URL' : '+ Add Video URL'}</button>
                 </div>
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         `;
       } else if (activeTab === 'progress') {
@@ -2438,7 +2533,8 @@
       if (kind === 'image') {
         body.innerHTML = `<img src="${url}" style="max-width:100%;border-radius:12px;display:block;margin:0 auto;" />`;
       } else if (kind === 'video') {
-        body.innerHTML = `<video src="${url}" controls autoplay loop playsinline style="width:100%;max-height:70vh;border-radius:12px;background:#141517;display:block;margin:0 auto;"></video>`;
+        const vSrc = normalizeDeskVideoUrl(url);
+        body.innerHTML = `<video src="${vSrc}" controls autoplay loop playsinline preload="metadata" style="width:100%;max-height:70vh;border-radius:12px;background:#141517;display:block;margin:0 auto;"></video>`;
       } else {
         body.innerHTML = `<iframe src="${url}" style="width:100%;height:70vh;border:none;border-radius:10px;"></iframe><div style="margin-top:10px;text-align:right;"><a href="${url}" download="${escHtml(title)}" class="btn accent">Download File</a></div>`;
       }
