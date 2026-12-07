@@ -1699,6 +1699,22 @@
             </div>
             <button class="btn accent" style="margin-top:8px;" onclick="saveDeskSettings('${me.id}')">Save Settings ✓</button>
           </div>
+          <div class="card" style="max-width:680px;margin-top:16px;">
+            <strong style="font-size:15px;">🔔 Incoming Message Notification Sound</strong>
+            <p class="sub" style="margin:2px 0 10px;">Choose a chime preset or upload your own custom audio file.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              ${Object.entries(DESK_SOUND_PRESETS).map(([k, meta]) => `
+                <button type="button" class="btn ${getDeskSoundChoice() === k ? 'accent' : 'soft'}" style="padding:6px 12px;font-size:12px;" onclick="setDeskSoundChoice('${k}')">${meta.label}</button>
+              `).join('')}
+              ${localStorage.getItem('mybod_desk_custom_name_' + me.id) ? `
+                <button type="button" class="btn ${getDeskSoundChoice() === 'custom' ? 'accent' : 'soft'}" style="padding:6px 12px;font-size:12px;" onclick="setDeskSoundChoice('custom')">🎵 ${escHtml(localStorage.getItem('mybod_desk_custom_name_' + me.id))}</button>
+              ` : ''}
+            </div>
+            <label class="btn soft" style="cursor:pointer;">
+              <i class="fa-solid fa-upload"></i> Upload Custom Audio (MP3 / WAV / M4A)
+              <input type="file" accept="audio/*" style="display:none;" onchange="uploadDeskCustomSound(this)" />
+            </label>
+          </div>
         `;
       } else if (activeTab === 'hisher') {
         renderDeskHisHer(el, me);
@@ -2021,27 +2037,70 @@
     }
     window.addEventListener('pointerdown', unlockDeskAudio, { passive: true });
 
-    function playDeskMessengerChime() {
+    const DESK_SOUND_PRESETS = {
+      messenger: { label: '💬 Messenger Pop', notes: [[1046.5, 0, 0.11, 0.24, 'sine'], [1567.98, 0.085, 0.23, 0.26, 'sine']] },
+      crystal:   { label: '✨ Crystal Sparkle', notes: [[880, 0, 0.10, 0.20, 'sine'], [1174.66, 0.075, 0.11, 0.22, 'sine'], [1760, 0.15, 0.24, 0.24, 'sine']] },
+      bell:      { label: '🔔 Soft Chime', notes: [[987.77, 0, 0.26, 0.24, 'sine'], [1975.53, 0.02, 0.22, 0.10, 'sine']] },
+      pulse:     { label: '⚡ Gym Pulse', notes: [[739.99, 0, 0.09, 0.22, 'triangle'], [1108.73, 0.09, 0.16, 0.24, 'triangle'], [1479.98, 0.17, 0.20, 0.20, 'sine']] }
+    };
+
+    function getDeskSoundChoice() {
+      const uid = (session && session.userId) || 'desk';
+      return localStorage.getItem(`mybod_desk_sound_${uid}`) || 'messenger';
+    }
+
+    function setDeskSoundChoice(choice) {
+      const uid = (session && session.userId) || 'desk';
+      localStorage.setItem(`mybod_desk_sound_${uid}`, choice);
+      playDeskMessengerChime(choice);
+      if (activeTab === 'settings') renderTab();
+    }
+
+    function uploadDeskCustomSound(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const uid = (session && session.userId) || 'desk';
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          localStorage.setItem(`mybod_desk_custom_audio_${uid}`, rd.result);
+          localStorage.setItem(`mybod_desk_custom_name_${uid}`, f.name || 'Custom Sound');
+          localStorage.setItem(`mybod_desk_sound_${uid}`, 'custom');
+          playDeskMessengerChime('custom');
+          if (activeTab === 'settings') renderTab();
+        } catch { alert('Audio file too large for browser storage — pick a shorter clip (<2MB).'); }
+      };
+      rd.readAsDataURL(f);
+    }
+
+    function playDeskMessengerChime(overrideChoice) {
+      const uid = (session && session.userId) || 'desk';
+      const ch = overrideChoice || getDeskSoundChoice();
+      if (ch === 'custom') {
+        const dataUrl = localStorage.getItem(`mybod_desk_custom_audio_${uid}`);
+        if (dataUrl) {
+          try { new Audio(dataUrl).play().catch(() => {}); return; } catch {}
+        }
+      }
       const ctx = unlockDeskAudio();
       if (!ctx) return;
       try {
+        const preset = DESK_SOUND_PRESETS[ch] || DESK_SOUND_PRESETS.messenger;
         const now = ctx.currentTime;
-        const playTone = (freq, start, dur, peak) => {
+        preset.notes.forEach(([freq, off, dur, peak, type]) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, start);
-          osc.frequency.exponentialRampToValueAtTime(freq * 1.04, start + dur * 0.4);
-          gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now + off);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.03, now + off + dur * 0.4);
+          gain.gain.setValueAtTime(0.0001, now + off);
+          gain.gain.exponentialRampToValueAtTime(peak, now + off + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + off + dur);
           osc.connect(gain);
           gain.connect(ctx.destination);
-          osc.start(start);
-          osc.stop(start + dur + 0.02);
-        };
-        playTone(1046.5, now, 0.11, 0.22);
-        playTone(1567.98, now + 0.085, 0.22, 0.24);
+          osc.start(now + off);
+          osc.stop(now + off + dur + 0.02);
+        });
       } catch {}
     }
 

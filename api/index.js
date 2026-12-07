@@ -918,10 +918,10 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/version') {
       return sendJSON(res, 200, {
-        version: '3.0.0',
+        version: '3.1.0',
         apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
         webUrl: 'https://mybod.vercel.app/mobile/',
-        notes: 'Gym attendance calendar with absence reasons & remarks, Year-End Wrapped fun facts, and 24/7 step counter'
+        notes: 'Instant in-app update without APK reinstall, custom incoming message sounds, and customizable Today\'s Sets dashboard widget'
       });
     }
 

@@ -922,6 +922,146 @@ function renderMobMuscleGroupCard() {
   `;
 }
 
+function getMobWidgetPrefs() {
+  const uid = localStorage.getItem('mybod_user_id') || 'guest';
+  const def = {
+    enabled: true,
+    layout: 'detailed', // 'detailed' | 'compact' | 'ring'
+    theme: 'light',     // 'light' | 'dark' | 'accent'
+    showSetsCount: true,
+    showProgressBar: true,
+    showQuickLog: true,
+    showBurn: true,
+    showCompleted: true,
+    customTitle: "Today's Sets"
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(`mybod_widget_prefs_${uid}`) || 'null');
+    if (saved && typeof saved === 'object') return { ...def, ...saved };
+  } catch {}
+  return def;
+}
+
+function saveMobWidgetPref(patch) {
+  const uid = localStorage.getItem('mybod_user_id') || 'guest';
+  const next = { ...getMobWidgetPrefs(), ...patch };
+  localStorage.setItem(`mybod_widget_prefs_${uid}`, JSON.stringify(next));
+  renderActiveTab();
+  if (document.getElementById('sheet-backdrop')?.classList.contains('open')) openSheet('widget_config');
+}
+
+function quickLogTodayWidgetSet(exId) {
+  const r = (state.routines || []).find(x => x.id === exId);
+  if (!r) return;
+  const reps = Math.max(1, parseInt(r.targetReps, 10) || 10);
+  const weightKg = r.mode === 'Bodyweight' ? Number(state.measurements.weight || 70) : Number(r.weight || 20);
+  const zone = getRepZone(reps);
+  const isTimed = isTimedExercise(r);
+  state.workoutLogs.push({
+    id: Date.now(),
+    date: todayISO(),
+    exerciseId: r.id,
+    title: r.title,
+    mode: r.mode,
+    rawWeight: isTimed ? (r.defaultSeconds || 120) : weightKg,
+    unit: isTimed ? 'sec' : 'kg',
+    weight: isTimed ? 0 : weightKg,
+    reps,
+    intensityPct: zone.intensityPct,
+    breakSec: zone.breakSec,
+    repColor: zone.color,
+    repText: zone.text,
+    zoneLabel: zone.label,
+    note: 'Quick-logged from Today\'s Sets widget',
+    volume: isTimed ? 0 : weightKg * reps
+  });
+  saveState();
+  renderActiveTab();
+  showToast(`✓ +1 set logged for ${r.title}`);
+}
+
+function renderMobTodaysSetsWidget(rep, info) {
+  const wp = getMobWidgetPrefs();
+  if (!wp.enabled) return '';
+  const totalTargetSets = rep.exercisesBreakdown.reduce((s, x) => s + (x.targetSets || 0), 0);
+  const totalDoneSets = rep.exercisesBreakdown.reduce((s, x) => s + (x.setsDone || 0), 0);
+  const visibleRows = wp.showCompleted ? rep.exercisesBreakdown : rep.exercisesBreakdown.filter(x => x.status !== 'done');
+  const cardCls = wp.theme === 'dark' ? 'dark' : (wp.theme === 'accent' ? 'lime' : '');
+  const mutedCol = wp.theme === 'dark' ? 'rgba(255,255,255,0.72)' : '#6E6E6A';
+  const rowBg = wp.theme === 'dark' ? 'rgba(255,255,255,0.08)' : (wp.theme === 'accent' ? 'rgba(255,255,255,0.68)' : '#F6F7F4');
+
+  return `
+    <div class="studio-card ${cardCls}" style="padding:14px 16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div style="min-width:0;">
+          <div style="font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-layer-group"></i> ${mobEscHtml(wp.customTitle || "Today's Sets")}
+          </div>
+          <div style="font-size:11px;color:${mutedCol};margin-top:2px;">
+            ${wp.showSetsCount ? `<strong>${totalDoneSets}/${totalTargetSets}</strong> sets • ` : ''}${rep.completionPct}% complete${wp.showBurn ? ` • ${rep.todayKcalBurned} kcal • ${rep.todayGymMin}m` : ''}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          ${wp.layout === 'ring' ? `
+            <div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;">
+              <svg width="42" height="42" viewBox="0 0 42 42" style="transform:rotate(-90deg);">
+                <circle cx="21" cy="21" r="16" fill="none" stroke="rgba(128,128,128,0.22)" stroke-width="5" />
+                <circle cx="21" cy="21" r="16" fill="none" stroke="${rep.completionPct >= 100 ? '#16A34A' : 'var(--accent-strong)'}" stroke-width="5" stroke-linecap="round"
+                        stroke-dasharray="100.5" stroke-dashoffset="${(100.5 * (1 - rep.completionPct / 100)).toFixed(1)}" />
+              </svg>
+              <span style="position:absolute;font-size:9.5px;font-weight:800;">${rep.completionPct}%</span>
+            </div>
+          ` : ''}
+          <button type="button" class="mini-pill-btn" style="padding:5px 10px;font-size:10.5px;" onclick="openSheet('widget_config')" title="Customize Today's Sets Widget">
+            <i class="fa-solid fa-sliders"></i> Custom
+          </button>
+        </div>
+      </div>
+
+      ${wp.showProgressBar ? `
+        <div style="height:7px;background:rgba(128,128,128,0.18);border-radius:999px;overflow:hidden;margin-bottom:10px;">
+          <div style="height:100%;width:${rep.completionPct}%;background:${rep.completionPct >= 100 ? '#16A34A' : (wp.theme === 'dark' ? 'var(--accent-lime)' : '#171717')};border-radius:999px;transition:width .3s;"></div>
+        </div>
+      ` : ''}
+
+      ${wp.layout === 'compact' ? `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${visibleRows.map(item => `
+            <button type="button" onclick="${wp.showQuickLog ? `quickLogTodayWidgetSet('${item.id}')` : (item.routineIdx >= 0 ? `openPlayer(${item.routineIdx})` : `switchTab('workout')`)}"
+                    style="border:1px solid rgba(128,128,128,0.2);border-radius:10px;padding:6px 9px;font-size:11px;font-weight:700;cursor:pointer;background:${item.status === 'done' ? '#16A34A' : rowBg};color:${item.status === 'done' ? '#FFF' : (wp.theme === 'dark' ? '#FFF' : '#171717')};">
+              ${item.status === 'done' ? '✓' : (wp.showQuickLog ? '+1' : '○')} ${mobEscHtml(item.title)} (${item.setsDone}/${item.targetSets})
+            </button>
+          `).join('') || `<span style="font-size:12px;color:${mutedCol};">All sets done! 🎉</span>`}
+        </div>
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${visibleRows.length === 0
+            ? `<div style="font-size:12px;color:${mutedCol};padding:6px 0;">${rep.doneCount > 0 ? 'All sets completed for today! 🏆' : 'Rest day or open Workouts to begin.'}</div>`
+            : visibleRows.map(item => `
+              <div onclick="${item.routineIdx >= 0 ? `openPlayer(${item.routineIdx})` : `switchTab('workout')`}"
+                   style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:12px;cursor:pointer;background:${item.status === 'done' && wp.theme === 'light' ? '#ECFDF5' : rowBg};border:1px solid rgba(128,128,128,0.16);">
+                <img src="${item.img}" alt="" style="width:32px;height:32px;border-radius:8px;object-fit:cover;flex-shrink:0;" />
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mobEscHtml(item.title)}</div>
+                  <div style="font-size:10.5px;color:${mutedCol};">${item.setsDone}/${item.targetSets} sets${wp.showBurn && item.kcalBurned > 0 ? ` • ${item.kcalBurned} kcal • ${item.minSpent}m` : ''}</div>
+                </div>
+                ${wp.showQuickLog ? `
+                  <button type="button" onclick="event.stopPropagation();quickLogTodayWidgetSet('${item.id}')"
+                          style="border:none;border-radius:999px;padding:5px 9px;font-size:10.5px;font-weight:800;cursor:pointer;background:var(--accent-lime);color:var(--accent-ink);">
+                    +1 Set
+                  </button>
+                ` : ''}
+                <span style="font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:${item.status === 'done' ? '#16A34A' : (item.status === 'partial' ? '#F59E0B' : '#E5E7EB')};color:${item.status === 'pending' ? '#4B5563' : '#FFFFFF'};">
+                  ${item.status === 'done' ? '✓' : `${item.pct}%`}
+                </span>
+              </div>
+            `).join('')}
+        </div>
+      `}
+    </div>
+  `;
+}
+
 function renderHomeTab(area) {
   const info = getTodayPlanInfo();
   const log = getTodayLog();
@@ -994,8 +1134,8 @@ function renderHomeTab(area) {
     ${(_mobOfflinePack && _mobOfflinePack.active)
       ? `<div id="mob-home-dl-bar" style="background:var(--accent-soft);color:var(--accent-soft-ink);padding:9px 14px;border-radius:14px;font-size:11.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center;"><span><i class="fa-solid fa-cloud-arrow-down"></i> ${mobEscHtml(_mobOfflinePack.statusText || 'Downloading offline content...')}</span><span>${_mobOfflinePack.pct || 0}%</span></div>`
       : ''}
-    ${(_latestServerInfo && _latestServerInfo.version && _latestServerInfo.version !== (localStorage.getItem('mybod_installed_ver') || MYBOD_CLIENT_VERSION))
-      ? `<div onclick="checkAndUpdateApp()" style="background:var(--accent-lime);color:var(--accent-ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>🚀 New Version v${_latestServerInfo.version} Available — Tap to Update</span><i class="fa-solid fa-cloud-arrow-down"></i></div>`
+    ${(_latestServerInfo && _latestServerInfo.version && _latestServerInfo.version !== MYBOD_CLIENT_VERSION)
+      ? `<div onclick="checkAndUpdateApp()" style="background:var(--accent-lime);color:var(--accent-ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>🚀 New Update v${_latestServerInfo.version} Ready — Tap for Instant In-App Update</span><i class="fa-solid fa-cloud-arrow-down"></i></div>`
       : ''}
     ${(/iPhone|iPad|iPod/i.test(navigator.userAgent) && !(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone))
       ? `<div onclick="openSheet('ios_install')" style="background:var(--accent-soft);color:var(--accent-soft-ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>📱 Add MYBOD to iPhone 15 Home Screen for App Mode &amp; Push</span><i class="fa-solid fa-chevron-right"></i></div>`
@@ -1161,44 +1301,8 @@ function renderHomeTab(area) {
       </div>
     </div>
 
-    <!-- Daily Exercises Done Visual Tracker -->
-    <div class="studio-card" style="padding:14px 16px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-        <div>
-          <div style="font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px;">
-            <i class="fa-solid fa-list-check" style="color:var(--accent-strong);"></i> Daily Exercises Report
-          </div>
-          <div style="font-size:11.5px;color:#6E6E6A;margin-top:2px;">
-            ${rep.doneCount} of ${rep.totalPlanned} done • ${rep.completionPct}% workout complete
-          </div>
-        </div>
-        <div style="position:relative;width:46px;height:46px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <svg width="46" height="46" viewBox="0 0 46 46" style="transform:rotate(-90deg);">
-            <circle cx="23" cy="23" r="18" fill="none" stroke="#ECECE8" stroke-width="5" />
-            <circle cx="23" cy="23" r="18" fill="none" stroke="${rep.completionPct >= 100 ? '#16A34A' : 'var(--accent-strong)'}" stroke-width="5" stroke-linecap="round"
-                    stroke-dasharray="113.1" stroke-dashoffset="${(113.1 * (1 - rep.completionPct / 100)).toFixed(1)}" />
-          </svg>
-          <span style="position:absolute;font-size:10.5px;font-weight:800;">${rep.completionPct}%</span>
-        </div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:7px;">
-        ${rep.exercisesBreakdown.length === 0
-          ? `<div style="font-size:12px;color:#6E6E6A;padding:6px 0;">Rest day or open Workouts to start an exercise.</div>`
-          : rep.exercisesBreakdown.map(item => `
-            <div onclick="${item.routineIdx >= 0 ? `openPlayer(${item.routineIdx})` : `switchTab('workout')`}"
-                 style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px;cursor:pointer;background:${item.status === 'done' ? '#ECFDF5' : (item.status === 'partial' ? '#FEFCE8' : '#F6F7F4')};border:1px solid ${item.status === 'done' ? '#A7F3D0' : (item.status === 'partial' ? '#FDE68A' : 'rgba(23,23,23,0.06)')};">
-              <img src="${item.img}" alt="" style="width:32px;height:32px;border-radius:8px;object-fit:cover;flex-shrink:0;" />
-              <div style="flex:1;min-width:0;">
-                <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mobEscHtml(item.title)}</div>
-                <div style="font-size:10.5px;color:#6E6E6A;">${item.setsDone}/${item.targetSets} sets${item.kcalBurned > 0 ? ` • ${item.kcalBurned} kcal • ${item.minSpent}m` : ''}</div>
-              </div>
-              <span style="font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:${item.status === 'done' ? '#16A34A' : (item.status === 'partial' ? '#F59E0B' : '#E5E7EB')};color:${item.status === 'pending' ? '#4B5563' : '#FFFFFF'};">
-                ${item.status === 'done' ? '✓ Done' : (item.status === 'partial' ? `${item.pct}%` : 'Pending')}
-              </span>
-            </div>
-          `).join('')}
-      </div>
-    </div>
+    <!-- Customizable Today's Sets Widget -->
+    ${renderMobTodaysSetsWidget(rep, info)}
 
     <!-- 24/7 Live Steps + Attendance + Year-End Wrapped Quick Strip -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -1305,16 +1409,24 @@ function renderSettingsTab(area) {
     <div class="mybod-row" onclick="checkAndUpdateApp()">
       <div class="mybod-row-icon" style="background:var(--accent-soft);color:var(--accent-soft-ink);"><i class="fa-solid fa-cloud-arrow-down"></i></div>
       <div class="mybod-row-body">
-        <div class="mybod-row-title">Download Latest Version <span id="mob-upd-badge" style="font-size:10px;padding:2px 6px;border-radius:999px;background:var(--accent-lime);color:var(--accent-ink);margin-left:4px;display:none;">NEW</span></div>
-        <div class="mybod-row-sub" id="mob-ver-sub">Version ${MYBOD_CLIENT_VERSION} • Tap to update app or APK</div>
+        <div class="mybod-row-title">Update App In-Place <span id="mob-upd-badge" style="font-size:10px;padding:2px 6px;border-radius:999px;background:var(--accent-lime);color:var(--accent-ink);margin-left:4px;display:none;">NEW</span></div>
+        <div class="mybod-row-sub" id="mob-ver-sub">Version ${MYBOD_CLIENT_VERSION} • Instant in-app update (no APK / Play Protect prompts)</div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
     <div class="mybod-row" onclick="openSheet('app_notif')">
       <div class="mybod-row-icon"><i class="fa-solid fa-bell"></i></div>
       <div class="mybod-row-body">
-        <div class="mybod-row-title">App Notifications (Android / iPhone)</div>
-        <div class="mybod-row-sub">Enable lock-screen push alerts &amp; test phone notifications</div>
+        <div class="mybod-row-title">Notifications &amp; Custom Message Sounds</div>
+        <div class="mybod-row-sub">Sound: ${mobEscHtml(getMobSoundDisplayName())} • Push &amp; custom MP3/M4A upload</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+    <div class="mybod-row" onclick="openSheet('widget_config')">
+      <div class="mybod-row-icon"><i class="fa-solid fa-sliders"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Today's Sets Widget Options</div>
+        <div class="mybod-row-sub">Customize home widget layout, colors, quick +1 set &amp; stats</div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
@@ -3788,6 +3900,61 @@ function openSheet(type) {
       </div>
       <button class="ob-continue-btn" onclick="saveMealLog()">Save Meal <i class="fa-solid fa-check"></i></button>
     `;
+  } else if (type === 'widget_config') {
+    const wp = getMobWidgetPrefs();
+    c.innerHTML = `
+      <div class="sheet-head-block">
+        <div>
+          <h3 class="sheet-title-lg">Today's Sets Widget</h3>
+          <p class="sheet-sub">Customize layout, color style, quick +1 set &amp; displayed stats</p>
+        </div>
+        <span class="sc-badge" style="cursor:pointer;" onclick="saveMobWidgetPref({enabled:${!wp.enabled}})">${wp.enabled ? 'Visible ✓' : 'Hidden'}</span>
+      </div>
+
+      <div class="ob-pill-field">
+        <div class="ob-pf-icon"><i class="fa-solid fa-heading"></i></div>
+        <div class="ob-pf-content">
+          <span class="ob-pf-label">Widget Title</span>
+          <input class="ob-pf-input" id="wg-title-inp" value="${mobEscHtml(wp.customTitle || "Today's Sets")}" placeholder="Today's Sets" onchange="saveMobWidgetPref({customTitle:this.value.trim() || \"Today's Sets\"})" />
+        </div>
+      </div>
+
+      <div>
+        <span class="mybod-section-lbl" style="display:block;margin-bottom:6px;">Layout Style</span>
+        <div class="chip-select-grid">
+          ${[['detailed', 'Detailed Rows'], ['compact', 'Compact Chips'], ['ring', 'Ring + Rows']].map(([k, lbl]) => `
+            <div class="sel-chip ${wp.layout === k ? 'active' : ''}" onclick="saveMobWidgetPref({layout:'${k}'})">${lbl}</div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div>
+        <span class="mybod-section-lbl" style="display:block;margin-bottom:6px;">Card Theme</span>
+        <div class="chip-select-grid">
+          ${[['light', 'Clean White'], ['accent', 'Accent Glow'], ['dark', 'Dark Studio']].map(([k, lbl]) => `
+            <div class="sel-chip ${wp.theme === k ? 'active' : ''}" onclick="saveMobWidgetPref({theme:'${k}'})">${lbl}</div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div>
+        <span class="mybod-section-lbl" style="display:block;margin-bottom:6px;">Widget Options</span>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${[
+            ['showQuickLog', 'Quick "+1 Set" Buttons on Home', wp.showQuickLog],
+            ['showSetsCount', 'Show Sets Fraction (Done / Target)', wp.showSetsCount],
+            ['showProgressBar', 'Show Completion Progress Bar', wp.showProgressBar],
+            ['showBurn', 'Show Calories Burned & Gym Minutes', wp.showBurn],
+            ['showCompleted', 'Keep Completed Exercises Visible', wp.showCompleted]
+          ].map(([k, lbl, on]) => `
+            <div class="mybod-row" onclick="saveMobWidgetPref({${k}:${!on}})" style="padding:10px 14px;">
+              <div class="mybod-row-body"><div class="mybod-row-title" style="font-size:13px;">${lbl}</div></div>
+              <span class="sc-badge" style="${on ? 'background:var(--accent-lime);color:var(--accent-ink);' : ''}">${on ? 'ON' : 'OFF'}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
   } else if (type === 'app_notif' || type === 'ios_install') {
     localStorage.setItem('mybod_notif_prompted', '1');
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
@@ -3795,16 +3962,37 @@ function openSheet(type) {
     const hasNotifApi = ('Notification' in window);
     const permTxt = isAndroidApk ? 'Android Native Bridge Active' : (hasNotifApi ? `Web Push: ${Notification.permission}` : (isStandalone ? 'Home Screen App Ready' : 'Safari Tab (Add to Home Screen for iOS Lock-Screen Push)'));
     const soundOn = localStorage.getItem('mybod_sound_off') !== '1';
+    const curSound = getMobSoundChoice();
+    const uid = localStorage.getItem('mybod_user_id') || 'guest';
+    const customName = localStorage.getItem(`mybod_custom_sound_name_${uid}`) || '';
     c.innerHTML = `
-      <div class="sheet-title" style="font-size:16px;font-weight:700;margin-bottom:6px;">🔔 App Notifications &amp; Messenger Sound</div>
+      <div class="sheet-title" style="font-size:16px;font-weight:700;margin-bottom:6px;">🔔 Notifications &amp; Custom Message Sounds</div>
       <div id="notif-sheet-status" style="font-size:12.5px;color:var(--text-secondary);background:var(--bg-warm);border:1px solid var(--border-subtle);border-radius:12px;padding:9px 12px;margin-bottom:10px;">
-        Status: <strong>${permTxt}</strong> • Messenger Sound: <strong>${soundOn ? 'ON' : 'OFF'}</strong>
+        Status: <strong>${permTxt}</strong> • Active Sound: <strong>${mobEscHtml(getMobSoundDisplayName())}</strong>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
-        <button class="mini-pill-btn" style="width:100%;padding:11px;background:var(--dark-pill);color:#FFFFFF;" onclick="testMobNotifWithSound()">🔔 Test Messenger Sound &amp; Notification Bar</button>
+        <div style="padding:12px;border-radius:14px;background:var(--bg-warm);border:1px solid var(--border-subtle);">
+          <strong style="font-size:13px;"><i class="fa-solid fa-music"></i> Incoming Message Sound</strong>
+          <p style="font-size:11.5px;color:#6E6E6A;margin:3px 0 8px;">Tap a chime to select &amp; preview, or upload your own audio clip:</p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            ${Object.entries(MOB_SOUND_PRESETS).map(([k, meta]) => `
+              <button type="button" class="mini-pill-btn" style="padding:6px 11px;font-size:11.5px;${curSound === k ? 'background:var(--accent-lime);color:var(--accent-ink);font-weight:800;' : ''}"
+                      onclick="setMobSoundChoice('${k}')">${meta.label}</button>
+            `).join('')}
+            ${customName ? `
+              <button type="button" class="mini-pill-btn" style="padding:6px 11px;font-size:11.5px;${curSound === 'custom' ? 'background:var(--accent-lime);color:var(--accent-ink);font-weight:800;' : ''}"
+                      onclick="setMobSoundChoice('custom')">🎵 ${mobEscHtml(customName.slice(0, 18))}</button>
+            ` : ''}
+          </div>
+          <label class="mini-pill-btn" style="width:100%;padding:9px 12px;background:#FFFFFF;border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:12px;">
+            <i class="fa-solid fa-upload"></i> ${customName ? `Replace Custom Audio (${mobEscHtml(customName)})` : 'Upload Custom Audio (MP3 / M4A / WAV)'}
+            <input type="file" accept="audio/*" style="display:none;" onchange="uploadMobCustomSound(this)" />
+          </label>
+        </div>
+        <button class="mini-pill-btn" style="width:100%;padding:11px;background:var(--dark-pill);color:#FFFFFF;" onclick="testMobNotifWithSound()">🔔 Test Custom Sound &amp; Notification Bar</button>
         <div style="padding:12px;border-radius:14px;background:var(--bg-warm);border:1px solid var(--border-subtle);">
           <strong style="font-size:13px;"><i class="fa-brands fa-android"></i> Android App / Browser</strong>
-          <p style="font-size:12px;color:#6E6E6A;margin:4px 0 8px;">Prompts Android OS notification permission &amp; activates system tray alerts with sender name and text.</p>
+          <p style="font-size:12px;color:#6E6E6A;margin:4px 0 8px;">Activates Android system tray alerts with sender name and message preview.</p>
           <button class="mini-pill-btn" style="width:100%;padding:10px;background:var(--accent-lime);color:var(--accent-ink);" onclick="requestAndroidNotifications()">Allow Android Notifications</button>
         </div>
         <div style="padding:12px;border-radius:14px;background:var(--bg-warm);border:1px solid var(--border-subtle);">
@@ -3819,8 +4007,8 @@ function openSheet(type) {
         <div class="mybod-row" onclick="const off=localStorage.getItem('mybod_sound_off')==='1';localStorage.setItem('mybod_sound_off',off?'0':'1');if(off)playMobMessengerChime();openSheet('app_notif');" style="padding:10px 14px;">
           <div class="mybod-row-icon"><i class="fa-solid fa-volume-high"></i></div>
           <div class="mybod-row-body">
-            <div class="mybod-row-title">Messenger Chime Sound</div>
-            <div class="mybod-row-sub">${soundOn ? 'Enabled — plays pop chime on new text' : 'Muted — tap to enable chime'}</div>
+            <div class="mybod-row-title">Message Notification Sound</div>
+            <div class="mybod-row-sub">${soundOn ? `Active (${mobEscHtml(getMobSoundDisplayName())})` : 'Muted — tap to enable sound'}</div>
           </div>
           <span class="sc-badge">${soundOn ? 'ON' : 'OFF'}</span>
         </div>
@@ -4376,7 +4564,7 @@ function pickLoginIdentity(id) {
   document.getElementById('mob-login-pin')?.focus();
 }
 
-const OFFLINE_PACK_VER = 'v3.0.0';
+const OFFLINE_PACK_VER = 'v3.1.0';
 const _mobOfflinePack = { active: false, pct: 0, statusText: '' };
 
 function updateOfflinePackUi() {
@@ -4395,7 +4583,7 @@ function updateOfflinePackUi() {
 async function precacheUserAssetsOffline(routines) {
   try {
     if (!('caches' in window)) return;
-    const cache = await caches.open('mybod-offline-v12');
+    const cache = await caches.open('mybod-offline-v13');
     const urls = new Set([
       '/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js',
       '/assets/muscle-map.js', '/assets/AppLogo.jpeg',
@@ -4932,30 +5120,95 @@ function unlockMobAudio() {
 window.addEventListener('pointerdown', unlockMobAudio, { passive: true });
 window.addEventListener('touchstart', unlockMobAudio, { passive: true });
 
-function playMobMessengerChime() {
-  if (localStorage.getItem('mybod_sound_off') === '1') return;
+const MOB_SOUND_PRESETS = {
+  messenger: { label: '💬 Messenger Pop', notes: [[1046.5, 0, 0.11, 0.28, 'sine'], [1567.98, 0.085, 0.23, 0.30, 'sine']] },
+  crystal:   { label: '✨ Crystal Sparkle', notes: [[880, 0, 0.10, 0.22, 'sine'], [1174.66, 0.075, 0.11, 0.24, 'sine'], [1760, 0.15, 0.24, 0.26, 'sine']] },
+  bell:      { label: '🔔 Soft Chime', notes: [[987.77, 0, 0.26, 0.26, 'sine'], [1975.53, 0.02, 0.22, 0.12, 'sine']] },
+  pulse:     { label: '⚡ Gym Pulse', notes: [[739.99, 0, 0.09, 0.24, 'triangle'], [1108.73, 0.09, 0.16, 0.26, 'triangle'], [1479.98, 0.17, 0.20, 0.22, 'sine']] }
+};
+
+function getMobSoundChoice() {
+  const uid = localStorage.getItem('mybod_user_id') || 'guest';
+  return localStorage.getItem(`mybod_sound_choice_${uid}`) || 'messenger';
+}
+
+function getMobSoundDisplayName() {
+  const uid = localStorage.getItem('mybod_user_id') || 'guest';
+  const ch = getMobSoundChoice();
+  if (ch === 'custom') {
+    const nm = localStorage.getItem(`mybod_custom_sound_name_${uid}`) || 'Custom Audio';
+    return `🎵 ${nm}`;
+  }
+  return (MOB_SOUND_PRESETS[ch] && MOB_SOUND_PRESETS[ch].label) || '💬 Messenger Pop';
+}
+
+function setMobSoundChoice(choice) {
+  const uid = localStorage.getItem('mybod_user_id') || 'guest';
+  localStorage.setItem(`mybod_sound_choice_${uid}`, choice);
+  localStorage.setItem('mybod_sound_off', '0');
+  playMobMessengerChime(choice);
+  if (document.getElementById('sheet-backdrop')?.classList.contains('open')) openSheet('app_notif');
+}
+
+async function uploadMobCustomSound(input) {
+  const f = input.files?.[0];
+  if (!f) return;
+  const uid = localStorage.getItem('mybod_user_id') || 'guest';
+  try {
+    await saveVideoBlobToDB(`notif_sound_${uid}`, f);
+    localStorage.setItem(`mybod_custom_sound_name_${uid}`, f.name || 'Custom Sound');
+    localStorage.setItem(`mybod_sound_choice_${uid}`, 'custom');
+    localStorage.setItem('mybod_sound_off', '0');
+    showToast(`Saved custom sound: ${f.name} ✓`);
+    playMobMessengerChime('custom');
+    if (document.getElementById('sheet-backdrop')?.classList.contains('open')) openSheet('app_notif');
+  } catch {
+    showToast('Could not save audio clip on device');
+  }
+}
+
+function playSynthPreset(choiceKey) {
   const ctx = unlockMobAudio();
   if (!ctx) return;
+  const preset = MOB_SOUND_PRESETS[choiceKey] || MOB_SOUND_PRESETS.messenger;
   try {
     const now = ctx.currentTime;
-    const pop = (freq, start, dur, peak) => {
+    preset.notes.forEach(([freq, offset, dur, peak, type]) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, start);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.045, start + dur * 0.45);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.03, now + offset + dur * 0.45);
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(peak, now + offset + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + dur + 0.02);
-    };
-    // Crisp Messenger-style two-note pop chime
-    pop(1046.5, now, 0.11, 0.28);
-    pop(1567.98, now + 0.085, 0.23, 0.30);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.02);
+    });
   } catch {}
+}
+
+async function playMobMessengerChime(overrideChoice) {
+  if (localStorage.getItem('mybod_sound_off') === '1') return;
+  const uid = localStorage.getItem('mybod_user_id') || 'guest';
+  const choice = overrideChoice || getMobSoundChoice();
+  if (choice === 'custom') {
+    try {
+      const blob = await getVideoBlobFromDB(`notif_sound_${uid}`);
+      if (blob) {
+        const u = URL.createObjectURL(blob);
+        const a = new Audio(u);
+        a.onended = () => URL.revokeObjectURL(u);
+        await a.play();
+        return;
+      }
+    } catch {}
+    playSynthPreset('messenger');
+    return;
+  }
+  playSynthPreset(choice);
 }
 
 let _mobBannerTimer = null;
@@ -5460,7 +5713,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '3.0.0';
+const MYBOD_CLIENT_VERSION = '3.1.0';
 let _wrTimer = null;
 
 function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {
@@ -5981,20 +6234,24 @@ async function checkLatestVersionQuiet() {
     if (!res.ok) return null;
     const data = await res.json();
     _latestServerInfo = data;
-    const seenVer = localStorage.getItem('mybod_installed_ver') || MYBOD_CLIENT_VERSION;
-    const hasNew = data.version && data.version !== seenVer;
+    const hasNew = Boolean(data.version && data.version !== MYBOD_CLIENT_VERSION);
     const b = document.getElementById('mob-upd-badge');
     if (b) b.style.display = hasNew ? 'inline-block' : 'none';
     const sub = document.getElementById('mob-ver-sub');
-    if (sub && hasNew) sub.textContent = `Update v${data.version} ready — tap to download latest`;
+    if (sub && hasNew) sub.textContent = `Update v${data.version} ready — tap to update in-app`;
     return data;
   } catch { return null; }
 }
 
 async function checkAndUpdateApp() {
-  showToast('Checking for latest version...');
+  if (!navigator.onLine) {
+    showToast('Offline — connect briefly to update in-app');
+    return;
+  }
+  const sub = document.getElementById('mob-ver-sub');
+  if (sub) sub.textContent = 'Downloading latest app bundle in-app...';
+  showToast('Updating in-app (no APK download needed)...');
   const info = await checkLatestVersionQuiet();
-  const isAndroid = /Android/i.test(navigator.userAgent) || Boolean(window.MYBODNativeOpenUrl);
   try {
     if ('caches' in window) {
       const keys = await caches.keys();
@@ -6004,20 +6261,21 @@ async function checkAndUpdateApp() {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) await reg.update();
     }
+    // Pull fresh shell files directly in-app before reload
+    await Promise.allSettled([
+      fetch('/mobile/', { cache: 'reload' }),
+      fetch('/mobile/index.html', { cache: 'reload' }),
+      fetch('/mobile/styles.css', { cache: 'reload' }),
+      fetch('/mobile/app.js', { cache: 'reload' })
+    ]);
   } catch {}
 
-  if (info && info.version) localStorage.setItem('mybod_installed_ver', info.version);
-
-  if (isAndroid && info && info.apkUrl) {
-    if (window.MYBODNativeOpenUrl) {
-      showToast(`Downloading APK v${info.version}...`);
-      window.MYBODNativeOpenUrl.postMessage(info.apkUrl);
-      return;
-    }
-    window.open(info.apkUrl, '_blank');
-  }
-  showToast(`Updated to latest v${(info && info.version) || MYBOD_CLIENT_VERSION} — reloading`);
-  setTimeout(() => { window.location.href = `${window.location.pathname}?upd=${Date.now()}`; }, 700);
+  localStorage.removeItem('mybod_offline_pack_ver');
+  const newVer = (info && info.version) || MYBOD_CLIENT_VERSION;
+  localStorage.setItem('mybod_installed_ver', newVer);
+  if (sub) sub.textContent = `Updated to v${newVer} — reloading in-app...`;
+  showToast(`In-app update v${newVer} ready ✓`);
+  setTimeout(() => { window.location.replace(`${window.location.pathname}?upd=${Date.now()}`); }, 650);
 }
 
 window.addEventListener('DOMContentLoaded', () => {
