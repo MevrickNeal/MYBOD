@@ -985,6 +985,12 @@ function renderHomeTab(area) {
     </div>
 
     <!-- Hero Greeting + Portrait -->
+    ${!navigator.onLine
+      ? `<div style="background:#171717;color:#DFF553;padding:8px 14px;border-radius:14px;font-size:11.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center;"><span><i class="fa-solid fa-wifi"></i> Offline Mode — Workouts &amp; logs saved safely on phone</span><span>LOCAL ✓</span></div>`
+      : ''}
+    ${(_mobOfflinePack && _mobOfflinePack.active)
+      ? `<div id="mob-home-dl-bar" style="background:var(--accent-soft);color:var(--accent-soft-ink);padding:9px 14px;border-radius:14px;font-size:11.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center;"><span><i class="fa-solid fa-cloud-arrow-down"></i> ${mobEscHtml(_mobOfflinePack.statusText || 'Downloading offline content...')}</span><span>${_mobOfflinePack.pct || 0}%</span></div>`
+      : ''}
     ${(_latestServerInfo && _latestServerInfo.version && _latestServerInfo.version !== (localStorage.getItem('mybod_installed_ver') || MYBOD_CLIENT_VERSION))
       ? `<div onclick="checkAndUpdateApp()" style="background:var(--accent-lime);color:var(--accent-ink);padding:10px 14px;border-radius:14px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;"><span>🚀 New Version v${_latestServerInfo.version} Available — Tap to Update</span><i class="fa-solid fa-cloud-arrow-down"></i></div>`
       : ''}
@@ -1328,6 +1334,14 @@ function renderSettingsTab(area) {
     </div>` : ''}
 
     <span class="mybod-section-lbl">Data &amp; Offline Sync</span>
+    <div class="mybod-row" onclick="downloadAllOfflineContent(true)">
+      <div class="mybod-row-icon" style="background:var(--accent-soft);color:var(--accent-soft-ink);"><i class="fa-solid fa-download"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Full Offline Content Pack</div>
+        <div class="mybod-row-sub" id="mob-offline-sub">${_mobOfflinePack.active ? mobEscHtml(_mobOfflinePack.statusText) : (localStorage.getItem('mybod_offline_pack_ver') === OFFLINE_PACK_VER ? 'All app screens, photos, icons &amp; videos ready offline ✓' : 'Tap to download all workouts, photos &amp; videos offline')}</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
     <div class="mybod-row" onclick="flushMobOfflineSync(true)">
       <div class="mybod-row-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
       <div class="mybod-row-body">
@@ -4243,7 +4257,12 @@ async function flushMobOfflineSync(showMsg = false) {
   }
 }
 
-window.addEventListener('online', () => { flushMobOfflineSync(false); });
+window.addEventListener('online', () => {
+  flushMobOfflineSync(false);
+  if (typeof downloadAllOfflineContent === 'function') downloadAllOfflineContent(false);
+  renderActiveTab();
+});
+window.addEventListener('offline', () => { renderActiveTab(); });
 
 const _origSaveState = saveState;
 saveState = function () {
@@ -4280,18 +4299,119 @@ function pickLoginIdentity(id) {
   document.getElementById('mob-login-pin')?.focus();
 }
 
+const OFFLINE_PACK_VER = 'v2.9.0';
+const _mobOfflinePack = { active: false, pct: 0, statusText: '' };
+
+function updateOfflinePackUi() {
+  const s = document.getElementById('mob-offline-sub');
+  if (s) s.textContent = _mobOfflinePack.statusText || 'All app screens, photos, icons & videos ready offline ✓';
+  const h = document.getElementById('mob-home-dl-bar');
+  if (h) {
+    if (_mobOfflinePack.active) {
+      h.innerHTML = `<span><i class="fa-solid fa-cloud-arrow-down"></i> ${mobEscHtml(_mobOfflinePack.statusText)}</span><span>${_mobOfflinePack.pct}%</span>`;
+    } else {
+      h.style.display = 'none';
+    }
+  }
+}
+
 async function precacheUserAssetsOffline(routines) {
   try {
-    if ('caches' in window) {
-      const cache = await caches.open('mybod-offline-v10');
-      const urls = new Set(['/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js', '/assets/muscle-map.js', '/assets/lian-welcome.png', '/assets/momo-welcome.png', '/assets/AppLogo.jpeg']);
-      (routines || []).forEach(r => {
-        if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
-        if (r.modePhotos) Object.values(r.modePhotos).forEach(p => urls.add(p.startsWith('/') ? p : '/' + p));
-      });
-      await Promise.allSettled([...urls].map(u => cache.add(u)));
+    if (!('caches' in window)) return;
+    const cache = await caches.open('mybod-offline-v11');
+    const urls = new Set([
+      '/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js',
+      '/assets/muscle-map.js', '/assets/AppLogo.jpeg',
+      '/assets/lian-welcome.png', '/assets/momo-welcome.png',
+      '/assets/Lian%20in%20Black%20Tank%20Top.png', '/assets/Momo%20in%20Gym.png',
+      '/Your%20Body%2C%20Your%20Standard_SPLASHSCREEN.png',
+      '/assets/momo-card.jpg', '/assets/momo-focus-photo.jpg', '/assets/momo-bicep-curl.jpg',
+      '/assets/momo-shoulder-press.jpg', '/assets/momo-side-raise.jpg',
+      '/assets/model-lat-pulldown.jpg', '/assets/model-treadmill.png',
+      'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
+      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap'
+    ]);
+    if (state && state.profile && state.profile.avatarUrl) {
+      urls.add(mobAuthMediaUrl(state.profile.avatarUrl));
+    }
+    (routines || []).forEach(r => {
+      if (r.defaultPhoto) urls.add(r.defaultPhoto.startsWith('/') ? r.defaultPhoto : '/' + r.defaultPhoto);
+      if (r.modePhotos) Object.values(r.modePhotos).forEach(p => urls.add(p.startsWith('/') ? p : '/' + p));
+    });
+    const list = [...urls];
+    for (let i = 0; i < list.length; i += 6) {
+      await Promise.allSettled(list.slice(i, i + 6).map(u => cache.add(u)));
     }
   } catch {}
+}
+
+async function downloadAllOfflineContent(force = false) {
+  if (_mobOfflinePack.active) return;
+  if (!navigator.onLine) {
+    if (force) showToast('Offline — connect once to download offline content');
+    return;
+  }
+  const alreadyDone = localStorage.getItem('mybod_offline_pack_ver') === OFFLINE_PACK_VER;
+  if (alreadyDone && !force) return;
+
+  _mobOfflinePack.active = true;
+  _mobOfflinePack.pct = 5;
+  _mobOfflinePack.statusText = 'Downloading offline app shell & workout photos...';
+  updateOfflinePackUi();
+  if (force) showToast('Downloading full offline pack...');
+
+  try {
+    const routines = state.routines || [];
+    await precacheUserAssetsOffline(routines);
+
+    // Pre-cache His-Her & Inbox API snapshots for offline viewing
+    const uid = localStorage.getItem('mybod_user_id');
+    const tok = localStorage.getItem('mybod_token');
+    if (uid && tok) {
+      const peerId = uid === 'lian' ? 'momo' : 'lian';
+      await Promise.allSettled([
+        fetch(`${API_BASE}/api/his-her`, { headers: mobAuthHeaders() })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => { if (d) localStorage.setItem(`mybod_hh_cache_${uid}`, JSON.stringify(d)); }),
+        fetch(`${API_BASE}/api/messages?userId=${encodeURIComponent(uid)}&peerId=${encodeURIComponent(peerId)}`, { headers: mobAuthHeaders() })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => { if (d && d.messages) localStorage.setItem(`mybod_inbox_${uid}_${peerId}`, JSON.stringify(d.messages.slice(-100))); })
+      ]);
+    }
+
+    // Download all tutorial MP4 videos into IndexedDB sequentially
+    const jobs = [];
+    const seenVideo = new Set();
+    routines.forEach(r => {
+      const urls = getDirectVideosForExercise(r) || [];
+      urls.forEach((vUrl, idx) => {
+        const cleanUrl = normalizeMobVideoUrl(vUrl);
+        const k = `${r.id}:${r.mode}:${cleanUrl}`;
+        if (cleanUrl && !seenVideo.has(k)) {
+          seenVideo.add(k);
+          jobs.push({ id: r.id, mode: r.mode, idx, url: cleanUrl });
+        }
+      });
+    });
+
+    for (let i = 0; i < jobs.length; i++) {
+      if (!navigator.onLine) break;
+      const j = jobs[i];
+      _mobOfflinePack.pct = Math.min(98, 20 + Math.round(((i + 1) / Math.max(1, jobs.length)) * 78));
+      _mobOfflinePack.statusText = `Downloading form videos (${i + 1}/${jobs.length})...`;
+      updateOfflinePackUi();
+      await ensureBlobLoadedForAngle(j.id, j.mode, j.idx, j.url);
+    }
+
+    if (navigator.onLine) {
+      localStorage.setItem('mybod_offline_pack_ver', OFFLINE_PACK_VER);
+      _mobOfflinePack.pct = 100;
+      _mobOfflinePack.statusText = `All workouts, photos & ${jobs.length} videos saved offline ✓`;
+      showToast('Offline content downloaded — ready without internet ✓');
+    }
+  } catch {}
+  _mobOfflinePack.active = false;
+  updateOfflinePackUi();
 }
 
 async function submitMobileLogin() {
@@ -4342,7 +4462,7 @@ async function submitMobileLogin() {
     document.body.classList.toggle('theme-momo', u.id === 'momo' || u.gender === 'female');
     _origSaveState();
     applyMobPermissions(state.permissions);
-    precacheUserAssetsOffline(state.routines);
+    downloadAllOfflineContent(false);
     startMobNotifPoller();
     showToast(`Signed in: ${state.profile.name}`);
     autoAskNotificationPermission();
@@ -5007,14 +5127,25 @@ function mobBuildCycleCal(cycle, dates, monthOffset = 0) {
 async function renderMobHisHerTab(area, fetchFresh = true) {
   if (!area) return;
   const uid = localStorage.getItem('mybod_user_id') || 'lian';
+  const hhCacheKey = `mybod_hh_cache_${uid}`;
   if (fetchFresh || !_mobHhState) {
-    area.innerHTML = '<div class="studio-card"><p style="font-size:13px;color:#6E6E6A;">Loading His-Her...</p></div>';
-    try {
-      const res = await fetch(`${API_BASE}/api/his-her`, { headers: mobAuthHeaders() });
-      _mobHhState = await res.json();
-    } catch {
-      _mobHhState = { dates: [], privateNotes: [], cycle: {}, myMeals: {}, partnerStatus: null };
+    const cachedRaw = localStorage.getItem(hhCacheKey);
+    if (cachedRaw) {
+      try { _mobHhState = JSON.parse(cachedRaw); } catch {}
     }
+    if (!_mobHhState) {
+      area.innerHTML = '<div class="studio-card"><p style="font-size:13px;color:#6E6E6A;">Loading His-Her...</p></div>';
+    }
+    if (navigator.onLine) {
+      try {
+        const res = await fetch(`${API_BASE}/api/his-her`, { headers: mobAuthHeaders() });
+        if (res.ok) {
+          _mobHhState = await res.json();
+          localStorage.setItem(hhCacheKey, JSON.stringify(_mobHhState));
+        }
+      } catch {}
+    }
+    if (!_mobHhState) _mobHhState = { dates: [], privateNotes: [], cycle: {}, myMeals: {}, partnerStatus: null };
   }
   const hh = _mobHhState;
   const p = hh.partnerStatus || { id: uid==='momo'?'lian':'momo', name: uid==='momo'?'Lian':'Momo', waterMl: 0, dailyWaterTargetMl: 2500, meals: {} };
@@ -5250,7 +5381,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.8.0';
+const MYBOD_CLIENT_VERSION = '2.9.0';
 let _wrTimer = null;
 
 function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {
@@ -5357,6 +5488,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (!uid || !tok) {
     localStorage.removeItem('mybod_user_id');
     goScreen('login-screen');
+    precacheUserAssetsOffline(state.routines);
   } else {
     state = loadState(uid);
     startMobNotifPoller();
@@ -5364,6 +5496,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.body.classList.toggle('theme-momo', isMomo);
     applyMobPermissions(state.permissions);
     showWelcomeReadyThenDashboard(isMomo, state.profile.name || (isMomo ? 'Momo' : 'Lian'), 1550);
+    setTimeout(() => { downloadAllOfflineContent(false); }, 1200);
     fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}`, { headers: mobAuthHeaders() })
       .then(r => {
         if (r.status === 401) { logoutMobileUser(); return null; }
@@ -5390,6 +5523,7 @@ window.addEventListener('DOMContentLoaded', () => {
         _origSaveState();
         applyMobPermissions(state.permissions);
         renderActiveTab();
+        downloadAllOfflineContent(false);
       }).catch(() => {});
   }
 });

@@ -783,10 +783,10 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/version') {
       return sendJSON(res, 200, {
-        version: '2.8.0',
+        version: '2.9.0',
         apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
         webUrl: 'https://mybod.vercel.app/mobile/',
-        notes: 'Working MuscleWiki CDN form videos, daily workout completion %, calories burned & gym time visual reports'
+        notes: 'Full first-open offline content downloader (images, icons & form videos), offline cache fallback for His-Her & Inbox'
       });
     }
 

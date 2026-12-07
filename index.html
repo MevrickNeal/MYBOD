@@ -2046,10 +2046,18 @@
     async function renderDeskHisHer(el, me, fetchFresh = true) {
       if (!el) return;
       const uid = session.isAdmin ? selectedAdminDashUserId : session.userId;
+      const hhKey = `mybod_desk_hh_${uid}`;
       if (fetchFresh || !hhState) {
-        el.innerHTML = '<div class="card"><div class="sub">Loading His-Her workspace...</div></div>';
-        const res = await authFetch(`/api/his-her?userId=${encodeURIComponent(uid)}`);
-        hhState = await res.json();
+        try { const c = localStorage.getItem(hhKey); if (c) hhState = JSON.parse(c); } catch {}
+        if (!hhState) el.innerHTML = '<div class="card"><div class="sub">Loading His-Her workspace...</div></div>';
+        try {
+          const res = await authFetch(`/api/his-her?userId=${encodeURIComponent(uid)}`);
+          if (res.ok) {
+            hhState = await res.json();
+            localStorage.setItem(hhKey, JSON.stringify(hhState));
+          }
+        } catch {}
+        if (!hhState) hhState = { dates: [], privateNotes: [], cycle: {}, myMeals: {}, partnerStatus: null };
       }
       const p = hhState.partnerStatus || { id: uid === 'momo' ? 'lian' : 'momo', name: uid === 'momo' ? 'Lian' : 'Momo', waterMl: 0, dailyWaterTargetMl: 2500, meals: {} };
       const waterPct = Math.min(100, Math.round(((p.waterMl || 0) / Math.max(1, p.dailyWaterTargetMl || 2500)) * 100));
