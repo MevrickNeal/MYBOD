@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mybod-offline-v11';
+const CACHE_NAME = 'mybod-offline-v12';
 const SHELL_URLS = [
   '/',
   '/index.html',

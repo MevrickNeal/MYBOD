@@ -49,6 +49,7 @@ function createInitialState() {
       equipment: ['Dumbbell', 'Barbell', 'Smith', 'Machine', 'Bodyweight']
     },
     videoUrls: {},
+    attendanceLogs: {},
     measurements: {
       weight: 72.0, height: 175, chest: 100, shoulders: 118,
       arms: 36.5, forearms: 29, waist: 78, thighs: 56, calves: 37
@@ -531,6 +532,7 @@ function loadState(uidOverride) {
     }
     if (!merged.profile.planWeek) merged.profile.planWeek = 1;
     if (!merged.profile.sleepTargetHrs) merged.profile.sleepTargetHrs = 8;
+    if (!merged.attendanceLogs || typeof merged.attendanceLogs !== 'object') merged.attendanceLogs = {};
     return merged;
   } catch {
     return base;
@@ -848,6 +850,7 @@ function renderActiveTab() {
   else if (ui.activeTab === 'progress') renderAnalyticsTab(area);
   else if (ui.activeTab === 'workout') renderRoutinesTab(area);
   else if (ui.activeTab === 'hisher') renderMobHisHerTab(area);
+  else if (ui.activeTab === 'wrapped') renderMobWrappedTab(area);
   else if (ui.activeTab === 'recovery') renderLifestyleTab(area);
   else renderSettingsTab(area);
 }
@@ -1197,6 +1200,23 @@ function renderHomeTab(area) {
       </div>
     </div>
 
+    <!-- 24/7 Live Steps + Attendance + Year-End Wrapped Quick Strip -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="studio-card" style="padding:12px 14px;cursor:pointer;" onclick="switchTab('recovery')">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:11.5px;font-weight:700;"><i class="fa-solid fa-shoe-prints" style="color:var(--accent-strong);"></i> 24/7 Steps</span>
+          <span style="font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:999px;background:${isMob247StepsActive() ? '#ECFDF5' : '#F3F4F6'};color:${isMob247StepsActive() ? '#059669' : '#6B7280'};">${isMob247StepsActive() ? 'LIVE' : 'OFF'}</span>
+        </div>
+        <div id="mob-home-steps-val" style="font-size:20px;font-weight:800;margin-top:4px;">${Number(log.steps || 0).toLocaleString()}</div>
+        <div style="font-size:10.5px;color:#6E6E6A;">${(Number(log.steps || 0) * 0.00076).toFixed(1)} km today • Tap to manage</div>
+      </div>
+      <div class="studio-card lime" style="padding:12px 14px;cursor:pointer;" onclick="switchTab('wrapped')">
+        <div style="font-size:11.5px;font-weight:800;"><i class="fa-solid fa-sparkles"></i> ${new Date().getFullYear()} WRAPPED</div>
+        <div style="font-size:16px;font-weight:800;margin-top:4px;">Year-End Review</div>
+        <div style="font-size:10.5px;opacity:0.88;">Gym days, curls, skipped legs &amp; fun facts →</div>
+      </div>
+    </div>
+
     <!-- Interactive Muscle Group Selected Exercise Plans -->
     ${renderMobMuscleGroupCard()}
 
@@ -1311,6 +1331,22 @@ function renderSettingsTab(area) {
       <div class="mybod-row-body">
         <div class="mybod-row-title">Athlete Profile & Blueprint</div>
         <div class="mybod-row-sub">${state.profile.name} • ${state.profile.phase} • Edit 7-step setup</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+    <div class="mybod-row" onclick="switchTab('wrapped')">
+      <div class="mybod-row-icon" style="background:var(--accent-soft);color:var(--accent-soft-ink);"><i class="fa-solid fa-trophy"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">${new Date().getFullYear()} Year-End Wrap Up</div>
+        <div class="mybod-row-sub">Gym days, curls, water, steps, skipped leg days &amp; fun facts</div>
+      </div>
+      <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
+    </div>
+    <div class="mybod-row" onclick="switchTab('progress')">
+      <div class="mybod-row-icon"><i class="fa-regular fa-calendar-check"></i></div>
+      <div class="mybod-row-body">
+        <div class="mybod-row-title">Gym Attendance Calendar</div>
+        <div class="mybod-row-sub">Log attendance, absence reasons (Sick, Weak, Overtime...) &amp; remarks</div>
       </div>
       <i class="fa-solid fa-chevron-right mybod-row-chev"></i>
     </div>
@@ -1843,14 +1879,48 @@ function renderLifestyleTab(area) {
       </div>
 
       <div class="studio-card">
-        <div class="sc-title" style="font-size:13px;color:var(--text-secondary);">Sleep & Steps</div>
+        <div class="sc-title" style="font-size:13px;color:var(--text-secondary);">Sleep Hours</div>
         <div class="counter-big">${log.sleepHrs}<span style="font-size:14px;">h</span></div>
         <div class="pill-btn-row">
           <button class="mini-pill-btn" onclick="editSleep()">Log Sleep</button>
-          <button class="mini-pill-btn" onclick="editSteps()">${log.steps} st</button>
+          <button class="mini-pill-btn" onclick="adjustSleepHours(0.5)">+0.5h</button>
         </div>
       </div>
     </div>
+
+    <!-- 24/7 Step Counter Card -->
+    ${(() => {
+      const steps = Number(log.steps || 0);
+      const stepPct = Math.min(100, Math.round((steps / 10000) * 100));
+      const kmWalked = (steps * 0.00076).toFixed(2);
+      const stepKcal = Math.round(steps * 0.04);
+      const isLive = isMob247StepsActive();
+      return `
+        <div class="studio-card">
+          <div class="sc-header" style="margin-bottom:6px;">
+            <div>
+              <span class="sc-title"><i class="fa-solid fa-shoe-prints"></i> 24/7 Step Counter</span>
+              <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">${kmWalked} km • ~${stepKcal} kcal • Goal 10,000</div>
+            </div>
+            <button class="mini-pill-btn" style="padding:5px 10px;font-size:11px;background:${isLive ? '#ECFDF5' : 'var(--accent-lime)'};color:${isLive ? '#059669' : 'var(--accent-ink)'};" onclick="toggleMob247Steps()">
+              ${isLive ? '🟢 24/7 Active' : 'Enable 24/7'}
+            </button>
+          </div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;margin:4px 0 8px;">
+            <strong id="mob-live-steps-count" style="font-size:28px;letter-spacing:-0.6px;">${steps.toLocaleString()}</strong>
+            <span style="font-size:12px;font-weight:700;color:var(--accent-strong);">${stepPct}%</span>
+          </div>
+          <div style="height:8px;background:var(--bg-warm);border-radius:999px;overflow:hidden;margin-bottom:10px;">
+            <div style="height:100%;width:${stepPct}%;background:var(--accent-strong);border-radius:999px;"></div>
+          </div>
+          <div class="pill-btn-row" style="gap:6px;">
+            <button class="mini-pill-btn" onclick="addQuickSteps(500)">+500</button>
+            <button class="mini-pill-btn" onclick="addQuickSteps(1000)">+1,000</button>
+            <button class="mini-pill-btn" onclick="editSteps()">Sync / Edit</button>
+          </div>
+        </div>
+      `;
+    })()}
 
     <div class="two-col">
       <div class="studio-card dark">
@@ -1970,7 +2040,10 @@ function renderAnalyticsTab(area) {
   area.innerHTML = `
     <div class="tab-head-bar">
       <h2 class="tab-head-title">Progress & Physique</h2>
-      <button class="pill-action-btn" onclick="openSheet('report')"><i class="fa-solid fa-file-lines"></i> Monthly Report</button>
+      <div style="display:flex;gap:6px;">
+        <button class="pill-action-btn" style="background:var(--accent-lime);color:var(--accent-ink);" onclick="switchTab('wrapped')"><i class="fa-solid fa-sparkles"></i> Wrapped</button>
+        <button class="pill-action-btn" onclick="openSheet('report')"><i class="fa-solid fa-file-lines"></i> Report</button>
+      </div>
     </div>
     <div class="workout-photo-card compact" onclick="openSheet('card_images')">
       <img class="wpc-img" src="${getCardImage(state.routines[0])}" alt="Physique" />
@@ -2016,6 +2089,9 @@ function renderAnalyticsTab(area) {
         </div>
       `;
     })()}
+
+    <!-- Gym Attendance Calendar + Absence Reasons & Remarks -->
+    ${renderMobAttendanceCard()}
 
     <!-- Theme-Matched Historical Measurement Graph -->
     ${renderSleepTrackerCard()}
@@ -4274,6 +4350,7 @@ saveState = function () {
     profile: state.profile,
     measurements: state.measurements,
     dailyLogs: state.dailyLogs,
+    attendanceLogs: state.attendanceLogs || {},
     workoutLogs: state.workoutLogs,
     measurementHistory: state.measurementHistory,
     routines: state.routines
@@ -4299,7 +4376,7 @@ function pickLoginIdentity(id) {
   document.getElementById('mob-login-pin')?.focus();
 }
 
-const OFFLINE_PACK_VER = 'v2.9.0';
+const OFFLINE_PACK_VER = 'v3.0.0';
 const _mobOfflinePack = { active: false, pct: 0, statusText: '' };
 
 function updateOfflinePackUi() {
@@ -4318,7 +4395,7 @@ function updateOfflinePackUi() {
 async function precacheUserAssetsOffline(routines) {
   try {
     if (!('caches' in window)) return;
-    const cache = await caches.open('mybod-offline-v11');
+    const cache = await caches.open('mybod-offline-v12');
     const urls = new Set([
       '/mobile/', '/mobile/index.html', '/mobile/manifest.json', '/mobile/styles.css', '/mobile/app.js',
       '/assets/muscle-map.js', '/assets/AppLogo.jpeg',
@@ -4456,6 +4533,7 @@ async function submitMobileLogin() {
     if (Array.isArray(u.routines) && u.routines.length) state.routines = u.routines;
     if (Array.isArray(u.schedule) && u.schedule.length) state.schedule = u.schedule;
     if (u.dailyLogs) state.dailyLogs = u.dailyLogs;
+    if (u.attendanceLogs && typeof u.attendanceLogs === 'object') state.attendanceLogs = u.attendanceLogs;
     if (Array.isArray(u.workoutLogs)) state.workoutLogs = u.workoutLogs;
     if (Array.isArray(u.measurementHistory)) state.measurementHistory = u.measurementHistory;
     state.onboarding.completed = true;
@@ -4463,6 +4541,7 @@ async function submitMobileLogin() {
     _origSaveState();
     applyMobPermissions(state.permissions);
     downloadAllOfflineContent(false);
+    initMobStepCounter();
     startMobNotifPoller();
     showToast(`Signed in: ${state.profile.name}`);
     autoAskNotificationPermission();
@@ -5381,7 +5460,7 @@ async function sendMobPartnerReminder(targetId, kind) {
   if (res.ok) showToast(`Sent ${kind} push reminder!`);
 }
 
-const MYBOD_CLIENT_VERSION = '2.9.0';
+const MYBOD_CLIENT_VERSION = '3.0.0';
 let _wrTimer = null;
 
 function showWelcomeReadyThenDashboard(isFemale, name, afterSplashMs = 1550) {
@@ -5425,6 +5504,475 @@ function finishWelcomeReady() {
     }, 380);
   }
 }
+
+// ── 24/7 STEP COUNTER (ANDROID HARDWARE BRIDGE + LIVE MOTION PEDOMETER) ──
+let _mobMotionAttached = false;
+let _mobNativeStepsAvail = false;
+let _mobNativeStepsTimer = null;
+let _mobLastPeakAt = 0;
+let _mobSmoothAccel = 9.8;
+
+function isMob247StepsActive() {
+  return Boolean(_mobNativeStepsAvail || localStorage.getItem('mybod_steps_247') === '1');
+}
+
+function updateStepsDisplayLive() {
+  const steps = Number(getTodayLog().steps || 0);
+  const el1 = document.getElementById('mob-home-steps-val');
+  if (el1) el1.textContent = steps.toLocaleString();
+  const el2 = document.getElementById('mob-live-steps-count');
+  if (el2) el2.textContent = steps.toLocaleString();
+}
+
+window._onNativeStepsUpdate = function (steps, available) {
+  _mobNativeStepsAvail = Boolean(available);
+  const s = Math.max(0, parseInt(steps, 10) || 0);
+  const log = getTodayLog();
+  if (s > (log.steps || 0)) {
+    log.steps = s;
+    saveState();
+    updateStepsDisplayLive();
+  }
+};
+
+function startMobMotionPedometer() {
+  if (_mobMotionAttached || typeof window.DeviceMotionEvent === 'undefined') return;
+  _mobMotionAttached = true;
+  let lastSaveAt = 0;
+  window.addEventListener('devicemotion', (ev) => {
+    if (localStorage.getItem('mybod_steps_247') !== '1') return;
+    const acc = ev.accelerationIncludingGravity;
+    if (!acc || (acc.x === null && acc.y === null && acc.z === null)) return;
+    const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
+    _mobSmoothAccel = _mobSmoothAccel * 0.85 + mag * 0.15;
+    const delta = mag - _mobSmoothAccel;
+    const now = Date.now();
+    if (delta > 1.35 && delta < 14 && (now - _mobLastPeakAt) > 300) {
+      _mobLastPeakAt = now;
+      const log = getTodayLog();
+      log.steps = (Number(log.steps) || 0) + 1;
+      updateStepsDisplayLive();
+      if (now - lastSaveAt > 6000) {
+        lastSaveAt = now;
+        saveState();
+      }
+    }
+  });
+}
+
+function initMobStepCounter() {
+  if (window.MYBODNativeSteps) {
+    try { window.MYBODNativeSteps.postMessage(JSON.stringify({ action: 'getSteps' })); } catch {}
+    clearInterval(_mobNativeStepsTimer);
+    _mobNativeStepsTimer = setInterval(() => {
+      try { window.MYBODNativeSteps.postMessage(JSON.stringify({ action: 'getSteps' })); } catch {}
+    }, 10000);
+  }
+  if (localStorage.getItem('mybod_steps_247') === '1') {
+    startMobMotionPedometer();
+  }
+}
+
+async function toggleMob247Steps() {
+  if (window.MYBODNativeSteps) {
+    try {
+      window.MYBODNativeSteps.postMessage(JSON.stringify({ action: 'requestPermission' }));
+      localStorage.setItem('mybod_steps_247', '1');
+      initMobStepCounter();
+      showToast('Android 24/7 hardware step counter active ✓');
+      renderActiveTab();
+      return;
+    } catch {}
+  }
+  const cur = localStorage.getItem('mybod_steps_247') === '1';
+  if (cur) {
+    localStorage.setItem('mybod_steps_247', '0');
+    showToast('24/7 step pedometer paused');
+    renderActiveTab();
+    return;
+  }
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const res = await DeviceMotionEvent.requestPermission();
+      if (res !== 'granted') {
+        showToast('Motion permission denied — enable Motion & Fitness in iOS Settings');
+        return;
+      }
+    } catch {}
+  }
+  localStorage.setItem('mybod_steps_247', '1');
+  startMobMotionPedometer();
+  showToast('24/7 step counter enabled ✓');
+  renderActiveTab();
+}
+
+function addQuickSteps(delta) {
+  const l = getTodayLog();
+  l.steps = Math.max(0, (Number(l.steps) || 0) + delta);
+  saveState();
+  renderActiveTab();
+  showToast(`+${delta} steps (${l.steps.toLocaleString()} today)`);
+}
+
+// ── GYM ATTENDANCE CALENDAR + ABSENCE REASONS & REMARKS ──
+const ABSENCE_REASONS = ['Sick', 'Weak', 'Office Overtime', 'Personal', 'Mood', 'Others'];
+let _mobAttCalOffset = 0;
+let _mobAttSelDate = todayISO();
+
+function setMobAttendance(dateIso, status, reason = '') {
+  if (!state.attendanceLogs) state.attendanceLogs = {};
+  const prev = state.attendanceLogs[dateIso] || {};
+  state.attendanceLogs[dateIso] = {
+    status,
+    reason: status === 'absent' ? (reason || prev.reason || 'Others') : '',
+    remarks: prev.remarks || '',
+    updatedAt: new Date().toISOString()
+  };
+  saveState();
+  renderActiveTab();
+  showToast(status === 'present' ? `Marked Present on ${dateIso} ✓` : `Marked Absent (${reason || prev.reason || 'Others'})`);
+}
+
+function saveMobAttRemarks(dateIso) {
+  if (!state.attendanceLogs) state.attendanceLogs = {};
+  const remarks = (document.getElementById('mob-att-remarks')?.value || '').trim();
+  const prev = state.attendanceLogs[dateIso] || {};
+  const hasWorkout = (state.workoutLogs || []).some(l => l.date === dateIso);
+  state.attendanceLogs[dateIso] = {
+    status: prev.status || (hasWorkout ? 'present' : 'absent'),
+    reason: prev.status === 'absent' ? (prev.reason || 'Others') : (prev.reason || ''),
+    remarks,
+    updatedAt: new Date().toISOString()
+  };
+  saveState();
+  renderActiveTab();
+  showToast('Attendance remarks saved ✓');
+}
+
+function renderMobAttendanceCard() {
+  const att = state.attendanceLogs || {};
+  const workoutDates = new Set((state.workoutLogs || []).map(l => l.date));
+  const now = new Date();
+  const view = new Date(now.getFullYear(), now.getMonth() + _mobAttCalOffset, 1);
+  const y = view.getFullYear();
+  const m = view.getMonth();
+  const ymPrefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+  const firstDow = (view.getDay() + 6) % 7;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const monthTitle = view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const todayStr = todayISO();
+
+  let presentMonth = 0, absentMonth = 0;
+  const monthReasons = {};
+  const cells = [];
+  for (let i = 0; i < firstDow; i++) cells.push('<div></div>');
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+    const rec = att[iso];
+    const worked = workoutDates.has(iso);
+    const status = (rec && rec.status) || (worked ? 'present' : '');
+    if (status === 'present') presentMonth++;
+    if (status === 'absent') {
+      absentMonth++;
+      const rs = (rec && rec.reason) || 'Others';
+      monthReasons[rs] = (monthReasons[rs] || 0) + 1;
+    }
+    const isSel = iso === _mobAttSelDate;
+    const isToday = iso === todayStr;
+    let bg = 'var(--bg-warm)', bd = 'var(--border-subtle)', col = 'var(--ink)', icon = '';
+    if (status === 'present') { bg = '#ECFDF5'; bd = '#34D399'; col = '#065F46'; icon = '✓'; }
+    else if (status === 'absent') { bg = '#FEF2F2'; bd = '#F87171'; col = '#991B1B'; icon = '✕'; }
+    if (isSel) bd = '#171717';
+    cells.push(`
+      <div onclick="_mobAttSelDate='${iso}';renderActiveTab()"
+           style="cursor:pointer;background:${bg};border:${isSel ? '2px' : '1px'} solid ${bd};border-radius:10px;padding:4px 2px;min-height:40px;text-align:center;color:${col};font-size:10.5px;${isToday ? 'box-shadow:inset 0 -2px 0 var(--accent-strong);' : ''}">
+        <div style="font-weight:${isToday || isSel ? '800' : '600'};">${d}</div>
+        <div style="font-size:10px;line-height:1.1;">${icon || '·'}</div>
+      </div>
+    `);
+  }
+
+  const selRec = att[_mobAttSelDate] || {};
+  const selWorked = workoutDates.has(_mobAttSelDate);
+  const selStatus = selRec.status || (selWorked ? 'present' : 'unmarked');
+
+  return `
+    <div class="studio-card">
+      <div class="sc-header" style="margin-bottom:8px;">
+        <div>
+          <span class="sc-title"><i class="fa-regular fa-calendar-check"></i> Gym Attendance Calendar</span>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Present: <strong>${presentMonth}d</strong> • Absent: <strong>${absentMonth}d</strong></div>
+        </div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <button class="mini-pill-btn" style="padding:4px 8px;" onclick="_mobAttCalOffset--;renderActiveTab()">←</button>
+          <span style="font-size:11px;font-weight:700;">${monthTitle}</span>
+          <button class="mini-pill-btn" style="padding:4px 8px;" onclick="_mobAttCalOffset++;renderActiveTab()">→</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:10px;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">
+        <div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div><div>S</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px;">${cells.join('')}</div>
+
+      <div style="background:var(--bg-warm);border-radius:14px;padding:11px 12px;border:1px solid var(--border-subtle);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+          <strong style="font-size:12.5px;">Date: ${_mobAttSelDate}</strong>
+          <span class="sc-badge" style="background:${selStatus === 'present' ? '#16A34A' : (selStatus === 'absent' ? '#DC2626' : '#E5E7EB')};color:${selStatus === 'unmarked' ? '#374151' : '#FFFFFF'};">
+            ${selStatus === 'present' ? '✓ Attended' : (selStatus === 'absent' ? `✕ Absent • ${selRec.reason || 'Others'}` : 'Not Marked')}
+          </span>
+        </div>
+        <div class="pill-btn-row" style="gap:6px;margin-bottom:8px;">
+          <button class="mini-pill-btn" style="padding:6px 12px;font-size:11.5px;${selStatus === 'present' ? 'background:#16A34A;color:#FFFFFF;' : 'background:var(--accent-lime);color:var(--accent-ink);'}" onclick="setMobAttendance('${_mobAttSelDate}','present')">✓ Present / Gym</button>
+          <button class="mini-pill-btn" style="padding:6px 12px;font-size:11.5px;${selStatus === 'absent' ? 'background:#DC2626;color:#FFFFFF;' : ''}" onclick="setMobAttendance('${_mobAttSelDate}','absent','${mobEscHtml(selRec.reason || 'Others')}')">✕ Absent</button>
+        </div>
+        <div style="font-size:10.5px;font-weight:700;color:var(--text-secondary);margin-bottom:5px;">ABSENCE REASON:</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px;">
+          ${ABSENCE_REASONS.map(r => {
+            const active = selStatus === 'absent' && selRec.reason === r;
+            return `<button class="mini-pill-btn" style="padding:5px 10px;font-size:11px;${active ? 'background:#DC2626;color:#FFFFFF;' : ''}" onclick="setMobAttendance('${_mobAttSelDate}','absent','${r}')">${r}</button>`;
+          }).join('')}
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="mob-att-remarks" type="text" value="${mobEscHtml(selRec.remarks || '')}" placeholder="Remarks (e.g., Overtime shift, knee soreness...)"
+                 style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:#FFF;font-size:12px;" />
+          <button class="mini-pill-btn" style="padding:8px 12px;background:var(--dark-pill);color:#FFF;" onclick="saveMobAttRemarks('${_mobAttSelDate}')">Save</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ── YEAR-END WRAP UP PAGE (FUN FACTS, CURLS, SKIPPED LEG DAYS, WATER, STEPS, BURN) ──
+let _mobWrappedYear = new Date().getFullYear();
+
+function computeMobYearWrapped(targetYear = _mobWrappedYear) {
+  const yrStr = String(targetYear);
+  const bw = Number((state.measurements && state.measurements.weight) || 70);
+  const wLogs = (state.workoutLogs || []).filter(l => (l.date || '').startsWith(yrStr));
+  const dLogs = state.dailyLogs || {};
+  const att = state.attendanceLogs || {};
+  const sched = state.schedule || [];
+
+  const workoutDates = new Set();
+  const legDatesDone = new Set();
+  const monthlyGymDays = Array(12).fill(0);
+  const dowCounts = Array(7).fill(0);
+  let totalKcalBurned = 0, totalGymSec = 0, totalVolumeKg = 0;
+  let bicepCurlReps = 0, bicepCurlSets = 0, bicepCurlKg = 0;
+  let maxWeightKg = 0, maxWeightEx = '—';
+  const exSetsCount = {};
+
+  wLogs.forEach(l => {
+    const dt = l.date || '';
+    if (dt) workoutDates.add(dt);
+    totalKcalBurned += estimateMobLogBurnKcal(l, bw);
+    totalGymSec += estimateMobLogDurationSec(l);
+    totalVolumeKg += Number(l.volume || 0);
+    const exId = (l.exerciseId || '').toLowerCase();
+    const title = l.title || exId;
+    exSetsCount[title] = (exSetsCount[title] || 0) + 1;
+    const wt = Number(l.weight || 0);
+    if (wt > maxWeightKg && l.unit !== 'sec' && l.unit !== 'km') { maxWeightKg = wt; maxWeightEx = title; }
+    if (['bicep-curls', 'hammer-curls', 'preacher-curl'].includes(exId) || /curl/i.test(title)) {
+      bicepCurlSets += 1;
+      bicepCurlReps += Number(l.reps || 0);
+      bicepCurlKg += Number(l.volume || 0);
+    }
+    if (['smith-squat', 'leg-press', 'leg-extension', 'hamstring-curl', 'deadlift'].includes(exId) || /squat|leg|hamstring|calf/i.test(title)) {
+      if (dt) legDatesDone.add(dt);
+    }
+  });
+
+  const presentDates = new Set(workoutDates);
+  let absentCount = 0;
+  const reasonCounts = {};
+  Object.entries(att).forEach(([dt, entry]) => {
+    if (!dt.startsWith(yrStr) || !entry) return;
+    if (entry.status === 'present') presentDates.add(dt);
+    else if (entry.status === 'absent') {
+      absentCount++;
+      const r = entry.reason || 'Others';
+      reasonCounts[r] = (reasonCounts[r] || 0) + 1;
+    }
+  });
+
+  presentDates.forEach(dt => {
+    const mIdx = parseInt(dt.slice(5, 7), 10) - 1;
+    if (mIdx >= 0 && mIdx < 12) monthlyGymDays[mIdx]++;
+    const dObj = new Date(dt + 'T00:00:00');
+    if (!isNaN(dObj)) dowCounts[(dObj.getDay() + 6) % 7]++;
+  });
+
+  const sortedPresent = [...presentDates].sort();
+  let longestStreak = sortedPresent.length ? 1 : 0, curStreak = sortedPresent.length ? 1 : 0;
+  for (let i = 1; i < sortedPresent.length; i++) {
+    const prev = new Date(sortedPresent[i - 1] + 'T00:00:00');
+    const cur = new Date(sortedPresent[i] + 'T00:00:00');
+    if (Math.round((cur - prev) / 86400000) <= 2) { curStreak++; if (curStreak > longestStreak) longestStreak = curStreak; }
+    else curStreak = 1;
+  }
+
+  const legWeekdays = new Set();
+  sched.forEach((s, i) => { if ((s.tag || '').toLowerCase() === 'legs') legWeekdays.add(i); });
+  if (!legWeekdays.size) legWeekdays.add(2);
+  const allDatesYear = [...presentDates, ...Object.keys(dLogs).filter(d => d.startsWith(yrStr)), ...Object.keys(att).filter(d => d.startsWith(yrStr))].sort();
+  let legDaysScheduled = 0, legDaysSkipped = 0;
+  if (allDatesYear.length) {
+    const startDt = new Date(allDatesYear[0] + 'T00:00:00');
+    const endIso = Number(targetYear) < new Date().getFullYear() ? `${yrStr}-12-31` : todayISO();
+    const endDt = new Date(endIso + 'T00:00:00');
+    for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
+      if (legWeekdays.has((d.getDay() + 6) % 7)) {
+        legDaysScheduled++;
+        const iso = d.toISOString().slice(0, 10);
+        if (!legDatesDone.has(iso) && !(att[iso] && att[iso].status === 'present')) legDaysSkipped++;
+      }
+    }
+  }
+
+  let totalWaterMl = 0, totalSteps = 0, totalFoodKcal = 0, sleepSum = 0, sleepDays = 0;
+  Object.entries(dLogs).forEach(([dt, dl]) => {
+    if (!dt.startsWith(yrStr) || !dl) return;
+    totalWaterMl += Number(dl.waterMl || 0);
+    totalSteps += Number(dl.steps || 0);
+    totalFoodKcal += Number(dl.calories || 0);
+    if (Number(dl.sleepHrs || 0) > 0) { sleepSum += Number(dl.sleepHrs); sleepDays++; }
+  });
+
+  const topEx = Object.entries(exSetsCount).sort((a, b) => b[1] - a[1])[0] || ['None yet', 0];
+  const topAbs = Object.entries(reasonCounts).sort((a, b) => b[1] - a[1])[0] || null;
+  const dowNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const bestDow = dowCounts.reduce((best, val, idx, arr) => val > arr[best] ? idx : best, 0);
+
+  return {
+    year: Number(targetYear),
+    gymDaysTotal: presentDates.size,
+    absentCount,
+    topAbsenceReason: topAbs ? `${topAbs[0]} (${topAbs[1]}x)` : 'Zero missed!',
+    totalSets: wLogs.length,
+    totalGymMin: Math.round(totalGymSec / 60),
+    totalKcalBurned: Math.round(totalKcalBurned),
+    totalFoodKcal: Math.round(totalFoodKcal),
+    totalWaterLiters: +(totalWaterMl / 1000).toFixed(1),
+    totalSteps,
+    stepsKm: +(totalSteps * 0.00076).toFixed(1),
+    bicepCurlReps,
+    bicepCurlSets,
+    bicepCurlKg: Math.round(bicepCurlKg),
+    legDaysScheduled,
+    legDaysCompleted: legDatesDone.size,
+    legDaysSkipped,
+    totalVolumeKg: Math.round(totalVolumeKg),
+    maxWeightKg,
+    maxWeightEx,
+    favoriteExercise: topEx[0],
+    favoriteExerciseSets: topEx[1],
+    avgSleepHrs: sleepDays ? +(sleepSum / sleepDays).toFixed(1) : 0,
+    longestStreak,
+    favoriteDay: presentDates.size ? dowNames[bestDow] : '—',
+    monthlyGymDays
+  };
+}
+
+function renderMobWrappedTab(area) {
+  const curYr = new Date().getFullYear();
+  const years = [...new Set([curYr, curYr - 1, ...(state.workoutLogs || []).map(l => parseInt((l.date || '').slice(0, 4), 10)).filter(Boolean)])].sort((a, b) => b - a);
+  const w = computeMobYearWrapped(_mobWrappedYear);
+  const gymHrs = Math.floor(w.totalGymMin / 60);
+  const gymRemM = w.totalGymMin % 60;
+  const maxMo = Math.max(4, ...w.monthlyGymDays);
+  const mLabels = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  const waterBottles = Math.round(w.totalWaterLiters * 2);
+  const pizzaSlices = Math.round(w.totalKcalBurned / 285);
+  const elephants = +(w.totalVolumeKg / 5000).toFixed(1);
+
+  area.innerHTML = `
+    <div class="tab-head-bar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="pill-action-btn" style="padding:6px 10px;" onclick="switchTab('progress')"><i class="fa-solid fa-chevron-left"></i></button>
+        <h2 class="tab-head-title">Year-End Wrap Up</h2>
+      </div>
+      <div style="display:flex;gap:4px;">
+        ${years.map(yr => `<button class="mini-pill-btn" style="padding:5px 10px;font-size:11px;${yr === w.year ? 'background:var(--accent-lime);color:var(--accent-ink);' : ''}" onclick="_mobWrappedYear=${yr};renderActiveTab()">${yr}</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="studio-card lime" style="padding:18px;text-align:center;">
+      <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;">${w.year} MYBOD REWIND</div>
+      <div style="font-size:34px;font-weight:800;letter-spacing:-1px;margin:4px 0;">${w.gymDaysTotal} Days in the Gym</div>
+      <div style="font-size:12.5px;opacity:0.88;">
+        ${w.totalSets} sets logged • ${gymHrs}h ${gymRemM}m lifting • Longest streak: <strong>${w.longestStreak} days</strong>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="studio-card">
+        <div style="font-size:11.5px;color:#6E6E6A;font-weight:700;">🔥 CALORIES BURNED</div>
+        <div style="font-size:26px;font-weight:800;margin:4px 0;color:#EA580C;">${w.totalKcalBurned.toLocaleString()} <span style="font-size:12px;">kcal</span></div>
+        <div style="font-size:11px;color:#6E6E6A;">~${pizzaSlices} slices of pizza incinerated 🍕</div>
+      </div>
+      <div class="studio-card">
+        <div style="font-size:11.5px;color:#6E6E6A;font-weight:700;">💧 LOGGED WATER</div>
+        <div style="font-size:26px;font-weight:800;margin:4px 0;color:#0284C7;">${w.totalWaterLiters.toLocaleString()} <span style="font-size:12px;">L</span></div>
+        <div style="font-size:11px;color:#6E6E6A;">~${waterBottles.toLocaleString()} half-liter bottles 🚰</div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="studio-card">
+        <div style="font-size:11.5px;color:#6E6E6A;font-weight:700;">👟 TOTAL STEPS</div>
+        <div style="font-size:24px;font-weight:800;margin:4px 0;">${w.totalSteps.toLocaleString()}</div>
+        <div style="font-size:11px;color:#6E6E6A;">${w.stepsKm} km (~${(w.stepsKm / 42.195).toFixed(2)} marathons)</div>
+      </div>
+      <div class="studio-card">
+        <div style="font-size:11.5px;color:#6E6E6A;font-weight:700;">💪 TOTAL BICEP CURLS</div>
+        <div style="font-size:24px;font-weight:800;margin:4px 0;">${w.bicepCurlReps.toLocaleString()} <span style="font-size:12px;">reps</span></div>
+        <div style="font-size:11px;color:#6E6E6A;">${w.bicepCurlSets} sets • ${w.bicepCurlKg.toLocaleString()} kg curled</div>
+      </div>
+    </div>
+
+    <div class="studio-card dark">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span style="font-size:12px;font-weight:800;">🦵 LEG DAYS SKIPPED</span>
+        <span class="sc-badge" style="background:${w.legDaysSkipped === 0 ? '#16A34A' : '#F97316'};color:#FFF;">${w.legDaysCompleted} Done</span>
+      </div>
+      <div style="font-size:28px;font-weight:800;">${w.legDaysSkipped} <span style="font-size:13px;font-weight:500;opacity:0.8;">skipped out of ${w.legDaysScheduled} scheduled</span></div>
+      <div style="font-size:11.5px;opacity:0.82;margin-top:4px;">
+        ${w.legDaysSkipped === 0 ? '🏆 Zero leg days skipped — certified Quadzilla!' : 'Leg press is calling your name next week 👀'}
+      </div>
+    </div>
+
+    <div class="studio-card">
+      <div class="sc-header" style="margin-bottom:8px;">
+        <span class="sc-title">12-Month Gym Consistency</span>
+        <span class="sc-badge">${w.favoriteDay}s Best</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:78px;padding:8px 6px 4px;background:var(--bg-warm);border-radius:12px;">
+        ${w.monthlyGymDays.map((cnt, idx) => {
+          const h = cnt > 0 ? Math.max(8, Math.round((cnt / maxMo) * 48)) : 4;
+          return `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;">
+            <span style="font-size:8.5px;color:#6E6E6A;">${cnt || ''}</span>
+            <div style="width:100%;height:${h}px;border-radius:4px;background:${cnt > 0 ? 'var(--accent-strong)' : '#E5E7EB'};"></div>
+            <span style="font-size:9px;font-weight:700;">${mLabels[idx]}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="studio-card">
+      <div class="sc-title" style="margin-bottom:8px;"><i class="fa-solid fa-star" style="color:var(--accent-strong);"></i> ${w.year} Fun Facts</div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+        <div class="record-row"><span>🏋️ Total Weight Lifted</span><strong>${w.totalVolumeKg.toLocaleString()} kg (~${elephants} elephants 🐘)</strong></div>
+        <div class="record-row"><span>🏆 Heaviest Lift PR</span><strong>${w.maxWeightKg} kg (${mobEscHtml(w.maxWeightEx)})</strong></div>
+        <div class="record-row"><span>❤️ Favorite Exercise</span><strong>${mobEscHtml(w.favoriteExercise)} (${w.favoriteExerciseSets} sets)</strong></div>
+        <div class="record-row"><span>😴 Average Sleep Logged</span><strong>${w.avgSleepHrs} hrs / night</strong></div>
+        <div class="record-row"><span>🤒 Top Absence Reason</span><strong>${mobEscHtml(w.topAbsenceReason)} (${w.absentCount} absent)</strong></div>
+      </div>
+    </div>
+  `;
+}
+
 let _latestServerInfo = null;
 
 async function checkLatestVersionQuiet() {
@@ -5492,6 +6040,7 @@ window.addEventListener('DOMContentLoaded', () => {
   } else {
     state = loadState(uid);
     startMobNotifPoller();
+    initMobStepCounter();
     const isMomo = uid === 'momo' || state.profile.gender === 'female';
     document.body.classList.toggle('theme-momo', isMomo);
     applyMobPermissions(state.permissions);
@@ -5510,6 +6059,7 @@ window.addEventListener('DOMContentLoaded', () => {
           localStorage.setItem(`mybod_wiped_at_${u.id}`, u.wipedAt);
           localStorage.removeItem(`mybod_pending_sync_${u.id}`);
           state.dailyLogs = u.dailyLogs || {};
+          state.attendanceLogs = u.attendanceLogs || {};
           state.workoutLogs = u.workoutLogs || [];
           state.measurementHistory = u.measurementHistory || [];
         } else {
@@ -5517,6 +6067,9 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         state.profile = { ...state.profile, ...(u.profile || {}), avatarUrl: (u.profile && u.profile.avatarUrl) || '' };
         state.measurements = { ...state.measurements, ...u.measurements };
+        if (u.attendanceLogs && typeof u.attendanceLogs === 'object') {
+          state.attendanceLogs = { ...(u.attendanceLogs || {}), ...(state.attendanceLogs || {}) };
+        }
         state.permissions = u.permissions || {};
         if (Array.isArray(u.routines) && u.routines.length) state.routines = u.routines;
         if (Array.isArray(u.schedule) && u.schedule.length) state.schedule = u.schedule;

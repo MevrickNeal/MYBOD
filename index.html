@@ -521,7 +521,8 @@
           <button class="nav-item active" data-perm="dashboard" onclick="setDeskTab('dashboard', this)"><i class="fa-solid fa-house"></i> Dashboard</button>
           <button class="nav-item" data-perm="workouts" onclick="setDeskTab('workouts', this)"><i class="fa-solid fa-dumbbell"></i> Workouts</button>
           <button class="nav-item" data-perm="tutorials" onclick="setDeskTab('tutorials', this)"><i class="fa-solid fa-circle-play"></i> Tutorials</button>
-          <button class="nav-item" data-perm="progress" onclick="setDeskTab('progress', this)"><i class="fa-solid fa-chart-line"></i> Progress</button>
+          <button class="nav-item" data-perm="progress" onclick="setDeskTab('progress', this)"><i class="fa-solid fa-chart-line"></i> Progress &amp; Attendance</button>
+          <button class="nav-item" data-perm="progress" onclick="setDeskTab('wrapped', this)"><i class="fa-solid fa-sparkles"></i> Year Wrapped</button>
           <button class="nav-item" data-perm="nutrition" onclick="setDeskTab('nutrition', this)"><i class="fa-solid fa-apple-whole"></i> Nutrition</button>
           <button class="nav-item" data-perm="couple" onclick="setDeskTab('couple', this)"><i class="fa-regular fa-calendar-check"></i> Plan Maker</button>
           <button class="nav-item" data-perm="hisher" onclick="setDeskTab('hisher', this)"><i class="fa-solid fa-heart"></i> His-Her</button>
@@ -1013,6 +1014,182 @@
       `;
     }
 
+    const DESK_ABSENCE_REASONS = ['Sick', 'Weak', 'Office Overtime', 'Personal', 'Mood', 'Others'];
+    let deskAttCalOffset = 0;
+    let deskAttSelDate = new Date().toISOString().slice(0, 10);
+
+    async function saveDeskAttendance(uid, dateIso, status, reason = '', remarksOverride = null) {
+      const u = (overview && overview.users || []).find(x => x.id === uid);
+      const curAtt = (u && u.attendanceLogs) ? { ...u.attendanceLogs } : {};
+      const prev = curAtt[dateIso] || {};
+      const remarksVal = remarksOverride !== null ? remarksOverride : (prev.remarks || '');
+      const nextEntry = {
+        status,
+        reason: status === 'absent' ? (reason || prev.reason || 'Others') : '',
+        remarks: remarksVal,
+        updatedAt: new Date().toISOString()
+      };
+      curAtt[dateIso] = nextEntry;
+      if (u) u.attendanceLogs = curAtt;
+      renderTab();
+      try {
+        await authFetch(`/api/users/${encodeURIComponent(uid)}/sync`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ attendanceLogs: { [dateIso]: nextEntry } })
+        });
+        await loadOverview(true);
+      } catch {}
+    }
+
+    function renderDeskAttendanceCard(u) {
+      const att = u.attendanceLogs || {};
+      const workoutDates = new Set((u.workoutLogs || []).map(l => l.date));
+      const now = new Date();
+      const view = new Date(now.getFullYear(), now.getMonth() + deskAttCalOffset, 1);
+      const y = view.getFullYear();
+      const m = view.getMonth();
+      const ymPrefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+      const firstDow = (view.getDay() + 6) % 7;
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const monthTitle = view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      let presentMonth = 0, absentMonth = 0;
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push('<div></div>');
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+        const rec = att[iso];
+        const status = (rec && rec.status) || (workoutDates.has(iso) ? 'present' : '');
+        if (status === 'present') presentMonth++;
+        if (status === 'absent') absentMonth++;
+        const isSel = iso === deskAttSelDate;
+        let bg = 'var(--bg)', bd = 'var(--line)', col = 'var(--ink)', icon = '·';
+        if (status === 'present') { bg = '#ECFDF5'; bd = '#34D399'; col = '#065F46'; icon = '✓'; }
+        else if (status === 'absent') { bg = '#FEF2F2'; bd = '#F87171'; col = '#991B1B'; icon = `✕ ${rec && rec.reason ? rec.reason : ''}`; }
+        if (isSel) bd = 'var(--ink)';
+        cells.push(`
+          <div onclick="deskAttSelDate='${iso}';renderTab()"
+               style="cursor:pointer;background:${bg};border:${isSel ? '2px' : '1px'} solid ${bd};border-radius:10px;padding:6px 4px;min-height:48px;text-align:center;color:${col};font-size:11px;">
+            <div style="font-weight:${iso===todayStr||isSel?'800':'600'};">${d}</div>
+            <div style="font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${icon}</div>
+          </div>
+        `);
+      }
+
+      const selRec = att[deskAttSelDate] || {};
+      const selStatus = selRec.status || (workoutDates.has(deskAttSelDate) ? 'present' : 'unmarked');
+
+      return `
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-head">
+            <div>
+              <span class="card-title"><i class="fa-regular fa-calendar-check"></i> Gym Attendance Calendar</span>
+              <span class="sub">Present: ${presentMonth}d • Absent: ${absentMonth}d</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button class="btn soft" style="padding:4px 10px;" onclick="deskAttCalOffset--;renderTab()">←</button>
+              <strong>${monthTitle}</strong>
+              <button class="btn soft" style="padding:4px 10px;" onclick="deskAttCalOffset++;renderTab()">→</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start;">
+            <div>
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:5px;">
+                <div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div><div>SUN</div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;">${cells.join('')}</div>
+            </div>
+            <div style="background:var(--bg);border-radius:14px;padding:14px;border:1px solid var(--line);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong>Date: ${deskAttSelDate}</strong>
+                <span class="badge ${selStatus==='present'?'green':(selStatus==='absent'?'danger':'')}">${selStatus==='present'?'✓ Present':(selStatus==='absent'?`✕ ${selRec.reason||'Absent'}`:'Unmarked')}</span>
+              </div>
+              <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <button class="btn ${selStatus==='present'?'accent':'soft'}" style="flex:1;" onclick="saveDeskAttendance('${u.id}','${deskAttSelDate}','present')">✓ Present / Attended</button>
+                <button class="btn ${selStatus==='absent'?'danger':'soft'}" style="flex:1;" onclick="saveDeskAttendance('${u.id}','${deskAttSelDate}','absent','${escHtml(selRec.reason||'Others')}')">✕ Absent</button>
+              </div>
+              <div class="sub" style="font-weight:700;margin-bottom:6px;">ABSENCE REASON</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+                ${DESK_ABSENCE_REASONS.map(r => `
+                  <button class="btn ${selStatus==='absent' && selRec.reason===r ? 'danger' : 'soft'}" style="padding:5px 10px;font-size:11.5px;"
+                          onclick="saveDeskAttendance('${u.id}','${deskAttSelDate}','absent','${r}')">${r}</button>
+                `).join('')}
+              </div>
+              <div class="sub" style="font-weight:700;margin-bottom:4px;">REMARKS</div>
+              <div style="display:flex;gap:6px;">
+                <input id="desk-att-remarks" class="inp" style="margin:0;flex:1;" value="${escHtml(selRec.remarks || '')}" placeholder="Add remarks (e.g., Client deadline, tired, rest)..." />
+                <button class="btn accent" onclick="saveDeskAttendance('${u.id}','${deskAttSelDate}','${selStatus==='unmarked'?'absent':selStatus}','${escHtml(selRec.reason||'Others')}',document.getElementById('desk-att-remarks').value)">Save</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDeskWrappedTab(u) {
+      const w = u.yearWrapped || {
+        year: new Date().getFullYear(), gymDaysTotal: u.activeDays || 0, absentCount: 0,
+        topAbsenceReason: 'None', totalSets: u.totalSets || 0, totalGymMin: 0,
+        totalKcalBurned: 0, totalWaterLiters: 0, totalSteps: 0, stepsKm: 0,
+        bicepCurlReps: 0, bicepCurlSets: 0, bicepCurlKg: 0, legDaysScheduled: 0,
+        legDaysCompleted: 0, legDaysSkipped: 0, totalVolumeKg: 0, maxWeightKg: 0,
+        maxWeightEx: '—', favoriteExercise: '—', favoriteExerciseSets: 0,
+        avgSleepHrs: u.avgSleep7d || 0, longestStreak: 0, favoriteDay: '—',
+        monthlyGymDays: Array(12).fill(0)
+      };
+      const gymHrs = Math.floor(w.totalGymMin / 60);
+      const gymRem = w.totalGymMin % 60;
+      const maxMo = Math.max(4, ...(w.monthlyGymDays || []));
+      const moNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return `
+        <div class="greet-row">
+          <div>
+            <h1 style="font-size:28px;font-weight:800;">${w.year} MYBOD Year-End Wrap Up 🎉</h1>
+            <p class="sub">All your gym days, hydration, calories burned, steps, bicep curls, skipped leg days &amp; fun facts.</p>
+          </div>
+          <button class="btn soft" onclick="setDeskTab('progress')">← Back to Progress</button>
+        </div>
+
+        <div class="card" style="background:linear-gradient(120deg,var(--accent-soft),#FFFFFF);margin-bottom:16px;padding:24px;">
+          <div class="badge accent" style="margin-bottom:8px;">${w.year} REWIND SUMMARY</div>
+          <div style="font-size:36px;font-weight:800;letter-spacing:-1px;">${w.gymDaysTotal} Days in the Gym</div>
+          <div class="sub" style="font-size:14px;margin-top:4px;">${w.totalSets} sets • ${gymHrs}h ${gymRem}m in gym • Longest streak: <strong>${w.longestStreak} days</strong> • Best day: <strong>${w.favoriteDay}</strong></div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div><div class="kpi-lbl">Calories Burned</div><div class="kpi-val" style="color:#EA580C;">${w.totalKcalBurned.toLocaleString()}</div><div class="sub">~${Math.round(w.totalKcalBurned / 285)} pizza slices 🍕</div></div></div>
+          <div class="kpi-card"><div><div class="kpi-lbl">Water Intake</div><div class="kpi-val" style="color:#0284C7;">${w.totalWaterLiters.toLocaleString()} L</div><div class="sub">~${Math.round(w.totalWaterLiters * 2).toLocaleString()} bottles 💧</div></div></div>
+          <div class="kpi-card"><div><div class="kpi-lbl">Total Steps</div><div class="kpi-val">${w.totalSteps.toLocaleString()}</div><div class="sub">${w.stepsKm} km (~${(w.stepsKm/42.195).toFixed(2)} marathons 👟)</div></div></div>
+          <div class="kpi-card"><div><div class="kpi-lbl">Total Bicep Curls</div><div class="kpi-val">${w.bicepCurlReps.toLocaleString()} reps</div><div class="sub">${w.bicepCurlSets} sets • ${w.bicepCurlKg.toLocaleString()} kg 💪</div></div></div>
+        </div>
+
+        <div class="mid-grid">
+          <div class="card">
+            <div class="card-head"><span class="card-title">🦵 Leg Days Skipped &amp; Attendance</span><span class="badge ${w.legDaysSkipped === 0 ? 'green' : 'danger'}">${w.legDaysSkipped} Skipped</span></div>
+            <div style="font-size:28px;font-weight:800;margin-bottom:6px;">${w.legDaysSkipped} skipped <span class="sub" style="font-size:13px;">(${w.legDaysCompleted} leg days crushed)</span></div>
+            <div class="sub" style="margin-bottom:12px;">${w.legDaysSkipped === 0 ? '🏆 Respect! Zero scheduled leg days skipped.' : 'Time to book extra squats!' }</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div class="recent-row"><span>🏋️ Total Weight Lifted</span><strong>${w.totalVolumeKg.toLocaleString()} kg (~${(w.totalVolumeKg / 5000).toFixed(1)} elephants 🐘)</strong></div>
+              <div class="recent-row"><span>🏆 Heaviest Lift PR</span><strong>${w.maxWeightKg} kg (${escHtml(w.maxWeightEx)})</strong></div>
+              <div class="recent-row"><span>❤️ Favorite Exercise</span><strong>${escHtml(w.favoriteExercise)} (${w.favoriteExerciseSets} sets)</strong></div>
+              <div class="recent-row"><span>🤒 Top Absence Reason</span><strong>${escHtml(w.topAbsenceReason)} (${w.absentCount} absent)</strong></div>
+              <div class="recent-row"><span>😴 Average Sleep</span><strong>${w.avgSleepHrs} hrs / night</strong></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="card-title">📅 12-Month Gym Frequency</span><span class="badge accent">${w.gymDaysTotal} total</span></div>
+            <div style="display:grid;grid-template-columns:repeat(12,1fr);gap:8px;align-items:end;height:180px;background:var(--bg);padding:14px;border-radius:14px;">
+              ${(w.monthlyGymDays || []).map((cnt, i) => {
+                const h = cnt > 0 ? Math.max(12, Math.round((cnt / maxMo) * 125)) : 6;
+                return `<div style="text-align:center;"><div style="font-size:10px;font-weight:700;color:var(--muted);">${cnt || ''}</div><div style="height:${h}px;background:${cnt > 0 ? 'var(--chart-stroke)' : '#E5E7EB'};border-radius:6px;"></div><div style="font-size:10px;margin-top:4px;">${moNames[i]}</div></div>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function normalizeDeskVideoUrl(u) {
       if (!u || typeof u !== 'string') return '';
       return u.replace(/^https?:\/\/(?:www\.)?musclewiki\.com\/api-next\/videos\//i, 'https://media.musclewiki.com/media/uploads/videos/branded/');
@@ -1433,7 +1610,11 @@
         `;
       } else if (activeTab === 'progress') {
         el.innerHTML = `
-          <h2 style="margin-bottom:14px;">${me.name}'s Progress &amp; Sleep</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+            <h2>${me.name}'s Progress, Attendance &amp; Sleep</h2>
+            <button class="btn accent" onclick="setDeskTab('wrapped')"><i class="fa-solid fa-sparkles"></i> ${new Date().getFullYear()} Year Wrapped →</button>
+          </div>
+          ${renderDeskAttendanceCard(me)}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
             <div class="card">
               <div class="card-head"><span class="card-title">Sleep Schedule (7 Days)</span><span class="badge accent">Today ${me.todayLog.sleepHrs}h • Avg ${me.avgSleep7d}h</span></div>
@@ -1453,11 +1634,13 @@
                 <div style="background:var(--bg);padding:12px;border-radius:12px;"><div class="sub">Current Weight</div><strong style="font-size:18px;">${me.weight} kg</strong></div>
                 <div style="background:var(--bg);padding:12px;border-radius:12px;"><div class="sub">Goal Weight</div><strong style="font-size:18px;">${me.goalWeightKg} kg</strong></div>
                 <div style="background:var(--bg);padding:12px;border-radius:12px;"><div class="sub">Total Sets</div><strong style="font-size:18px;">${me.totalSets}</strong></div>
-                <div style="background:var(--bg);padding:12px;border-radius:12px;"><div class="sub">Active Days</div><strong style="font-size:18px;">${me.activeDays}</strong></div>
+                <div style="background:var(--bg);padding:12px;border-radius:12px;"><div class="sub">Steps Today</div><strong style="font-size:18px;">${Number(me.todayLog.steps || 0).toLocaleString()}</strong></div>
               </div>
             </div>
           </div>
         `;
+      } else if (activeTab === 'wrapped') {
+        el.innerHTML = renderDeskWrappedTab(me);
       } else if (activeTab === 'nutrition') {
         el.innerHTML = `
           <h2 style="margin-bottom:14px;">${me.name}'s Nutrition &amp; Habits</h2>

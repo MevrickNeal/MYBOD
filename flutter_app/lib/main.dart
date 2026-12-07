@@ -34,6 +34,7 @@ class MyBodMobileShell extends StatefulWidget {
 
 class _MyBodMobileShellState extends State<MyBodMobileShell> {
   static const _notifyChannel = MethodChannel('com.mybod.athlete/notify');
+  static const _stepsChannel = MethodChannel('com.mybod.athlete/steps');
   late final WebViewController _controller;
   bool _loading = true;
 
@@ -41,9 +42,27 @@ class _MyBodMobileShellState extends State<MyBodMobileShell> {
   void initState() {
     super.initState();
     _notifyChannel.invokeMethod('requestPermission').catchError((_) {});
+    _stepsChannel.invokeMethod('requestStepPermission').catchError((_) {});
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFF6F7F5))
+      ..addJavaScriptChannel(
+        'MYBODNativeSteps',
+        onMessageReceived: (JavaScriptMessage message) async {
+          try {
+            final data = jsonDecode(message.message) as Map<String, dynamic>;
+            if (data['action'] == 'requestPermission') {
+              await _stepsChannel.invokeMethod('requestStepPermission').catchError((_) {});
+            }
+            final res = await _stepsChannel.invokeMethod('getTodaySteps');
+            final steps = (res is Map ? (res['steps'] ?? 0) : 0);
+            final avail = (res is Map ? (res['available'] ?? false) : false);
+            _controller.runJavaScript(
+              'window._onNativeStepsUpdate && window._onNativeStepsUpdate($steps, ${avail == true ? 'true' : 'false'});',
+            ).catchError((_) {});
+          } catch (_) {}
+        },
+      )
       ..addJavaScriptChannel(
         'MYBODNativeNotify',
         onMessageReceived: (JavaScriptMessage message) async {
@@ -88,8 +107,16 @@ class _MyBodMobileShellState extends State<MyBodMobileShell> {
             }
             return NavigationDecision.navigate;
           },
-          onPageFinished: (_) {
+          onPageFinished: (_) async {
             if (mounted) setState(() => _loading = false);
+            try {
+              final res = await _stepsChannel.invokeMethod('getTodaySteps');
+              final steps = (res is Map ? (res['steps'] ?? 0) : 0);
+              final avail = (res is Map ? (res['available'] ?? false) : false);
+              _controller.runJavaScript(
+                'window._onNativeStepsUpdate && window._onNativeStepsUpdate($steps, ${avail == true ? 'true' : 'false'});',
+              ).catchError((_) {});
+            } catch (_) {}
           },
         ),
       )

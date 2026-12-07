@@ -61,6 +61,7 @@ function sanitizeUserForClient(u, includePin = false) {
   const copy = {
     ...u,
     profile: { ...(u.profile || {}), avatarUrl: (u.profile && u.profile.avatarUrl) || '' },
+    attendanceLogs: u.attendanceLogs || {},
     permissions: getUserPerms(u),
     wipedAt: u.wipedAt || ''
   };
@@ -444,6 +445,140 @@ function computeUserWorkoutAnalytics(u, today) {
   };
 }
 
+function computeUserYearWrapped(u, targetYear = new Date().getFullYear()) {
+  const yrStr = String(targetYear);
+  const bw = Number((u.measurements && u.measurements.weight) || 70);
+  const wLogs = (u.workoutLogs || []).filter(l => (l.date || '').startsWith(yrStr));
+  const dLogs = u.dailyLogs || {};
+  const att = u.attendanceLogs || {};
+  const sched = u.schedule || createDefaultSchedule();
+
+  const workoutDates = new Set();
+  const legDatesDone = new Set();
+  const monthlyGymDays = Array(12).fill(0);
+  const dowCounts = Array(7).fill(0);
+  let totalKcalBurned = 0, totalGymSec = 0, totalVolumeKg = 0;
+  let bicepCurlReps = 0, bicepCurlSets = 0, bicepCurlKg = 0;
+  let maxWeightKg = 0, maxWeightEx = '';
+  const exSetsCount = {};
+
+  wLogs.forEach(l => {
+    const dt = l.date || '';
+    if (dt) workoutDates.add(dt);
+    totalKcalBurned += estimateLogBurnKcal(l, bw);
+    totalGymSec += estimateLogDurationSec(l);
+    totalVolumeKg += Number(l.volume || 0);
+    const exId = (l.exerciseId || '').toLowerCase();
+    const title = l.title || exId;
+    exSetsCount[title] = (exSetsCount[title] || 0) + 1;
+    const wt = Number(l.weight || 0);
+    if (wt > maxWeightKg && l.unit !== 'sec' && l.unit !== 'km') { maxWeightKg = wt; maxWeightEx = title; }
+    if (['bicep-curls', 'hammer-curls', 'preacher-curl'].includes(exId) || /curl/i.test(title)) {
+      bicepCurlSets += 1;
+      bicepCurlReps += Number(l.reps || 0);
+      bicepCurlKg += Number(l.volume || 0);
+    }
+    if (['smith-squat', 'leg-press', 'leg-extension', 'hamstring-curl', 'deadlift'].includes(exId) || /squat|leg|hamstring|calf/i.test(title)) {
+      if (dt) legDatesDone.add(dt);
+    }
+  });
+
+  const presentDates = new Set(workoutDates);
+  let absentCount = 0;
+  const reasonCounts = {};
+  Object.entries(att).forEach(([dt, entry]) => {
+    if (!dt.startsWith(yrStr) || !entry) return;
+    if (entry.status === 'present') presentDates.add(dt);
+    else if (entry.status === 'absent') {
+      absentCount++;
+      const r = entry.reason || 'Others';
+      reasonCounts[r] = (reasonCounts[r] || 0) + 1;
+    }
+  });
+
+  presentDates.forEach(dt => {
+    const mIdx = parseInt(dt.slice(5, 7), 10) - 1;
+    if (mIdx >= 0 && mIdx < 12) monthlyGymDays[mIdx]++;
+    const dObj = new Date(dt + 'T00:00:00');
+    if (!isNaN(dObj)) dowCounts[(dObj.getDay() + 6) % 7]++;
+  });
+
+  // Compute longest streak in the year
+  const sortedPresent = [...presentDates].sort();
+  let longestStreak = sortedPresent.length ? 1 : 0, curStreak = sortedPresent.length ? 1 : 0;
+  for (let i = 1; i < sortedPresent.length; i++) {
+    const prev = new Date(sortedPresent[i - 1] + 'T00:00:00');
+    const cur = new Date(sortedPresent[i] + 'T00:00:00');
+    const diff = Math.round((cur - prev) / 86400000);
+    if (diff <= 2) { curStreak++; if (curStreak > longestStreak) longestStreak = curStreak; }
+    else curStreak = 1;
+  }
+
+  // Leg days skipped (scheduled Legs days since earliest recorded log/attendance up to today in targetYear)
+  const legWeekdays = new Set();
+  sched.forEach((s, i) => { if ((s.tag || '').toLowerCase() === 'legs') legWeekdays.add(i); });
+  if (!legWeekdays.size) legWeekdays.add(2);
+  const allDatesYear = [...presentDates, ...Object.keys(dLogs).filter(d => d.startsWith(yrStr)), ...Object.keys(att).filter(d => d.startsWith(yrStr))].sort();
+  let legDaysScheduled = 0, legDaysSkipped = 0;
+  if (allDatesYear.length) {
+    const startDt = new Date(allDatesYear[0] + 'T00:00:00');
+    const endIso = Number(targetYear) < new Date().getFullYear() ? `${yrStr}-12-31` : todayISO();
+    const endDt = new Date(endIso + 'T00:00:00');
+    for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
+      const dow = (d.getDay() + 6) % 7;
+      if (legWeekdays.has(dow)) {
+        legDaysScheduled++;
+        const iso = d.toISOString().slice(0, 10);
+        const attEntry = att[iso];
+        if (!legDatesDone.has(iso) && !(attEntry && attEntry.status === 'present')) legDaysSkipped++;
+      }
+    }
+  }
+
+  let totalWaterMl = 0, totalSteps = 0, totalFoodKcal = 0, totalSleepSum = 0, sleepDays = 0;
+  Object.entries(dLogs).forEach(([dt, dl]) => {
+    if (!dt.startsWith(yrStr) || !dl) return;
+    totalWaterMl += Number(dl.waterMl || 0);
+    totalSteps += Number(dl.steps || 0);
+    totalFoodKcal += Number(dl.calories || 0);
+    if (Number(dl.sleepHrs || 0) > 0) { totalSleepSum += Number(dl.sleepHrs); sleepDays++; }
+  });
+
+  const topExercise = Object.entries(exSetsCount).sort((a, b) => b[1] - a[1])[0] || ['None yet', 0];
+  const topAbsenceReason = Object.entries(reasonCounts).sort((a, b) => b[1] - a[1])[0] || null;
+  const dowNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const bestDowIdx = dowCounts.reduce((best, val, idx, arr) => val > arr[best] ? idx : best, 0);
+
+  return {
+    year: Number(targetYear),
+    gymDaysTotal: presentDates.size,
+    absentCount,
+    topAbsenceReason: topAbsenceReason ? `${topAbsenceReason[0]} (${topAbsenceReason[1]}x)` : 'None',
+    totalSets: wLogs.length,
+    totalGymMin: Math.round(totalGymSec / 60),
+    totalKcalBurned: Math.round(totalKcalBurned),
+    totalFoodKcal: Math.round(totalFoodKcal),
+    totalWaterLiters: +(totalWaterMl / 1000).toFixed(1),
+    totalSteps,
+    stepsKm: +(totalSteps * 0.00076).toFixed(1),
+    bicepCurlReps,
+    bicepCurlSets,
+    bicepCurlKg: Math.round(bicepCurlKg),
+    legDaysScheduled,
+    legDaysCompleted: legDatesDone.size,
+    legDaysSkipped,
+    totalVolumeKg: Math.round(totalVolumeKg),
+    maxWeightKg,
+    maxWeightEx: maxWeightEx || '—',
+    favoriteExercise: topExercise[0],
+    favoriteExerciseSets: topExercise[1],
+    avgSleepHrs: sleepDays ? +(totalSleepSum / sleepDays).toFixed(1) : 0,
+    longestStreak,
+    favoriteDay: presentDates.size ? dowNames[bestDowIdx] : '—',
+    monthlyGymDays
+  };
+}
+
 function createDefaultRoutines(gender = 'male') {
   const isFemale = gender === 'female';
   return applyGenderVideos([
@@ -783,10 +918,10 @@ module.exports = async (req, res) => {
 
     if (pathname === '/api/version') {
       return sendJSON(res, 200, {
-        version: '2.9.0',
+        version: '3.0.0',
         apkUrl: 'https://github.com/MevrickNeal/MYBOD/releases/download/latest/mybod-release.apk',
         webUrl: 'https://mybod.vercel.app/mobile/',
-        notes: 'Full first-open offline content downloader (images, icons & form videos), offline cache fallback for His-Her & Inbox'
+        notes: 'Gym attendance calendar with absence reasons & remarks, Year-End Wrapped fun facts, and 24/7 step counter'
       });
     }
 
@@ -893,6 +1028,10 @@ module.exports = async (req, res) => {
           todaySets,
           activeDays,
           workoutAnalytics: computeUserWorkoutAnalytics(u, today),
+          yearWrapped: computeUserYearWrapped(u, new Date().getFullYear()),
+          attendanceLogs: u.attendanceLogs || {},
+          dailyLogs: dlogs,
+          workoutLogs: wLogs,
           permissions: getUserPerms(u),
           wipedAt: u.wipedAt || '',
           schedule: u.schedule || [],
@@ -1497,6 +1636,7 @@ module.exports = async (req, res) => {
         if (!auth.isAdmin) return sendJSON(res, 403, { error: 'Admin only can wipe user data' });
         user.workoutLogs = [];
         user.dailyLogs = {};
+        user.attendanceLogs = {};
         user.measurementHistory = [{ date: todayISO(), weight: user.measurements.weight }];
         user.wipedAt = new Date().toISOString();
         user.updatedAt = new Date().toISOString();
@@ -1514,6 +1654,7 @@ module.exports = async (req, res) => {
         }
         if (body.profile) user.profile = { ...user.profile, ...body.profile };
         if (body.measurements) user.measurements = { ...user.measurements, ...body.measurements };
+        if (body.attendanceLogs) user.attendanceLogs = { ...(user.attendanceLogs || {}), ...body.attendanceLogs };
         if (Array.isArray(body.routines)) user.routines = body.routines;
         if (Array.isArray(body.schedule)) user.schedule = body.schedule;
         user.updatedAt = new Date().toISOString();
@@ -1531,6 +1672,7 @@ module.exports = async (req, res) => {
         if (body.profile) user.profile = { ...user.profile, ...body.profile };
         if (body.measurements) user.measurements = { ...user.measurements, ...body.measurements };
         if (body.dailyLogs) user.dailyLogs = { ...user.dailyLogs, ...body.dailyLogs };
+        if (body.attendanceLogs) user.attendanceLogs = { ...(user.attendanceLogs || {}), ...body.attendanceLogs };
         if (Array.isArray(body.workoutLogs)) user.workoutLogs = body.workoutLogs;
         if (Array.isArray(body.measurementHistory)) user.measurementHistory = body.measurementHistory;
         if (Array.isArray(body.routines)) user.routines = body.routines;

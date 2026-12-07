@@ -8,6 +8,7 @@ perms = (
     '<uses-permission android:name="android.permission.INTERNET"/>\n'
     '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
     '    <uses-permission android:name="android.permission.VIBRATE"/>\n'
+    '    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>\n'
     '    <application'
 )
 s = s.replace("<application", perms, 1)
@@ -38,20 +39,74 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-class MainActivity : FlutterActivity() {{
+class MainActivity : FlutterActivity(), SensorEventListener {{
     private val CHANNEL = "com.mybod.athlete/notify"
+    private val STEPS_CHANNEL = "com.mybod.athlete/steps"
     private var pendingPermResult: MethodChannel.Result? = null
+    private var pendingStepPermResult: MethodChannel.Result? = null
+    private var sensorManager: SensorManager? = null
+    private var stepSensor: Sensor? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {{
+        super.onCreate(savedInstanceState)
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        stepSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        registerStepListener()
+    }}
+
+    private fun registerStepListener() {{
+        stepSensor?.let {{ s ->
+            sensorManager?.registerListener(this, s, SensorManager.SENSOR_DELAY_NORMAL)
+        }}
+    }}
+
+    override fun onResume() {{
+        super.onResume()
+        registerStepListener()
+    }}
+
+    private fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    override fun onSensorChanged(event: SensorEvent?) {{
+        if (event?.sensor?.type == Sensor.TYPE_STEP_COUNTER && event.values.isNotEmpty()) {{
+            val totalSinceBoot = event.values[0].toLong()
+            val prefs = getSharedPreferences("mybod_steps", Context.MODE_PRIVATE)
+            val baseKey = "base_" + todayKey()
+            var base = prefs.getLong(baseKey, -1L)
+            if (base < 0L || totalSinceBoot < base) {{
+                base = totalSinceBoot
+                prefs.edit().putLong(baseKey, base).apply()
+            }}
+            val todaySteps = (totalSinceBoot - base).coerceAtLeast(0L)
+            prefs.edit().putLong("today_steps_" + todayKey(), todaySteps).apply()
+        }}
+    }}
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {{}}
+
+    private fun readSavedTodaySteps(): Long {{
+        val prefs = getSharedPreferences("mybod_steps", Context.MODE_PRIVATE)
+        return prefs.getLong("today_steps_" + todayKey(), 0L)
+    }}
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
@@ -88,6 +143,25 @@ class MainActivity : FlutterActivity() {{
                 else -> result.notImplemented()
             }}
         }}
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STEPS_CHANNEL).setMethodCallHandler {{ call, result ->
+            when (call.method) {{
+                "requestStepPermission" -> {{
+                    if (Build.VERSION.SDK_INT >= 29 &&
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {{
+                        pendingStepPermResult = result
+                        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 1002)
+                    }} else {{
+                        registerStepListener()
+                        result.success(true)
+                    }}
+                }}
+                "getTodaySteps" -> {{
+                    result.success(mapOf("steps" to readSavedTodaySteps(), "available" to (stepSensor != null)))
+                }}
+                else -> result.notImplemented()
+            }}
+        }}
     }}
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {{
@@ -96,6 +170,11 @@ class MainActivity : FlutterActivity() {{
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingPermResult?.success(granted)
             pendingPermResult = null
+        }} else if (requestCode == 1002) {{
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (granted) registerStepListener()
+            pendingStepPermResult?.success(granted)
+            pendingStepPermResult = null
         }}
     }}
 
